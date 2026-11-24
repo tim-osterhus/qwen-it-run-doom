@@ -4,12 +4,14 @@ The navigation packet starts from the same physically accepted tic 1020 for both
 
 The branches have separate player, ticker, and renderer bindings. They share the existing stock Bonsai language shard and use the fused BSP and clip transport. The turn reopens and verifies its own accepted journal, physical predecessor, native comparison, and language snapshot. A failed attempt keeps the last accepted head.
 
-The CPU comparison covers the typed game state, camera and cursor, line stamps, thinker and RNG order, ordered draw operands, writes to each destination, and all 4,000 indexed bytes. The inactive respawn queue is present in the native trace and outside the compared stock state. The Backward position ledger includes the extra positions used to seed the wider reciprocal ROM in the exported stock renderer. Its wall time can be measured when the GTX 1080 is available.
+The CPU and GTX 1080 comparisons cover typed game state, camera and cursor, line stamps, thinker and RNG order, ordered draw operands, writes to each destination, and all 4,000 indexed bytes. The inactive respawn queue is present in the native trace and outside the compared stock state. The Backward position ledger includes the extra positions used to seed the wider reciprocal ROM in the exported stock renderer.
 
-| Route | Tic 1021 positions | Tic 1022 positions | Evidence |
-| --- | ---: | ---: | --- |
-| Forward → Turn | 12,786 | 11,970 | Prior stock GTX 1080 measurement |
-| Backward → Turn | 12,713 | 12,077 | CPU qualification and stock ROM ledger |
+| Route | Tic 1021 | Tic 1022 |
+| --- | ---: | ---: |
+| Forward → Turn | 12,786 positions · 77.64 s | 11,970 positions · 76.59 s |
+| Backward → Turn | 12,713 positions · 76.65 s | 12,077 positions · 74.90 s |
+
+The isolated Odysseus fork handler ran all four live workers, rejected a stale sibling head, and reset both branches to the same anchor. The times cover command release through indexed publication. [GTX 1080 receipt](../evidence/stock-hardware/e1m4-navigation.json)
 
 ## Make and check the CPU bundle
 
