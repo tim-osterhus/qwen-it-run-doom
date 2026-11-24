@@ -5,16 +5,19 @@ import json
 from pathlib import Path
 from unittest.mock import patch
 
-from runtime import combat_discharge_stock, combat_route_east_actor
+from runtime import clip_feedback_transport, combat_discharge_stock, combat_route_east_actor
 from runtime import combat_route_wall_slide, combat_windup_ticker_stock, interactive_ticker, stock_launcher
+from runtime.live_fork import CLIP_TRANSPORT
 from runtime.stock_session import digest, encode, event, feedback_complete, read, require, save_exact
 
 
 DISPLAY = 1078
-DISPLAYS = (DISPLAY, 1144)
+IMPACT_DISPLAY = 1144
+DISPLAYS = (DISPLAY, IMPACT_DISPLAY)
 SCHEMA = "e1m4-live-spos-stock-v1"
 DONOR_SHA256 = "0139e03b58ba751c3065b68f91d5c8866c93eb2b97a560c17fd111001fcf4ad5"
 DONOR_CIRCUIT_SHA256 = "b96abc9738499ff89495b1e79146b2359b3771e1df904af8f31a11a6d30e8f5e"
+LARGE_BUS_SHA256 = "3f33dda4e4f21e116e56db16fbbd8c8627077b96c5afffa7f9c4a3720768a7d1"
 
 
 def build(study, closure):
@@ -24,6 +27,16 @@ def build(study, closure):
 
 def circuit_sha256(program):
     return digest(encode({"rows": program.circuit.rows, "wire": program.wire}))
+
+
+def checked_transport(closure, display, positions):
+    if display == DISPLAY:
+        return interactive_ticker.compact_transport(closure, positions)
+    require(display == IMPACT_DISPLAY and 0 < positions <= clip_feedback_transport.CAP,
+            "Late shotgun guy exceeded its admitted stock transport")
+    executable = clip_feedback_transport.checked_bus(CLIP_TRANSPORT, study=closure.HERE.parents[1])
+    require(digest(executable.read_bytes()) == LARGE_BUS_SHA256, "Late shotgun guy transport changed")
+    return executable, LARGE_BUS_SHA256, clip_feedback_transport.CAP
 
 
 def cpu_backend(program):
@@ -82,7 +95,7 @@ def export(closure, program, ingress, calls, directory, *, shared_language=None,
     display = ingress["epoch"]
     require(display in DISPLAYS, "SPos transport is outside the admitted attack displays")
     charged, _ = call_ledger(program, calls)
-    interactive_ticker.compact_transport(closure, charged)
+    checked_transport(closure, display, charged)
     directory = directory.resolve()
     directory.mkdir(parents=True, exist_ok=True)
     circuit = circuit_sha256(program)
@@ -130,7 +143,7 @@ def physical_bus(closure, program, ingress, binding, output):
     require(charge == binding["charged_positions"], "SPos CPU charge differs from its bound call trace")
     dispatch = closure.base.STOCK.dispatch
     model, identities = load_model(closure, binding, program)
-    executable, executable_pin, capacity = interactive_ticker.compact_transport(closure, charge)
+    executable, executable_pin, capacity = checked_transport(closure, display, charge)
     output.mkdir(parents=True, exist_ok=True)
     prefix = output / "spos-stock"
     bus_path, stderr_path = (prefix.with_suffix(suffix) for suffix in (".bus.json", ".stderr.log"))
@@ -140,7 +153,7 @@ def physical_bus(closure, program, ingress, binding, output):
     env = dispatch.environment()
     env.pop("QWENPU_RENDER_DEFER_LANGUAGE", None)
     with ExitStack() as lifetime:
-        with patch.multiple(dispatch, BUS=executable, environment=lambda: env):
+        with patch.multiple(dispatch, BUS=executable, CAP=capacity, environment=lambda: env):
             engine = lifetime.enter_context(dispatch.bus(model, program.circuit, prefix, wave_size=8))
 
         def invoke(name, words):
@@ -195,9 +208,11 @@ def audited_charge(output, display, tick_receipt):
     receipt_raw = (output / "spos.stock.json").read_bytes()
     require(digest(receipt_raw) == tick_receipt[field], "SPos companion receipt changed")
     receipt = json.loads(receipt_raw)
+    capacity, transport = ((2048, interactive_ticker.COMPACT_BUS_SHA256) if display == DISPLAY
+                           else (clip_feedback_transport.CAP, LARGE_BUS_SHA256))
     require(receipt["schema"] == SCHEMA and receipt["display"] == display and receipt["stock_execution_verified"] is True
             and receipt["runtime_revision"] == stock_launcher.REVISION
-            and receipt["transport_sha256"] == interactive_ticker.COMPACT_BUS_SHA256
+            and receipt["transport_sha256"] == transport
             and receipt["input_state_sha256"] == digest((output / "pre.json").read_bytes())
             and (receipt["bus"], receipt["snapshot"], receipt["calls"]) ==
                 ("spos-stock.bus.json", "spos-stock.f16.bin", "spos-ports.stock.json"),
@@ -216,6 +231,7 @@ def audited_charge(output, display, tick_receipt):
     require(b"using device CUDA0 (NVIDIA GeForce GTX 1080)" in raw["spos-stock.stderr.log"], "SPos companion device differs")
     bus = raw[receipt["bus"]]
     complete = feedback_complete(bus)
-    require(event(bus, "context")["n_ctx"] == 2048 and complete["charged_positions"] == receipt["charged_positions"],
+    require(event(bus, "context")["n_ctx"] == capacity
+            and 0 < complete["charged_positions"] == receipt["charged_positions"] <= capacity,
             "SPos companion context or charge differs from its raw bus")
     return complete["charged_positions"]

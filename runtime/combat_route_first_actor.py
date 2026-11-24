@@ -1978,7 +1978,8 @@ def prepare_capped(legacy, closure, anchor, parent, assets, reference, study, ou
         manifest["late_shot"] = late_binding
     if spos is not None:
         manifest["spos"] = combat_route_spos_transport.export(
-            closure, attack_program, ingress, attack_calls, output / "spos", shared_language=shared_language)
+            closure, attack_program, ingress, attack_calls, output / "spos", shared_language=shared_language,
+            model_directory=assets / "spos")
     save_exact(output / "prepared.json", encode(manifest))
 
 

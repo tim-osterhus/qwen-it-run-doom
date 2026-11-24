@@ -355,7 +355,9 @@ def physical(closure, study, ingress, prefix_cut, emitted, prefix_row, output, b
         "input_state_sha256": digest((output / "pre.json").read_bytes()), "prefix_row_sha256": digest(prefix_row),
         "post_player_state_sha256": digest(closure.continuation.encode(cut)),
         "physical_kv_row_sha256": digest(restore_row), "runtime_revision": stock_launcher.REVISION}))
-    return cut, journal["movement"], restore_row, {"receipt": stem.name,
+    actor = cut["thinkers"]["1"]["state"]
+    movement = {key: actor[key] for key in emitted["packets"]["movement"]}
+    return cut, movement, restore_row, {"receipt": stem.name,
         "receipt_sha256": digest(stem.read_bytes()), "charged_positions": charge}
 
 
