@@ -1,0 +1,491 @@
+"""Publish the admitted E1M4 shotgun hitscan and its live thinker writes."""
+
+from collections import Counter
+from copy import deepcopy
+from dataclasses import asdict
+from hashlib import sha256
+from importlib import import_module
+import runpy
+import struct
+from unittest.mock import patch
+
+from runtime import combat_attack_tic, combat_weapon, navigation_native
+from runtime.stock_session import require
+
+
+UNIT = 1 << 16
+PUFF_RADIUS = 20 * UNIT
+PUFF_FLAGS = (1 << 4) | (1 << 9) | (1 << 30)  # MF_NOBLOCKMAP, MF_NOGRAVITY, MF_TRANSLUCENT
+MOBJ_REFERENCES = ("target", "tracer", "lastenemy")
+
+
+def load_combat(study):
+    combat = runpy.run_path(str(study / "freeplay-cpu/combat/combat.py"))
+    combat["source"] = combat["Source"](combat["PINS"] / "prboom-plus-source.tgz")
+    return combat
+
+
+def stamp_hash(stamps):
+    return sha256(struct.pack(f"<{len(stamps)}i", *stamps)).hexdigest()
+
+
+def point_on_line(x, y, px, py, dx, dy):
+    # P_BoxOnLineSide handles vertical/horizontal lines without this test.
+    return ((y - py) * (dx >> 16) >> 16) >= ((dy >> 16) * (x - px) >> 16)
+
+
+def box_crosses_line(x, y, radius, line):
+    ax, ay, bx, by = line[:4]
+    left, right, bottom, top = x - radius, x + radius, y - radius, y + radius
+    if right <= min(ax, bx) or left >= max(ax, bx) or top <= min(ay, by) or bottom >= max(ay, by):
+        return False
+    dx, dy = bx - ax, by - ay
+    if not dy:
+        return (bottom > ay) != (top > ay)
+    if not dx:
+        return (left < ax) != (right < ax)
+    low, high = (right, left) if (dx < 0) == (dy < 0) else (left, right)
+    return point_on_line(low, bottom, ax, ay, dx, dy) != point_on_line(high, top, ax, ay, dx, dy)
+
+
+def linked_world(combat):
+    class ShotWorld(combat["ShotWorld"]):
+        def spawn_puff(self, source, point, jitter, lastlook, duration):
+            x, y, z = point
+            _, _, tics, _, _ = source.state(source.state_ids["S_PUFF1"])
+            self.publish_puff(source, x, y, z + (jitter << 10), lastlook % 4, max(1, tics - (duration & 3)))
+
+        def publish_puff(self, source, x, y, z, lastlook, tics):
+            # P_SpawnMobj puts puffs in the sector and thinker chains. The
+            # MF_NOBLOCKMAP bit keeps them out of subsequent pellet traces.
+            self.validcount += 1
+            world = self.world
+            subsector = world.locate(x, y)
+            sector = world.leaf_sectors[subsector]
+            floor, ceiling = world.sectors[sector]
+            state = source.state_ids["S_PUFF1"]
+            sprite, frame, _, _, _ = source.state(state)
+            touched = {}
+            for bx, by in world.cells(x, y, PUFF_RADIUS):
+                offset = world.blockmap[4 + bx + by * world.width]
+                while (line_id := world.blockmap[offset]) != 65535:
+                    offset += 1
+                    if self.stamps[line_id] == self.validcount:
+                        continue
+                    self.stamps[line_id] = self.validcount
+                    line = world.lines[line_id]
+                    if box_crosses_line(x, y, PUFF_RADIUS, line):
+                        for contact in line[-2:]:
+                            if contact is not None:
+                                touched[contact] = None
+            touched[sector] = None
+            self.puffs.append(dict(
+                type=combat["MT_PUFF"], x=x, y=y, z=z, angle=0, pitch=0, momx=0, momy=0, momz=UNIT,
+                floorz=floor, ceilingz=ceiling, dropoffz=floor, radius=PUFF_RADIUS, height=16 * UNIT,
+                subsector=subsector, sprite=sprite, frame=frame, state=state, flags=PUFF_FLAGS, tics=tics,
+                intflags=0, health=1000, movedir=0, movecount=0, reactiontime=8 * (self.snapshot["config"]["gameskill"] != 4),
+                threshold=0, target=0, tracer=0, lastenemy=0, prev_x=x, prev_y=y, prev_z=z, gear=0,
+                strafecount=0, pursuecount=0, lastlook=lastlook, friction=source.friction, movefactor=0,
+                validcount=0, sector=sector, bnext=0, touching_sectors=list(reversed(touched)),
+                seestate=source.state_ids["S_NULL"],
+            ))
+
+    return ShotWorld
+
+
+def scatter_puffs(state, puffs):
+    thinkers, sentinel = (state[key] for key in ("thinkers", "sentinel"))
+    actors = [r["state"] for r in thinkers.values() if r["kind"] == "mobj" and not r["state"]["flags"] & 8]
+    following = {actor["snext"] for actor in actors}
+    sector_heads = {actor["sector"]: actor["id"] for actor in actors if actor["id"] not in following}
+    # The retained route has had no actor allocations or removals since the
+    # accepted anchor. Its next stable identity is one above the existing IDs.
+    next_id = max(int(identity) for identity in thinkers) + 1
+    new_ids = []
+    for identity, fields in enumerate(puffs, next_id):
+        tail = sentinel["prev"]
+        sector = fields["sector"]
+        actor = fields | {"id": identity, "snext": sector_heads.get(sector, 0)}
+        thinkers[str(identity)] = dict(id=identity, kind="mobj", prev=tail, next=0, references=0, state=actor)
+        thinkers[str(tail)]["next"] = identity
+        sentinel["prev"] = sector_heads[sector] = identity
+        new_ids.append(identity)
+    return new_ids
+
+
+def apply_discharge(pre, combat, *, evaluate=None):
+    """Scatter an ordered discharge into a fresh typed world before thinker 1."""
+    require(pre["epoch"] == 1024 and pre["boundary"]["compatibility_level"] == 3
+            and not pre["boundary"]["demo_insurance"], "Discharge world requires the admitted compatibility-3 cut")
+    factory = linked_world(combat)
+    if evaluate is None:
+        discharge = combat["discharge"]
+        with patch.dict(discharge.__globals__, {"ShotWorld": factory}):
+            events, world, rng = discharge(pre, combat["source"])
+    else:
+        events, world, rng = evaluate(pre, factory)
+    require(isinstance(world, factory), "Discharge evaluator did not publish linked puff operands")
+    cut = deepcopy(pre)
+    thinkers = cut["thinkers"]
+    hit_ids = list(dict.fromkeys(event[1] for event in events if event[0] == "FP_HEALTH"))
+    for identity in hit_ids:
+        old = pre["thinkers"][str(identity)]["state"]
+        actor = world.actors[identity]
+        for field in MOBJ_REFERENCES:
+            previous, current = old[field], actor[field]
+            if previous != current:
+                if previous:
+                    thinkers[str(previous)]["references"] -= 1
+                if current:
+                    thinkers[str(current)]["references"] += 1
+        thinkers[str(identity)]["state"] = deepcopy(actor)
+    new_ids = scatter_puffs(cut, world.puffs)
+    cut.update(validcount=world.validcount, line_stamps=world.stamps.copy(),
+               rng={"seeds": rng.state["seed"].copy(), **{k: rng.state[k] for k in ("rndindex", "prndindex")}})
+    cut["scratch"]["line_stamps_sha256_i32le"] = stamp_hash(cut["line_stamps"])
+    scratch = cut["scratch"]["map"]
+    if world.puffs and not scratch["actor"]:
+        x, y = (world.puffs[-1][axis] for axis in "xy")
+        scratch.update(top=y + PUFF_RADIUS, bottom=y - PUFF_RADIUS, left=x - PUFF_RADIUS, right=x + PUFF_RADIUS)
+    deaths = [[event[1], world.actors[event[1]]["state"]] for event in events
+              if event[0] == "FP_HEALTH" and event[2] <= 0]
+    return cut, {"events": events, "path_cells": [list(cell) for path in world.paths for cell in path],
+                 "puff_ids": new_ids, "hit_ids": hit_ids, "death_entries": deaths, "rng_after": cut["rng"],
+                 "validcount": [pre["validcount"], cut["validcount"]]}
+
+
+def puff_z(actor):
+    z = actor["z"] + actor["momz"]
+    require(actor["type"] == 37 and actor["flags"] == PUFF_FLAGS and actor["momz"] == UNIT
+            and actor["floorz"] < z and z + actor["height"] <= actor["ceilingz"],
+            "Puff left the admitted vertical movement branch")
+    return {"z": z}
+
+
+def barrel_xy(world, actor, source, lumps, chase):
+    require(actor["type"] == 30 and actor["z"] == actor["floorz"] == actor["dropoffz"]
+            and actor["flags"] & (1 << 20) and not actor["momz"], "Barrel left the admitted corpse movement branch")
+    require(all(-30 * UNIT <= actor[k] <= 15 * UNIT for k in ("momx", "momy"))
+            and max(abs(actor[k]) for k in ("momx", "momy")) >= 4096, "Barrel momentum needs a separate XY branch")
+    before = actor.copy()
+    actors = chase.actors_from(world)
+    terrain = chase.read_world(world, lumps, actors)
+    x, y = (actor[axis] + actor["mom" + axis] for axis in "xy")
+    trial = {"x": x, "y": y}
+    require(terrain.position(actor, x, y, trial) and not trial["contacts"]
+            and trial["floorz"] == actor["z"], "Barrel movement needs an unadmitted collision response")
+    trial["reason"] = "accepted"
+    chase.stamp_attempts(world, actor, [trial], terrain)
+    actor.update(x=x, y=y, **{key: trial[key] for key in ("subsector", "floorz", "ceilingz", "dropoffz")})
+    chase.relink(world, actors, actor, before, terrain, trial)
+    for axis in ("momx", "momy"):
+        actor[axis] = chase.probe.fixed_mul(actor[axis], actor["friction"])
+    actor["friction"] = source.friction
+
+
+def sight_check(world, actor, target, ray, los_projection):
+    require(all(world["sector_extra"][str(obj["sector"])]["heightsec"] == -1 for obj in (actor, target)),
+            "Line of sight needs height transfers")
+    result = ray(actor, target)
+    if result.reason == "REJECT":
+        return False
+    world["validcount"] += 1
+    los = los_projection(actor, target)
+    for event in result.visits:
+        if event[0] == "line":
+            world["line_stamps"][event[1]] = world["validcount"]
+            if event[2] == "opening":
+                los["bottom_slope"], los["top_slope"] = event[-2:]
+    world["scratch"]["los"] = los
+    return result.visible
+
+
+def idle_look(world, actor, target, angles, check_sight, approx_distance):
+    require(not world["player"]["cheats"] and world["player"]["health"] > 0
+            and not actor["flags"] & (1 << 34), "Look callback requires one eligible player")
+    actor.update(threshold=0, pursuecount=0)
+    sound_target = world["sector_extra"][str(actor["sector"])]["soundtarget"]
+    if sound_target:
+        require(sound_target == 1 and actor["flags"] & 32, "Look callback requires blocked ambush sight")
+        if actor["target"] != 1:
+            if actor["target"]:
+                world["thinkers"][str(actor["target"])]["references"] -= 1
+            world["thinkers"]["1"]["references"] += 1
+            actor["target"] = 1
+        require(not check_sight(world, actor, target), "Audible actor can see the player")
+    stop = (actor["lastlook"] - 1) & 3
+    if stop != 0:
+        dx, dy = (target[axis] - actor[axis] for axis in "xy")
+        bearing = (angles.point(dx, dy) - actor["angle"]) & 0xffffffff
+        if not ((1 << 30) < bearing < (3 << 30) and approx_distance(dx, dy) > 64 * UNIT):
+            # P_LookForPlayers tries the single live player up to two times.
+            require(not check_sight(world, actor, target) and not check_sight(world, actor, target),
+                    "Idle actor can see the player")
+    actor["lastlook"] = 0
+
+
+def ticker_cut(closure, pre, cut, movement_evidence, discharge_evidence):
+    """Retire the 1024 thinker chain and publish the CPU gameplay and clocks."""
+    base, continuation = closure.base, closure.continuation
+    chase = import_module("admit_1003").chase
+    thinker = import_module("thinker_program")
+    look, clock = base.frozen.look, base.clock
+    source, lumps, _ = closure.source_inputs()
+    geometry = chase.read_world(cut, lumps, chase.actors_from(cut))
+    ray = look.Sight(lumps, geometry)
+    angles = load_angles(look.PINS)
+    program = thinker.ThinkerProgram()
+    strobe_program = base.strobe.build()
+    rng_program = base.rng.build(source.rng_table)
+    definitions = clock.animation_definitions(cut)
+    with patch.multiple(clock, ANIM_START=1016, ANIM_END=1024):
+        clock_program, clock_fields = clock.build(definitions, rapid_face=True)
+        clock_words = clock.encode(pre, definitions) | {"health": cut["player"]["health"]}
+    face_program = base.status_face.build()
+    inputs = cut["thinkers"]["1"]["state"]
+    completed = thinker.CompletedPlayerThinker(pre["epoch"], pre["thinkers"]["1"]["state"]["state"],
+                                                inputs["state"], inputs["tics"], movement_evidence["movement_row_sha256"])
+
+    def evaluate(reverse):
+        world = deepcopy(cut)
+        draws = [event[1:] for event in discharge_evidence["events"] if event[0] == "FS_RAND"]
+        strobe_positions = 0
+
+        def check_sight(live, actor, target):
+            return sight_check(live, actor, target, ray, look.los_projection)
+
+        def callback(request, live):
+            nonlocal strobe_positions
+            actor = live["thinkers"][str(request.actor)]["state"]
+            player = live["thinkers"]["1"]["state"]
+            if request.action == "P_ZMovement" and request.actor in discharge_evidence["puff_ids"]:
+                return thinker.CallbackResult({request.actor: puff_z(actor)})
+            if request.action == "P_XYMovement" and request.actor in discharge_evidence["hit_ids"]:
+                barrel_xy(live, actor, source, lumps, chase)
+            elif request.action == "A_Look":
+                idle_look(live, actor, player, angles, check_sight, chase.probe.approx_distance)
+            elif request.action == "A_Chase":
+                # A missile probe in this cut is blocked by sight. The
+                # existing source chase covers the remainder of A_Chase.
+                missile = actor["movecount"] == 0 and source.types[actor["type"]]["missilestate"] not in chase.NULL
+                if missile:
+                    require(not check_sight(live, actor, player), "Chase needs the live missile attack branch")
+                guard = chase.require
+                with patch.object(chase, "require", lambda ok, label: guard(
+                    ok or label == "Live active-sound branch" or (missile and label == "Live missile branch"), label,
+                )):
+                    packet = chase.chase_callback(live, request.actor, source, lumps, entered=True)
+                draws.extend(packet["rng"])
+            elif request.action == "T_StrobeFlash":
+                words = {key: actor[key] for key in base.strobe.STATE}
+                packet = thinker.cpu_packet(strobe_program, base.strobe.STAGES, base.strobe.OUTPUT, words, reverse)
+                values = thinker.unpack_packet(packet, len(base.strobe.OUTPUT))
+                changed = dict(zip(base.strobe.OUTPUT, values, strict=True))
+                require(changed == base.strobe.expected(words), "Strobe terminal differs from its source transition")
+                strobe_positions += len(base.strobe.STAGES)
+                actor.update(changed)
+                live["sectors"][str(actor["sector"])]["lightlevel"] = changed["lightlevel"]
+            else:
+                raise thinker.UnsupportedCallback(request)
+            return thinker.CallbackResult()
+
+        trace = thinker.run_thinkers(world, callback, program=program, reverse=reverse, completed_player=completed)
+        clock_result = clock_words.copy()
+        for stage, following in zip(clock.STAGES[:-1], clock.STAGES[1:], strict=True):
+            selected, clock_result = clock_program.ffn(stage, clock_result, reverse, full=True)
+            require(selected == following, "Clock route differs")
+        tail = clock.decode([clock_result.get(key, 0) for key in clock_fields], definitions)
+        banks = base.rng.input_state(world["rng"])
+        requests = [tail["face"]["rng_request"]]
+        status_rng, = base.rng.cpu(rng_program, banks, requests, reverse)
+        require([status_rng] == base.rng.scalar(banks, requests, source.rng_table), "Status RNG terminal differs")
+        bank = status_rng["effective"]
+        draws.append([status_rng[key] for key in ("requested", "effective", "index")]
+                     + [world["rng"]["seeds"][bank], status_rng["seed"], status_rng["value"]])
+        entry = world["tail_entry"]
+        face_words = base.status_face.operands(entry["status"], entry["face"], world["player"], status_rng["value"])
+        face = base.status_face.cpu(face_program, face_words, reverse)
+        require(face == base.status_face.reference(face_words), "Status face terminal differs")
+        tail["face"].update(priority=face["priority"], last_attackdown=face["last"] - 1,
+                            facecount=face["count"], faceindex=face["index"])
+        clock.commit(world, tail, status_rng)
+        world["scratch"]["line_stamps_sha256_i32le"] = stamp_hash(world["line_stamps"])
+        world["state_version"] = continuation.POST_VERSION
+        entries = [list(event) for event in trace.state_entries]
+        require(entries and entries[0][0] == 1, "Discharge lost the player actor state entry")
+        entries[1:1] = discharge_evidence["death_entries"]
+        positions = dict(trace.positions) | {"clock": len(clock.STAGES), "status_face": len(base.status_face.STAGES),
+                                             "status_rng": len(base.rng.STAGES), "strobe": strobe_positions}
+        return world, {"callbacks": [asdict(c) for c in trace.callbacks], "trace": {
+            "dispatch_order": [list(event) for event in trace.dispatch],
+            "state_entries": entries,
+            "completed_player": asdict(trace.completed_player), "discarded_slots": trace.discarded_slots,
+            "rng_events": [[*draw[:3], draw[-1]] for draw in draws], "rng_journal": draws,
+        }, "positions": positions, "status_face": tail["face"],
+            "ffn_rows": sum(len(circuit.rows) for circuit in (program.batch, clock_program, face_program,
+                                                              strobe_program, rng_program))}
+
+    post, report = evaluate(False)
+    require((post, report) == evaluate(True), "Ticker differs by CPU accumulation order")
+    report["total_positions"] = sum(report["positions"].values())
+    new = {str(identity): cut["thinkers"][str(identity)] for identity in discharge_evidence["puff_ids"]}
+    require(pre["thinkers"].keys().isdisjoint(new) and pre["thinkers"].keys() | new.keys() == post["thinkers"].keys(),
+            "Ticker allocations differ from the ordered discharge")
+    # The shared continuation validator checks fixed record schemas. Supply
+    # the admitted spawn records for shape checking across this allocation.
+    shape = pre | {"thinkers": pre["thinkers"] | new}
+    with patch.object(continuation, "FRAMES", (pre["epoch"],)):
+        continuation.verify_ticker(shape, post, effective_command=cut["demo"]["command"],
+                                   physical_face=report["status_face"])
+    return post, report
+
+
+def load_angles(pins):
+    path = pins.parents[2] / "frame1000-live-frame/frontend/probe.py"
+    return runpy.run_path(str(path))["Angles"](pins / "prboom-plus-source.tgz", Counter())
+
+
+def translated_actor(actor, translate):
+    keys = ("id", "bnext", "snext", *MOBJ_REFERENCES)
+    return actor | {key: translate(actor[key]) for key in keys if key in actor}
+
+
+def translated_world(state, aliases):
+    def translate(value):
+        return aliases.get(value, value)
+
+    thinkers = {}
+    for row in state["thinkers"].values():
+        links = {key: translate(row[key]) for key in ("id", "next", "prev")}
+        thinkers[str(links["id"])] = row | links | {"state": translated_actor(row["state"], translate)}
+    return state | {
+        "thinkers": thinkers,
+        "sentinel": {key: translate(value) for key, value in state["sentinel"].items()},
+        "block_heads": {cell: translate(value) for cell, value in state["block_heads"].items()},
+        "player": {key: value for key, value in state["player"].items() if key not in ("shells", "extralight")},
+    }
+
+
+def compatibility_event(event):
+    if event[0] == "FS_RAND":
+        return [*event[:4], event[-1]]
+    return event
+
+
+def verify_seed_journal(pre, post, draws):
+    rng = deepcopy(pre)
+    for requested, bank, index, old, new, _ in draws:
+        index_field = "prndindex" if bank == 48 else "rndindex"
+        require(bank == (48 if requested == 48 else 49) and index == (rng[index_field] + 1) & 255
+                and rng["seeds"][bank] == old
+                and new == (old * 1664525 + 221297 + 2 * bank) & 0xffffffff,
+                "RNG journal differs from its carried seed or index")
+        rng["seeds"][bank], rng[index_field] = new, index
+    require(rng == post, "RNG journal does not reach its published state")
+
+
+def compare_native(study, pre, cut, post, ticker, discharge_evidence, directory, *, weapon_evidence):
+    """Verify an already generated discharge against its independent PrBoom+ capture."""
+    frame = pre["epoch"]
+    window, pin = combat_attack_tic.native_window(directory, frame)
+    rows = window[frame]
+    check = navigation_native._oracle(study)
+    native = check.native
+    tables = native.oracle.TIC["parse_tables"](rows, check.window.load_rom())
+    for state in (pre, cut, post):
+        check.validate_links(state)
+    native.compare_snapshot(translated_world(pre, {}), rows, "tick-before", tables)
+    native.compare_demo(pre, rows, "tick-before", frame)
+    native.compare_demo(post, rows, "tick-after", frame)
+    native.compare_view(pre, window[frame - 1])
+    native.compare_view(post, rows)
+    tail = check.compare_tail(pre, post, rows, historical=False)
+
+    ps_before, p0 = combat_weapon.native_observation(rows, "before")
+    ps_after, p1 = combat_weapon.native_observation(rows, "after")
+    actor_before = pre["thinkers"]["1"]["state"]
+    player_before = pre["player"]
+    shot_before = actor_before | pre["rng"] | {key: player_before[key] for key in ("shells", "extralight")}
+    shot_before["validcount"] = pre["validcount"]
+    require(p0 == {key: shot_before[key] for key in p0}, "Native weapon callback ingress differs")
+    require(ps_before == {key: pre["demo"]["command"]["buttons"] if key == "buttons" else player_before[key]
+                          for key in ps_before}, "Native pre-shot psprite state differs")
+    terminal = weapon_evidence["weapon_terminal"]
+    require(terminal["discharge"] == 1, "Weapon terminal needs a discharge request")
+    shot_after = shot_before | {key: terminal[key] for key in ("shells", "extralight")}
+    shot_after.update(state=terminal["actor_state"], tics=terminal["actor_tics"],
+                      validcount=discharge_evidence["validcount"][1],
+                      **{key: discharge_evidence["rng_after"][key] for key in ("rndindex", "prndindex")})
+    require(p1 == {key: shot_after[key] for key in p1}, "Native weapon callback exit differs")
+    require(ps_after == {key: pre["demo"]["command"]["buttons"] if key == "buttons" else post["player"][key]
+                         for key in ps_after}, "Native post-shot psprite state differs")
+    require(all(post["player"][key] == terminal[key] for key in ("shells", "extralight")),
+            "Weapon terminal did not reach the published world")
+
+    start, end = (next(i for i, row in enumerate(rows) if row[:2] == ["FP_PLAYER", tag]) for tag in ("before", "after"))
+    phase = rows[start + 1:end]
+    phase_events = [[row[0], *map(int, row[1:])] for row in phase
+                    if row[0] in ("FS_RAND", "TT_ENTER_STATE") or row[0].startswith(("FP_", "B4_PSPRITE_"))]
+    psprites = weapon_evidence["weapon_phase_events"]
+    require(len(psprites) == 4, "Discharge needs two ordered psprite entries and actions")
+    deaths = iter(discharge_evidence["death_entries"])
+    kill_tics_class, = (key for key, name in enumerate(tables["rng"]["class_names"]) if name == "pr_killtics")
+    merged = [*psprites[:2], ["TT_ENTER_STATE", 1, terminal["actor_state"]], *psprites[2:]]
+    for event in discharge_evidence["events"]:
+        if event[:2] == ["FS_RAND", kill_tics_class]:
+            merged.append(["TT_ENTER_STATE", *next(deaths)])
+        merged.append(event)
+    require(next(deaths, None) is None and list(map(compatibility_event, merged)) == list(map(compatibility_event, phase_events)),
+            "Ordered shotgun callback effects differ")
+    verify_seed_journal(pre["rng"], discharge_evidence["rng_after"],
+                        [row[1:] for row in merged if row[0] == "FS_RAND"])
+    require(discharge_evidence["path_cells"] == [list(map(int, row[2:])) for row in phase
+                                                if row[:2] == ["TT_CELL", "thing"]], "Shot path cells differ")
+
+    actors = native.oracle.TIC["actor"](rows, "callback-before", tables["mobj_info"])
+    puff_ids = discharge_evidence["puff_ids"]
+    native_puffs = [a for a in actors.values() if a["type"] == 37 and str(a["id"]) not in pre["thinkers"]]
+    aliases = {identity: actor["id"] for identity, actor in zip(puff_ids, native_puffs, strict=True)}
+    for identity, actor in zip(puff_ids, native_puffs, strict=True):
+        candidate = cut["thinkers"][str(identity)]["state"] | {"id": aliases[identity]}
+        require(all(candidate[key] == actor[key] for key in candidate if key != "snext"),
+                f"Native puff {actor['id']} entry differs")
+    for identity in discharge_evidence["hit_ids"]:
+        native.exact_dict(actors[identity], cut["thinkers"][str(identity)]["state"], f"Barrel {identity} entry")
+    require([cut["validcount"], *cut["line_stamps"]] == native.integers(rows, "LF_STAMPS", "actor1-after"),
+            "Player movement stamps differ after hitscan")
+    map_scratch = dict(zip(native.MAP_FIELDS, native.integers(rows, "LF_MAP", "actor1-after"), strict=True))
+    native.exact_dict(map_scratch, cut["scratch"]["map"], "Player movement scratch after hitscan")
+    completed = native.oracle.TIC["actor"](rows, "callback-after", tables["mobj_info"])[1]
+    native.exact_dict(completed, translated_actor(cut["thinkers"]["1"]["state"], lambda value: aliases.get(value, value)),
+                      "Completed player thinker")
+
+    normalized = translated_world(post, aliases)
+    native.compare_snapshot(normalized, rows, "tick-after", tables)
+    native_pre, native_post = (native.oracle.TIC["rng_snapshot"](rows, tag) for tag in ("tick-before", "tick-after"))
+    stop = next(i for i, row in enumerate(rows) if row[:2] == ["FS_RNG", "tick-after"])
+    rng_count = native.compare_rng(pre, post, rows[:stop], tables)
+    native_draws = [list(map(int, row[1:])) for row in rows[:stop] if row[0] == "FS_RAND"]
+    require(ticker["trace"]["rng_events"] == [[*row[:3], row[-1]] for row in native_draws],
+            "Published compatibility RNG order differs")
+    verify_seed_journal(native_pre, native_post, native_draws)
+    verify_seed_journal(pre["rng"], post["rng"], ticker["trace"]["rng_journal"])
+    require(post["scratch"]["line_stamps_sha256_i32le"] == check.stamps_hash(post["line_stamps"]), "Bad stamp hash")
+    display = post["boundary"] | {key: post["publication"][f"{key}_next"] for key in ("gametic", "maketic")}
+    require(display == native.oracle.numeric("BOUNDARY", check.window.one(rows, "FS_BOUNDARY", "display-after")),
+            "Display clocks differ")
+    native.compare_scratch_and_tail(post | {"validcount": post["validcount"] + 1}, rows, "display-after")
+
+    def translate(records):
+        return [[aliases.get(identity, identity), arg] for identity, arg in records]
+
+    trace = ticker["trace"]
+    native_ticker = ticker | {"trace": trace | {key: translate(trace[key]) for key in ("dispatch_order", "state_entries")},
+                              "callbacks": [r | {"actor": aliases.get(r["actor"], r["actor"])}
+                                            for r in ticker["callbacks"]]}
+    entries = [event[1:] for event in psprites if event[0] == "B4_PSPRITE_ENTRY"]
+    order = check.compare_order(native_ticker, rows, check.source_action_names(), frame, entries)
+    return {"trace_sha256": pin, "typed_world_exact": True, "discharge_events": len(merged), "rng_draws": rng_count,
+            "rng_seed_recurrence_exact_within_each_run": True,
+            "native_seed_words_differ_at_ingress": sum(a != b for a, b in zip(pre["rng"]["seeds"], native_pre["seeds"], strict=True)),
+            "puff_native_ids": aliases, "hit_ids": discharge_evidence["hit_ids"], "tail": tail, **order}

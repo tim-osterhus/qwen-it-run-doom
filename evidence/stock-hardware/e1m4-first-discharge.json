@@ -1,0 +1,209 @@
+{
+  "anchor": 1020,
+  "anchor_sha256": "f7cf6fdd5c5cd21077ecf75c69b7932aff9d0f18a798ff4ee7456809b46bc500",
+  "branches": {
+    "straight": {
+      "discharge": {
+        "assisted_hitscan_candidate_wall_seconds": 4.530445200158283,
+        "barrel_health_after_hits": [],
+        "frame_rng_draws": 60,
+        "matched_world_sha256": "316d0272b717502196b3310cc5de2e4f7df183456b9a93a8abed9e7509d3e9c8",
+        "puff_count": 7,
+        "shot_rng_draws": 49,
+        "stock_hitscan_positions": 1536,
+        "stock_player_action_seconds": 0.1846071,
+        "stock_player_positions": 302,
+        "thinker_dispatch_count": 336,
+        "wall_linedefs": [
+          319,
+          319,
+          319,
+          319,
+          319,
+          319,
+          319
+        ]
+      },
+      "frames": [
+        {
+          "command_hex": "00000001",
+          "indexed_bytes": 4000,
+          "indexed_sha256": "42249781c64ccafba0137eb9985e2477a21b6a31c45e013169a1ca6713609471",
+          "stock_sampler_elapsed_seconds": 5.9754899,
+          "stock_sampler_positions": 1148,
+          "tic": 1021,
+          "translucency_pass_positions": []
+        },
+        {
+          "command_hex": "00000000",
+          "indexed_bytes": 4000,
+          "indexed_sha256": "41a724145e12d1fab5819d675d8df64f3c54a39b629ebc078aaaed0e4b9f2651",
+          "stock_sampler_elapsed_seconds": 5.769088900000001,
+          "stock_sampler_positions": 1152,
+          "tic": 1022,
+          "translucency_pass_positions": []
+        },
+        {
+          "command_hex": "00000000",
+          "indexed_bytes": 4000,
+          "indexed_sha256": "36ffa1d8128cf30ec0aac651f53b0afbdfe369f26538f00142b7a7298a8f2962",
+          "stock_sampler_elapsed_seconds": 5.666943000000001,
+          "stock_sampler_positions": 1136,
+          "tic": 1023,
+          "translucency_pass_positions": []
+        },
+        {
+          "command_hex": "00000000",
+          "indexed_bytes": 4000,
+          "indexed_sha256": "e0cdeac87d4e25f04fcfc57815eefc0aa39a2faa9bfd0ed86a5ea1c83a839240",
+          "stock_sampler_elapsed_seconds": 5.7383886,
+          "stock_sampler_positions": 1165,
+          "tic": 1024,
+          "translucency_pass_positions": []
+        }
+      ],
+      "world_and_link_comparison_exact": true
+    },
+    "turned": {
+      "discharge": {
+        "assisted_hitscan_candidate_wall_seconds": 3.8104205999989063,
+        "barrel_health_after_hits": [
+          [
+            193,
+            5
+          ],
+          [
+            193,
+            -5
+          ]
+        ],
+        "frame_rng_draws": 62,
+        "matched_world_sha256": "05c91dbdeed6945233e7575f6b1f6116bd107f2051c34371cfdc108d6e9c4caf",
+        "puff_count": 7,
+        "shot_rng_draws": 51,
+        "stock_hitscan_positions": 1296,
+        "stock_player_action_seconds": 0.1776626,
+        "stock_player_positions": 302,
+        "thinker_dispatch_count": 336,
+        "wall_linedefs": [
+          2026,
+          384,
+          2026,
+          321,
+          384
+        ]
+      },
+      "frames": [
+        {
+          "command_hex": "0000ed01",
+          "indexed_bytes": 4000,
+          "indexed_sha256": "6804c0ac6a9e8c84d4dddac1b3ea36ba05198d96308d62277c1eab8517a0dc0e",
+          "stock_sampler_elapsed_seconds": 5.9890588000000005,
+          "stock_sampler_positions": 1037,
+          "tic": 1021,
+          "translucency_pass_positions": []
+        },
+        {
+          "command_hex": "00000000",
+          "indexed_bytes": 4000,
+          "indexed_sha256": "1e8e3676561fef64ec630b0f95be8625f7ded7279fb634150581e809ce0dea04",
+          "stock_sampler_elapsed_seconds": 5.528255000000001,
+          "stock_sampler_positions": 1075,
+          "tic": 1022,
+          "translucency_pass_positions": []
+        },
+        {
+          "command_hex": "00000000",
+          "indexed_bytes": 4000,
+          "indexed_sha256": "4c64029ed42796efe84ad2730e8d7fc75ed87e49f9dc3bc068e365ce19b715b4",
+          "stock_sampler_elapsed_seconds": 5.7913926,
+          "stock_sampler_positions": 1122,
+          "tic": 1023,
+          "translucency_pass_positions": []
+        },
+        {
+          "command_hex": "00000000",
+          "indexed_bytes": 4000,
+          "indexed_sha256": "10a8a8b69356785f05d237869fb9e36ff95a03e43d98d34b572afc2758788d5b",
+          "stock_sampler_elapsed_seconds": 50.868290300000005,
+          "stock_sampler_positions": 2206,
+          "tic": 1024,
+          "translucency_pass_positions": [
+            526,
+            518
+          ]
+        }
+      ],
+      "world_and_link_comparison_exact": true
+    }
+  },
+  "device": "NVIDIA GeForce GTX 1080",
+  "frame_target": {
+    "positions": 17000,
+    "seconds": 90
+  },
+  "frontier": {
+    "counterhypothesis": "gemini-4-neon-xhigh",
+    "proposer": "claude-fable-5-2/high",
+    "reviewer": "gpt-6.2-astra/max"
+  },
+  "indexed_pixels_different_between_branches": {
+    "1021": 3243,
+    "1022": 3245,
+    "1023": 3223,
+    "1024": 3256
+  },
+  "receipt_sha256": {
+    "branch_swap_controls": "d1db05d640604ccc963a2a7fac28908a6dc8c770a7d0831cc72242944750e10e",
+    "carry_comparison": "810e38ed32502392ae1c25041e810b5fdf1afa7c38d43486b26d7e854ef18593",
+    "carry_reproduction": "810e38ed32502392ae1c25041e810b5fdf1afa7c38d43486b26d7e854ef18593",
+    "composed_comparison": "637e0d21b17a10db91379e90e12ab4b17f564140d105858baa4046194cce3cba",
+    "discharge_state_publications": "1352fc5c28081d15afe7974526cd0c4a77dbac9675e35048e869df296ebf2dfc",
+    "fable": "8c9812e13c74d2b18d61e8ea9633c5428e946ec0fe7e7e6377c2a6e58700e737",
+    "gnx": "3faf73398e194c5f30648c6743e78f2bde8cedffee752c09b074bdddf16addfe",
+    "native_reference": "1a0be4d81b8de71cb8c528175c3b75ef6eca816f827a5d8d75855e08b44fab51",
+    "physical_sampler_native_verification": "13ff639a5fd318ff8dfc1294f15a8a20db124f96b9b46e102afdd90709e79223",
+    "same_checkpoint_discharge": "e4e18c1d07884b4bc96b6d47a6145697ba6fed1473926709b5d77ea2b8a904cb",
+    "same_checkpoint_sampler": "2d86ec2676214a247367e036690598752b5c4fb22be5b743646f66c83c4114ce",
+    "source_pose_bsp_slope_limits": "22fc50fa240ccbecf4f5be5939a658813073c577682fbbd3fedac77a6bed1fa2",
+    "sparse_actor_fit": "45d5afd7f1118401d61a07f41d77664044b744feedb57105eef74d300cdd905c",
+    "stock_renderer_hull": "5b3fc263f3766f3f532b84a45167e5c9d54bab5c480394ed91895a54af4b90d4",
+    "straight_move": "d454b423fa4deaf490815d1e3a0f423b35f6407353cb0ab82c25762cdad6050c",
+    "turned_move": "b1649b68e93ae7458c96301f4420c2bfd975ff748c4b520ae027cc8132236def",
+    "warm_palette_device": "7f5bf1207a54310e4f21cc36a0fb2c5dcd75a46f42571fc3f0c574129e6d10c4",
+    "warm_palette_replay": "27bb6373b488a98d86b2318ca06db801a7d3acd7b4384bf2a59c80ef566a0649"
+  },
+  "runtime": "stock Prism b12128",
+  "runtime_revision": "d7b28968306207fd176e7ff10796ccb6be607865",
+  "schema": "qwen-it-run-doom.first-discharge-evidence.v1",
+  "scope": {
+    "host": [
+      "carried windup, weapon staging and ticker callbacks",
+      "source DDA, intersections, sorting and WAD reads",
+      "typed actor linking and draw generation",
+      "destination-order scatter from device palette outputs"
+    ],
+    "rng": "Compatibility class, bank, index and returned bytes match. Both independent shadow seed trajectories pass their own recurrence.",
+    "stock": [
+      "discharge graph takes carried inputs for RNG, hit admission, damage, coordinates and spawn operands",
+      "common 1024 movement model uses each stock discharge result",
+      "indexed sampler on all eight frames and device palette lookups on the translucent discharge"
+    ],
+    "timing": "Individually measured role boundaries. Complete command-release to final-indexed frame clock remains open."
+  },
+  "shared_build_pins": {
+    "player_plan_sha256": "02064c41f2c508e02ec94dea21022cabda69e61201348fe1a83ab15ecfea11b3",
+    "sampler_model_sha256": "37869d70e126c24cadf0f98d3a0c2d30f34bb3c57457bae148b31bd59f6f632c",
+    "weapon_discharge_model_sha256": "f6f2b7a8c5e716f9d06808991f58a0445055546813f419783b823e1bbfb419fc",
+    "weapon_discharge_row_sha256": "b95930279fc0f1886ea657670dd2b1dca8475a803afe342c808c5476ec433973"
+  },
+  "warm_palette_replay": {
+    "compile_load_and_compose_seconds": 13.12490539997816,
+    "indexed_sha256": "10a8a8b69356785f05d237869fb9e36ff95a03e43d98d34b572afc2758788d5b",
+    "original_lookup_positions": 1044,
+    "positions": 24,
+    "scope": "Separate replay from the turned discharge's retained physical raw stores",
+    "warmed_composition_seconds": 0.10239050001837313
+  },
+  "whole_frame_stock_verified": false
+}
