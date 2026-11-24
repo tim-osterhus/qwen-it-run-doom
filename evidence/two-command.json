@@ -1,0 +1,70 @@
+{
+  "scope": "CPU game tics, source draw generator, and stock sampler emulation compared with PrBoom+",
+  "native_trace_sha256": "1c8b1951b6a0a4cbed20c4c420604f23c826a4a1bb4f5616ca76f17507eff98c",
+  "frames": [
+    {
+      "frame": 1021,
+      "poststate_sha256": "3e0a0224bceb82f3c91f654fea1dd98fc7d2ce16b13aaa76208119203c38b675",
+      "prestate_sha256": "f7cf6fdd5c5cd21077ecf75c69b7932aff9d0f18a798ff4ee7456809b46bc500",
+      "command_hex": "32000000",
+      "command_offset": 4093,
+      "rng_draws": 14,
+      "ticker_positions": 1072,
+      "ticker_ffn_rows": 8355,
+      "thinker_dispatches": 329,
+      "actor_entries": 38,
+      "ordered_callbacks": 28,
+      "psprite_entries": 1,
+      "psprite_callbacks": 1,
+      "dispatch_order_sha256": "b8a67a2f8887b3baa67171c3bd04d834ea6b6ef9485ed528434ebd3cd621bbe1",
+      "render": {
+        "draws": 443,
+        "stores": 5012,
+        "ordered_destinations": 4000,
+        "indexed_bytes": 4000,
+        "draws_sha256": "a772c917d78c430499ff1cc756d4a0e61e5820e9d60cfb33f2aeef4477d8481b",
+        "stores_sha256": "64e218318275c57653234628d3b590a9bbefbec91d30e3edcfea47941e6fbfcf",
+        "indexed_sha256": "61bff701efb5221d7cb6b89ee36514faa19a5ce1420a3fde6e3ea735a76713df",
+        "sampler_positions": 1142,
+        "sampler_row_orders": 2,
+        "scope": "source-based CPU draw generator and CPU stock sampler"
+      }
+    },
+    {
+      "frame": 1022,
+      "poststate_sha256": "b1875f6a02831368a0ac6b59e83a6a9a5904e32021375c3e729f76a53c4ba7ac",
+      "prestate_sha256": "af2243a315fb9944bd63be01a71aef875250541858031d9ed1766c4af045262c",
+      "command_hex": "00000500",
+      "command_offset": 4097,
+      "rng_draws": 5,
+      "ticker_positions": 677,
+      "ticker_ffn_rows": 7750,
+      "thinker_dispatches": 329,
+      "actor_entries": 31,
+      "ordered_callbacks": 14,
+      "psprite_entries": 1,
+      "psprite_callbacks": 1,
+      "dispatch_order_sha256": "b8a67a2f8887b3baa67171c3bd04d834ea6b6ef9485ed528434ebd3cd621bbe1",
+      "render": {
+        "draws": 442,
+        "stores": 4952,
+        "ordered_destinations": 4000,
+        "indexed_bytes": 4000,
+        "draws_sha256": "6f4703244f06fa09fdf45871a2b901246903be05929247cfd7e1cbbbb470398f",
+        "stores_sha256": "f27599c4718e1f07afdea9813ce8a50a7eb2823ae37a724d7e7ac74a8fb42d72",
+        "indexed_sha256": "07c1d0f9b79243c7fdfe2acabecd9edbf37fb0f647bd819500d8463be6256bf6",
+        "sampler_positions": 1118,
+        "sampler_row_orders": 2,
+        "scope": "source-based CPU draw generator and CPU stock sampler"
+      }
+    }
+  ],
+  "branch_controls": {
+    "forward-coast": {
+      "frame_1022_different_pixels": 2861
+    },
+    "backward-turn": {
+      "frame_1022_different_pixels": 1988
+    }
+  }
+}

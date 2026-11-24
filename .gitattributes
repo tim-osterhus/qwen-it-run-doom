@@ -1,0 +1,6 @@
+*.indexed binary
+*.bin binary
+*.gz binary
+*.png binary
+evidence/*.json -text
+evidence/**/*.json -text
