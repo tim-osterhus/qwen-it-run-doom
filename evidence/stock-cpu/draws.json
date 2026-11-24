@@ -67,13 +67,29 @@
         },
         "planes": {
           "input_sha256": "4a85386e3dcc8f3b8607b96522df913d6df5d11f463918f192269c5cec49205a",
-          "producer": "source-evaluated stock ray and writer circuits from scalar spans",
+          "producer": "stock plane directory, sweep, ray and writer circuits from recurrent clips",
           "stages": {
+            "directory": {
+              "batches": 63,
+              "ffn_rows": 8755,
+              "positions": 731,
+              "retained_packets": 70,
+              "row_sha256": "5d4e08ec45b758a520d94d4f9b05161a932a5e0f71714c7e46e952ccf9d69735",
+              "terminal_f16_sha256": "91215877e5185432d44b8c48311c2a00830f3a1b25a386cbf382c23302bac94d"
+            },
             "rays": {
               "batches": 6,
               "ffn_rows": 3208,
               "positions": 300,
               "row_sha256": "99e72bc2da71b3804347318bb862f66c39db26e8b75f6ed7d7663250fd9a4e28"
+            },
+            "sweep": {
+              "batches": 6,
+              "ffn_rows": 3531,
+              "positions": 899,
+              "retained_packets": 6,
+              "row_sha256": "0d5b3ebf9137b67673b68dfac29ada6522d78ca9ce9a5f3a312ac8fc84072b7a",
+              "terminal_f16_sha256": "10531cfa78333ae6a8f151e41d135cfba1ae4dc82213762a1ae6ccaa0d91a891"
             },
             "writer": {
               "batches": 18,
@@ -111,14 +127,98 @@
           "weapon_requests": 13,
           "weapon_stores": 97
         },
-        "walls": {
+        "topology": {
           "clip": {
             "checked_accumulation_orders": 2,
+            "feedback": "ideal integer lanes",
             "ffn_rows": 6679,
             "fragments": 55,
             "full_ffn": true,
             "positions": 1467,
             "row_sha256": "0d6d71a1a936dd40d1e394e16f4cf2b80576f1b1de637193d183fe4f876f5c3f",
+            "terminal_f16_sha256": "f47a69f73df7c1f50726000cacdb1d1247160b8f8c52ceff02ebda8f4f6897ff",
+            "terminal_fields_sha256": "210f1855409c8d5caa6c2923b712c70cf2d3504c2a2fac44afd636a0076a9732",
+            "tiles": 81
+          },
+          "clip_tiles": 81,
+          "command_hex": "32000000",
+          "cpu_poststate_sha256": "3e0a0224bceb82f3c91f654fea1dd98fc7d2ce16b13aaa76208119203c38b675",
+          "dispatcher": {
+            "action_counts": {
+              "box_branch": 63,
+              "box_window": 63,
+              "fetch": 189,
+              "init": 1,
+              "leaf": 45,
+              "skip": 29,
+              "wall_end": 55,
+              "wall_first": 84,
+              "wall_more": 4,
+              "wall_reply": 55,
+              "wall_window": 84
+            },
+            "checked_accumulation_orders": 2,
+            "feedback": "ideal integer lanes",
+            "ffn_rows": 2593,
+            "full_ffn": true,
+            "positions": 672,
+            "row_sha256": "fc7771fe2e8b26ba8f3d4c20b0fe1a1baa21e04147f39de7b6dc4fbbac1cceba"
+          },
+          "files_sha256": {
+            "clip-outputs.f16": "f47a69f73df7c1f50726000cacdb1d1247160b8f8c52ceff02ebda8f4f6897ff",
+            "clip.abi.json": "0707c3b981fccf0c94592bea63031696d6f035a42cd9442d5621160e6cf285e4",
+            "clip.rows.json": "0d6d71a1a936dd40d1e394e16f4cf2b80576f1b1de637193d183fe4f876f5c3f",
+            "dispatch.abi.json": "6457a00870b7ef159309b6d884835ed115709a9bc6f6ada9fdea53a62c4178d9",
+            "dispatch.rows.json": "fc7771fe2e8b26ba8f3d4c20b0fe1a1baa21e04147f39de7b6dc4fbbac1cceba",
+            "topology.json": "1586cc0ed7b76d76a21573b9779a2b5bf8b0a982f5e3f9860ddc8ba02dd825d5"
+          },
+          "frame": 1021,
+          "leaves": 45,
+          "native": {
+            "native_clip_sha256": "49d018e5f72c3b46fb79f8ff10be80f11cf47c81a50e642acdc131bf739f5bda",
+            "native_range_sha256": "aaedefe53a99a9469b7b5b28619033ccbb94240d670001c8c3a064416f815380",
+            "ordered_clip_columns": 256,
+            "ordered_wall_ranges": 55
+          },
+          "scale_bank_sha256": "e720f35957cbb86546e1f095b80d18966b25e7567d47cec6ef7d0ef0be4a0a55",
+          "screen_bank_sha256": "f3a91dd316b8179eb4c4c7700cc688ee07546ae0e4deba1dd544e847d37ce77b",
+          "source": {
+            "ordered_event_sha256": "6245e38bbe1a4e9600a3f45d3eeb7931c673ec5cb7089da632b5e5dafbc53fbd",
+            "ordered_fragments": 55,
+            "ordered_leaves": 45,
+            "ordered_pcs": 189,
+            "pc_sha256": "4c86b38dc457b7e5f7eff5820537747d1d8fdf58c73b940dbbd32f28dce5c465",
+            "terminal_sha256": "dd2e9b76ccc264236868dc212a8bbe8cf3b26c9c3b2c87846fac8a1a644bac78"
+          },
+          "stale_reply_control": {
+            "baseline": [
+              1546,
+              55,
+              58
+            ],
+            "changed_fragment": 48,
+            "mutated": [
+              1546,
+              55,
+              59
+            ],
+            "reply_fragment": 47,
+            "reply_segment": 1544,
+            "stale_column": 58
+          },
+          "topology_sha256": "1586cc0ed7b76d76a21573b9779a2b5bf8b0a982f5e3f9860ddc8ba02dd825d5",
+          "wad_program_sha256": "36a54ccb96006f1e51fba7deb9f918b29a2be8a59e561e96d766c65d9d9e69a8"
+        },
+        "walls": {
+          "clip": {
+            "checked_accumulation_orders": 2,
+            "feedback": "ideal integer lanes",
+            "ffn_rows": 6679,
+            "fragments": 55,
+            "full_ffn": true,
+            "positions": 1467,
+            "row_sha256": "0d6d71a1a936dd40d1e394e16f4cf2b80576f1b1de637193d183fe4f876f5c3f",
+            "terminal_f16_sha256": "f47a69f73df7c1f50726000cacdb1d1247160b8f8c52ceff02ebda8f4f6897ff",
             "terminal_fields_sha256": "210f1855409c8d5caa6c2923b712c70cf2d3504c2a2fac44afd636a0076a9732",
             "tiles": 81
           },
@@ -195,8 +295,13 @@
               5376
             ]
           },
+          "clip_binding": {
+            "columns_sha256": "5f904fdc2fc77b2c429e8f532c31d85cec1846f6980900fb87c18588661650b5",
+            "terminal_fields_sha256": "210f1855409c8d5caa6c2923b712c70cf2d3504c2a2fac44afd636a0076a9732",
+            "tiles": 81
+          },
           "ffn_accumulation_orders": 2,
-          "ingress": "Exact source BSP and clipped wall ranges rebuilt from the live post-tic state",
+          "ingress": "Stock recurrent terminal clip state from the live post-tic wall fragments",
           "masked_columns": {
             "entries": 5,
             "ffn_rows": 4332,
@@ -300,13 +405,29 @@
         },
         "planes": {
           "input_sha256": "649d52f0a8841d42b34c1b8081cf9f0f4185135a49c3c8f382739602e5ce6f24",
-          "producer": "source-evaluated stock ray and writer circuits from scalar spans",
+          "producer": "stock plane directory, sweep, ray and writer circuits from recurrent clips",
           "stages": {
+            "directory": {
+              "batches": 67,
+              "ffn_rows": 8755,
+              "positions": 748,
+              "retained_packets": 76,
+              "row_sha256": "5d4e08ec45b758a520d94d4f9b05161a932a5e0f71714c7e46e952ccf9d69735",
+              "terminal_f16_sha256": "e439fd229aeda2d45b923d58109cd4f2abb22f19dcc9eec7c1b850bb7e8ca9a6"
+            },
             "rays": {
               "batches": 6,
               "ffn_rows": 3208,
               "positions": 300,
               "row_sha256": "ae2e93d7744cf0ac590269015eb3be610f2411bedf5d3fdd7201513d8a48f818"
+            },
+            "sweep": {
+              "batches": 8,
+              "ffn_rows": 3531,
+              "positions": 1003,
+              "retained_packets": 8,
+              "row_sha256": "0d5b3ebf9137b67673b68dfac29ada6522d78ca9ce9a5f3a312ac8fc84072b7a",
+              "terminal_f16_sha256": "d4da92ae461c8f53ae3d838839c0821e7df2173bbbca77839eb0e68448fb8ad4"
             },
             "writer": {
               "batches": 20,
@@ -344,14 +465,98 @@
           "weapon_requests": 13,
           "weapon_stores": 107
         },
-        "walls": {
+        "topology": {
           "clip": {
             "checked_accumulation_orders": 2,
+            "feedback": "ideal integer lanes",
             "ffn_rows": 6679,
             "fragments": 53,
             "full_ffn": true,
             "positions": 1413,
             "row_sha256": "0d6d71a1a936dd40d1e394e16f4cf2b80576f1b1de637193d183fe4f876f5c3f",
+            "terminal_f16_sha256": "622dbc4d94f59d11e86b49af681c2b10726897b3901a91d8c837d6eea5f4843b",
+            "terminal_fields_sha256": "682b16e1a8405ffdb2e0f963318baed41e42cc0e3f25651a966c4a3f52d2bcc3",
+            "tiles": 78
+          },
+          "clip_tiles": 78,
+          "command_hex": "00000500",
+          "cpu_poststate_sha256": "b1875f6a02831368a0ac6b59e83a6a9a5904e32021375c3e729f76a53c4ba7ac",
+          "dispatcher": {
+            "action_counts": {
+              "box_branch": 60,
+              "box_window": 60,
+              "fetch": 181,
+              "init": 1,
+              "leaf": 48,
+              "skip": 22,
+              "wall_end": 53,
+              "wall_first": 75,
+              "wall_more": 3,
+              "wall_reply": 53,
+              "wall_window": 75
+            },
+            "checked_accumulation_orders": 2,
+            "feedback": "ideal integer lanes",
+            "ffn_rows": 2413,
+            "full_ffn": true,
+            "positions": 631,
+            "row_sha256": "33559ed7072acf030bf646ea3103a88d74cb8c7fd13d05eb8a59c667cdd99900"
+          },
+          "files_sha256": {
+            "clip-outputs.f16": "622dbc4d94f59d11e86b49af681c2b10726897b3901a91d8c837d6eea5f4843b",
+            "clip.abi.json": "0707c3b981fccf0c94592bea63031696d6f035a42cd9442d5621160e6cf285e4",
+            "clip.rows.json": "0d6d71a1a936dd40d1e394e16f4cf2b80576f1b1de637193d183fe4f876f5c3f",
+            "dispatch.abi.json": "a6e2649f405a55b5031fc34075047278fb1d1ef185815d3cd2fc72c4c5b56e70",
+            "dispatch.rows.json": "33559ed7072acf030bf646ea3103a88d74cb8c7fd13d05eb8a59c667cdd99900",
+            "topology.json": "1783b0f3de930618ec786743b9f238a07fe526a5d1bddec5f53d54e6c6f0db0d"
+          },
+          "frame": 1022,
+          "leaves": 48,
+          "native": {
+            "native_clip_sha256": "900ec2b16fa9a894d2f945d634069292c014c1eabebfe0f1223e70546bd1505f",
+            "native_range_sha256": "8c5c65622ae4fab6f6ad69fc1eb00ff7aebda01f5ec68ff94d12431a8712c6d9",
+            "ordered_clip_columns": 256,
+            "ordered_wall_ranges": 53
+          },
+          "scale_bank_sha256": "5b171120ac8ce5716a0a6c75c1e5674edf0f14ff1bce6de2b536e003b9a9ab9f",
+          "screen_bank_sha256": "3a6ada5a3859c0c9a5ef8dcd664dfb07d385a9d2a3d4d5341c971b4c1ddcdff2",
+          "source": {
+            "ordered_event_sha256": "d1a76a42e165fb560b1e66816936960ecea1bef166f134a8ed187cb667766984",
+            "ordered_fragments": 53,
+            "ordered_leaves": 48,
+            "ordered_pcs": 181,
+            "pc_sha256": "821979fc18b3f59072a4add48ce186d448ab3042e8e92f1b4b7685a50ac927bb",
+            "terminal_sha256": "1a28e60500fc0ef211662b771ba3680358e82217ab44c5886b0cab9ed4402ecf"
+          },
+          "stale_reply_control": {
+            "baseline": [
+              1686,
+              63,
+              64
+            ],
+            "changed_fragment": 21,
+            "mutated": [
+              1734,
+              0,
+              1
+            ],
+            "reply_fragment": 20,
+            "reply_segment": 1729,
+            "stale_column": 0
+          },
+          "topology_sha256": "1783b0f3de930618ec786743b9f238a07fe526a5d1bddec5f53d54e6c6f0db0d",
+          "wad_program_sha256": "3b2a8ba2d1173fdfe896f9c5624c6e3bdc999ec2e1c011dd175c932938a62b85"
+        },
+        "walls": {
+          "clip": {
+            "checked_accumulation_orders": 2,
+            "feedback": "ideal integer lanes",
+            "ffn_rows": 6679,
+            "fragments": 53,
+            "full_ffn": true,
+            "positions": 1413,
+            "row_sha256": "0d6d71a1a936dd40d1e394e16f4cf2b80576f1b1de637193d183fe4f876f5c3f",
+            "terminal_f16_sha256": "622dbc4d94f59d11e86b49af681c2b10726897b3901a91d8c837d6eea5f4843b",
             "terminal_fields_sha256": "682b16e1a8405ffdb2e0f963318baed41e42cc0e3f25651a966c4a3f52d2bcc3",
             "tiles": 78
           },
@@ -428,8 +633,13 @@
               5504
             ]
           },
+          "clip_binding": {
+            "columns_sha256": "dd84cf19282110f3fdec68c1c292e318e643d397461cccc5ad35c4dce5ff82b7",
+            "terminal_fields_sha256": "682b16e1a8405ffdb2e0f963318baed41e42cc0e3f25651a966c4a3f52d2bcc3",
+            "tiles": 78
+          },
           "ffn_accumulation_orders": 2,
-          "ingress": "Exact source BSP and clipped wall ranges rebuilt from the live post-tic state",
+          "ingress": "Stock recurrent terminal clip state from the live post-tic wall fragments",
           "masked_columns": {
             "entries": 4,
             "ffn_rows": 4332,

@@ -1,0 +1,47 @@
+{
+  "frames": [
+    {
+      "control": {
+        "address": 2141,
+        "bottom": [
+          34,
+          33
+        ],
+        "column": 61,
+        "descriptor": 27,
+        "length": [
+          8,
+          7
+        ]
+      },
+      "frame": 1021,
+      "native_draws": 95,
+      "native_world_sha256": "ed286d39ee167d55b21419f2721362a313f00917c4c8930401a05085e8c675aa",
+      "stale_camera_rejected": null,
+      "terminal_fields_sha256": "210f1855409c8d5caa6c2923b712c70cf2d3504c2a2fac44afd636a0076a9732",
+      "wrong_receipt_rejected": true
+    },
+    {
+      "control": {
+        "address": 2228,
+        "bottom": [
+          36,
+          35
+        ],
+        "column": 68,
+        "descriptor": 24,
+        "length": [
+          9,
+          8
+        ]
+      },
+      "frame": 1022,
+      "native_draws": 73,
+      "native_world_sha256": "ba449d427705303cf9f2156bd06bcc70a7d32c58575cc417a4b6abcbb9fce869",
+      "stale_camera_rejected": true,
+      "terminal_fields_sha256": "682b16e1a8405ffdb2e0f963318baed41e42cc0e3f25651a966c4a3f52d2bcc3",
+      "wrong_receipt_rejected": true
+    }
+  ],
+  "scope": "CPU stock overlay recurrence"
+}

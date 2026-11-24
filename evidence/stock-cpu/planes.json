@@ -1,7 +1,7 @@
 {
-  "schema": "qwen-it-run-doom.cpu-plane-build.v1",
+  "schema": "qwen-it-run-doom.cpu-plane-build.v2",
   "runtime_target": "stock Prism b12128",
-  "plane_ingress": "source-based CPU traversal, clipping, and plane sweep",
+  "plane_ingress": "CPU-evaluated stock leaf visibility and recurrent wall clip terminal marks",
   "stock_execution_verified": false,
   "frames": [
     {
@@ -19,7 +19,84 @@
       "earlier_gap_rejected": false,
       "rays_beyond_earlier_gap": [],
       "widened_ray_arithmetic": null,
+      "topology_sha256": "1586cc0ed7b76d76a21573b9779a2b5bf8b0a982f5e3f9860ddc8ba02dd825d5",
+      "clip_terminal_fields_sha256": "210f1855409c8d5caa6c2923b712c70cf2d3504c2a2fac44afd636a0076a9732",
+      "directory_and_sweep": {
+        "leaves": 45,
+        "fragments": 55,
+        "clip_tiles": 81,
+        "allocations": 12,
+        "marked_columns": 191,
+        "checks_without_marks": 37,
+        "flush_order": [
+          4,
+          10,
+          3,
+          1,
+          6,
+          2
+        ],
+        "flush_keys": [
+          [
+            0,
+            124,
+            165,
+            25
+          ],
+          [
+            -5111808,
+            97,
+            155,
+            62
+          ],
+          [
+            0,
+            101,
+            165,
+            84
+          ],
+          [
+            0,
+            101,
+            165,
+            84
+          ],
+          [
+            0,
+            149,
+            165,
+            100
+          ],
+          [
+            0,
+            119,
+            0,
+            101
+          ]
+        ],
+        "sentinel_planes": [
+          1,
+          6
+        ],
+        "sweep_commands_sha256": "26b1d07785c801e19ea61df28f92aaab9161579d5ed35fb222cbc8af6774286f"
+      },
       "stages": {
+        "directory": {
+          "ffn_rows": 8755,
+          "row_sha256": "5d4e08ec45b758a520d94d4f9b05161a932a5e0f71714c7e46e952ccf9d69735",
+          "batches": 63,
+          "positions": 731,
+          "retained_packets": 70,
+          "terminal_f16_sha256": "91215877e5185432d44b8c48311c2a00830f3a1b25a386cbf382c23302bac94d"
+        },
+        "sweep": {
+          "ffn_rows": 3531,
+          "row_sha256": "0d5b3ebf9137b67673b68dfac29ada6522d78ca9ce9a5f3a312ac8fc84072b7a",
+          "batches": 6,
+          "positions": 899,
+          "retained_packets": 6,
+          "terminal_f16_sha256": "10531cfa78333ae6a8f151e41d135cfba1ae4dc82213762a1ae6ccaa0d91a891"
+        },
         "rays": {
           "ffn_rows": 3208,
           "row_sha256": "99e72bc2da71b3804347318bb862f66c39db26e8b75f6ed7d7663250fd9a4e28",
@@ -35,10 +112,22 @@
       },
       "files_sha256": {
         "cpu-plane-draws.json": "4a85386e3dcc8f3b8607b96522df913d6df5d11f463918f192269c5cec49205a",
+        "directory.abi.json": "c112ad874d51a041496f920109c942875ef9078c7e243b813cfe802769cb5bfe",
+        "directory.cpu-outputs.f16": "91215877e5185432d44b8c48311c2a00830f3a1b25a386cbf382c23302bac94d",
+        "directory.event-actions.bin": "73454ccc97ea94ed28d05ec14bad51f2c8e60831dd4102cb7fe3243c2311b045",
+        "directory.inputs.f32": "8c6810dffd086b7d775d9bc574c565f03109b993925c26bb606760e4bac17c94",
+        "directory.ledger.json": "42faff6e65eb52aa4daa0004ab5094e0c7d6b0a10423e744c1ebd02bdcd1cbf6",
+        "directory.rows.json": "27881864a89a59963213e9c18636ec77398d720ec9eecc0e701bdb1fd343e83e",
         "rays.abi.json": "463ba49fa26b85821955a2156d239137705113cc61dedb03e5d51b92f0eff232",
         "rays.cpu-outputs.f16": "00c3db0e5934c740b75a88caa1ddd30af15bc478f3d0a7c4742894c43a578831",
         "rays.inputs.f32": "34975dc6b3a5e042c3a86cb037435adbe8604ccaaff56084a1e6842df97fcc79",
         "rays.rows.json": "f03183ea242b2b96ad2bc85d89fb471a0fe06ae1f593f5b9410f3cfbd70b2c8b",
+        "sweep.abi.json": "53e576affecf8388010e9fa6064001890f8c494e75de73e503bc922b909b236c",
+        "sweep.commands.json": "26b1d07785c801e19ea61df28f92aaab9161579d5ed35fb222cbc8af6774286f",
+        "sweep.cpu-outputs.f16": "10531cfa78333ae6a8f151e41d135cfba1ae4dc82213762a1ae6ccaa0d91a891",
+        "sweep.inputs.f32": "372d7fc9d81f8c299826479db2392b4b72bc43ff8f4d425e78a17ad22e56405f",
+        "sweep.ledger.json": "a6172cf29a08b687f134daf60d4a987c36757c860bf8e29ec12e86ca62606892",
+        "sweep.rows.json": "0246efb6ab1c48e8a540e4fe6b448710b76679dc8d2b406cbb793421fe18b7ab",
         "writer.abi.json": "99932b2e3c40d6f01465a1547195096f3aff6a1dd95ec2d564da950cec5f560d",
         "writer.cpu-outputs.f16": "297cf601f5a6355bcd6330c939dacef5b0138e026a1092664156a6a2f501e127",
         "writer.inputs.f32": "c86ccaebc2a4f9254da4c86fcec3cf4c991c4d2087e51bd8f761199c80be2640",
@@ -69,7 +158,97 @@
         "exact_pairs_both_orders": 144,
         "rejected_input_controls": 3
       },
+      "topology_sha256": "1783b0f3de930618ec786743b9f238a07fe526a5d1bddec5f53d54e6c6f0db0d",
+      "clip_terminal_fields_sha256": "682b16e1a8405ffdb2e0f963318baed41e42cc0e3f25651a966c4a3f52d2bcc3",
+      "directory_and_sweep": {
+        "leaves": 48,
+        "fragments": 53,
+        "clip_tiles": 78,
+        "allocations": 15,
+        "marked_columns": 191,
+        "checks_without_marks": 35,
+        "flush_order": [
+          5,
+          13,
+          7,
+          14,
+          4,
+          3,
+          1,
+          2
+        ],
+        "flush_keys": [
+          [
+            0,
+            124,
+            165,
+            25
+          ],
+          [
+            -5111808,
+            97,
+            155,
+            62
+          ],
+          [
+            9437184,
+            149,
+            140,
+            75
+          ],
+          [
+            -6815744,
+            150,
+            145,
+            83
+          ],
+          [
+            0,
+            101,
+            165,
+            84
+          ],
+          [
+            0,
+            101,
+            165,
+            84
+          ],
+          [
+            0,
+            101,
+            165,
+            84
+          ],
+          [
+            0,
+            119,
+            0,
+            101
+          ]
+        ],
+        "sentinel_planes": [
+          1
+        ],
+        "sweep_commands_sha256": "a0e681b22e1d07f245d32851a58304105b24b09d83fe487e8415326df737fe1f"
+      },
       "stages": {
+        "directory": {
+          "ffn_rows": 8755,
+          "row_sha256": "5d4e08ec45b758a520d94d4f9b05161a932a5e0f71714c7e46e952ccf9d69735",
+          "batches": 67,
+          "positions": 748,
+          "retained_packets": 76,
+          "terminal_f16_sha256": "e439fd229aeda2d45b923d58109cd4f2abb22f19dcc9eec7c1b850bb7e8ca9a6"
+        },
+        "sweep": {
+          "ffn_rows": 3531,
+          "row_sha256": "0d5b3ebf9137b67673b68dfac29ada6522d78ca9ce9a5f3a312ac8fc84072b7a",
+          "batches": 8,
+          "positions": 1003,
+          "retained_packets": 8,
+          "terminal_f16_sha256": "d4da92ae461c8f53ae3d838839c0821e7df2173bbbca77839eb0e68448fb8ad4"
+        },
         "rays": {
           "ffn_rows": 3208,
           "row_sha256": "ae2e93d7744cf0ac590269015eb3be610f2411bedf5d3fdd7201513d8a48f818",
@@ -85,10 +264,22 @@
       },
       "files_sha256": {
         "cpu-plane-draws.json": "649d52f0a8841d42b34c1b8081cf9f0f4185135a49c3c8f382739602e5ce6f24",
+        "directory.abi.json": "c112ad874d51a041496f920109c942875ef9078c7e243b813cfe802769cb5bfe",
+        "directory.cpu-outputs.f16": "e439fd229aeda2d45b923d58109cd4f2abb22f19dcc9eec7c1b850bb7e8ca9a6",
+        "directory.event-actions.bin": "caf0d4650b31f18c384c79c1acaa3e360ef0ae3d9592752de456f3a45e160462",
+        "directory.inputs.f32": "aa6c234f9e38266936bb6b013c260effa78608b580421277ad430407e5dd1776",
+        "directory.ledger.json": "d89011fbb95c356f556d1ec11a29b9a4370dc41b332bef32d0a1419c8032b952",
+        "directory.rows.json": "27881864a89a59963213e9c18636ec77398d720ec9eecc0e701bdb1fd343e83e",
         "rays.abi.json": "ccdb040b9038237eb668814d5b41915b88394701e3cc2b21381a01aa10f38d52",
         "rays.cpu-outputs.f16": "f78b1b11695e22f611765475c1d271111a77edf51acec8f04c95e011285fa8cc",
         "rays.inputs.f32": "64433c6a0b3f93bf2ebcaf59254fdb36d28b1c72926dde878f3aa8209c424f59",
         "rays.rows.json": "88ef25f4709980bc03b63e2695319eb0596b59bf80c8834e73af82efd021696f",
+        "sweep.abi.json": "53e576affecf8388010e9fa6064001890f8c494e75de73e503bc922b909b236c",
+        "sweep.commands.json": "a0e681b22e1d07f245d32851a58304105b24b09d83fe487e8415326df737fe1f",
+        "sweep.cpu-outputs.f16": "d4da92ae461c8f53ae3d838839c0821e7df2173bbbca77839eb0e68448fb8ad4",
+        "sweep.inputs.f32": "c2d712da1ccdd5a0e2e16af301a93a3d1a34cd3574730fb5bcfb3e31f46284c4",
+        "sweep.ledger.json": "4197186bdecea7f05bf9f8cb7d9fa85db8e495be361a75cdf30731859e37d635",
+        "sweep.rows.json": "0246efb6ab1c48e8a540e4fe6b448710b76679dc8d2b406cbb793421fe18b7ab",
         "writer.abi.json": "99932b2e3c40d6f01465a1547195096f3aff6a1dd95ec2d564da950cec5f560d",
         "writer.cpu-outputs.f16": "8f12b3eba9fa7d0bc6bf6648e2468846ed394b6c1d96634e26adfa75758f0f85",
         "writer.inputs.f32": "6b78f2f17b09a03a8c2a6d0c00de504bc3c3a599442ced78d0b76054726ae0c2",

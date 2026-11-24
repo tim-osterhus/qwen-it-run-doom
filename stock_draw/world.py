@@ -1,4 +1,4 @@
-"""Evaluate the stock world-overlay circuits from a live-state clip ingress."""
+"""Evaluate stock world-overlay circuits from recurrent clip terminals."""
 
 from collections import Counter
 from types import SimpleNamespace
@@ -21,7 +21,7 @@ class WorldCircuits:
 
 
 def clip_ingress(frontend, ingress, angles, world, camera, state, geometry):
-    """Use the scalar BSP/clip path at the boundary before stock silhouette."""
+    """Collect reference fragments and clip columns for standalone qualification."""
     class ClipIngress(frontend.Renderer):
         def wall_range(self, seg, line, side, back, closed, first, end):
             before = self.solid
@@ -60,6 +60,56 @@ def clip_ingress(frontend, ingress, angles, world, camera, state, geometry):
     scene.walk(len(world.nodes) - 1)
     leaves, members = ingress.sector_inputs(world, state, [{"record": leaf} for leaf in scene.subsector_ids])
     return scene, {"camera": camera, "walls": walls, "leaves": leaves, "linked_members": members}
+
+
+def bind_clip_columns(walls, tiles, kernel, width):
+    """Bind wall silhouettes to the clip circuit's terminal lanes."""
+    lanes, height = kernel.LANES, kernel.HEIGHT
+    fields = [kernel.OUTPUTS.index(kind) * lanes for kind in kernel.STATE]
+    state = [(0, height + 1, 0)] * width
+    terminals = iter(tiles)
+    position = -1
+    result = []
+    for fragment, wall in enumerate(walls, 1):
+        seg, first, end = (wall[key] for key in ("seg", "first", "end"))
+        if fragment != wall["fragment"] or not 0 <= first < end <= width:
+            raise ValueError(f"Invalid stock overlay fragment {fragment}")
+        columns = []
+        for at in range(first // lanes * lanes, end, lanes):
+            tile = next(terminals, None)
+            if tile is None:
+                raise ValueError(f"Missing stock clip terminal for fragment {fragment} at x={at}")
+            identity = (fragment, seg, first, end, at, at + lanes, int(at + lanes >= end))
+            tile_identity = tuple(tile[key] for key in ("fragment", "segment", "first", "end", "tile_first",
+                                                         "next_tile", "fragment_done"))
+            if identity != tile_identity or tile["terminal_position"] <= position:
+                raise ValueError(f"Unexpected stock clip terminal for fragment {fragment} at x={at}")
+            position = tile["terminal_position"]
+            if (tile["scale"], tile["scale_step"], tile["wall_flags"][-1]) != (
+                wall["scale1"], wall["scale_step"], wall["flags"][-1]
+            ):
+                raise ValueError(f"Stock clip terminal operands differ for fragment {fragment}")
+            selected, output = tile["selected"], tile["output"]
+            if len(selected) != lanes or len(output) != len(kernel.OUTPUTS) * lanes:
+                raise ValueError(f"Invalid stock clip terminal width for fragment {fragment}")
+            for lane, active in enumerate(selected):
+                x = at + lane
+                previous = state[x]
+                top, bottom, solid = (output[field + lane] for field in fields)
+                if (not 0 <= top <= height + 1 or not 0 <= bottom <= height + 1 or solid not in (0, 1)
+                        or active != int(first <= x < end) or (active and previous[2])
+                        or (not active and (top, bottom, solid) != previous)):
+                    raise ValueError(f"Invalid stock clip state for fragment {fragment} at x={x}")
+                if active:
+                    state[x] = (top, bottom, solid)
+                    columns.append((x, top - 1, bottom - 1, previous[2], solid))
+        result.append(wall | {"columns": columns})
+    if next(terminals, None) is not None:
+        raise ValueError("Unexpected stock clip terminals after the final fragment")
+    top = [value - 1 for value, _, _ in state]
+    bottom = [value - 1 for _, value, _ in state]
+    solid = sum(value << x for x, (_, _, value) in enumerate(state))
+    return result, (top, bottom, solid)
 
 
 def actor_packets(angles, assets, actors, camera, player):
@@ -185,6 +235,41 @@ def post_packets(linked_post, linked, name, rows):
 
 
 def draw(circuits, frontend, state, assets, source_paths, geometry=None):
+    import world_ingress as ingress
+
+    from .walls import stock_clips
+
+    source, wad, _ = source_paths
+    angles = frontend.Angles(source, Counter())
+    world = frontend.Map(wad, state, angles)
+    camera = camera_for(state)
+    scene, inputs = clip_ingress(frontend, ingress, angles, world, camera, state, geometry)
+    tiles, clip_receipt = stock_clips(ingress.physical, scene, inputs)
+    return draw_from_ingress(circuits, frontend, state, assets, scene, inputs, tiles, clip_receipt)
+
+
+def camera_for(state):
+    return {key: state["player"][key] for key in ("x", "y", "viewz", "angle", "pitch", "fixedcolormap")} | {
+        "extralight": 0
+    }
+
+
+def checked_clip_input(scene, inputs, tiles, receipt, kernel, width, camera):
+    if inputs["camera"] != camera or (scene.x, scene.y, scene.z, scene.angle) != tuple(
+        camera[key] for key in ("x", "y", "viewz", "angle")
+    ):
+        raise ValueError("Stock overlay clip terminals belong to a different camera")
+    if (receipt["tiles"], receipt["fragments"], receipt["terminal_fields_sha256"]) != (
+        len(tiles), len(inputs["walls"]), digest(encode(tiles))
+    ):
+        raise ValueError("Stock overlay clip terminal receipt differs")
+    walls, terminal = bind_clip_columns(inputs["walls"], tiles, kernel, width)
+    if terminal != (scene.top_clip, scene.bottom_clip, scene.solid):
+        raise ValueError("Stock overlay clip state differs from the recurrent carry")
+    return inputs | {"walls": walls}
+
+
+def draw_from_ingress(circuits, frontend, state, assets, scene, inputs, tiles, clip_receipt):
     import linked_post
     import masked_middle as mask
     import order
@@ -192,12 +277,9 @@ def draw(circuits, frontend, state, assets, source_paths, geometry=None):
     import world_draws
     import world_ingress as ingress
 
-    source, wad, _ = source_paths
-    angles = frontend.Angles(source, Counter())
-    world = frontend.Map(wad, state, angles)
-    camera = {key: state["player"][key] for key in ("x", "y", "viewz", "angle", "pitch", "fixedcolormap")}
-    camera["extralight"] = 0
-    scene, inputs = clip_ingress(frontend, ingress, angles, world, camera, state, geometry)
+    camera = camera_for(state)
+    inputs = checked_clip_input(scene, inputs, tiles, clip_receipt, ingress.physical.CLIP, frontend.WIDTH, camera)
+    angles, world = scene.angles, scene.map
     clips, visits = silhouette.cpu(circuits.silhouette, inputs)
     if (clips, visits) != silhouette.cpu(circuits.silhouette, inputs, True):
         raise ValueError("Stock silhouette differs between FFN accumulation orders")
@@ -228,6 +310,8 @@ def draw(circuits, frontend, state, assets, source_paths, geometry=None):
         "positions": sum((len(batches) * len(silhouette.STAGES), *(part["positions"] for part in
                          (actor_receipt, mask_receipt, order_receipt, column_receipt, post_receipt)))),
         "ffn_accumulation_orders": 2,
-        "ingress": "Exact source BSP and clipped wall ranges rebuilt from the live post-tic state",
+        "ingress": "Stock recurrent terminal clip state from the live post-tic wall fragments",
+        "clip_binding": {"tiles": len(tiles), "terminal_fields_sha256": clip_receipt["terminal_fields_sha256"],
+                         "columns_sha256": digest(encode([wall["columns"] for wall in inputs["walls"]]))},
     }
     return world_draws.descriptors(posts, projected), receipt, scene, inputs

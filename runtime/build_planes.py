@@ -1,13 +1,17 @@
-"""Build the stock-shaped plane ray and draw writer circuits and verify their CPU packets."""
+"""Build and verify stock-shaped plane directory, sweep, ray, and writer packets."""
 
 import argparse
 from collections import Counter
 import json
 from pathlib import Path
+import platform
 import sys
 from unittest.mock import patch
 
 from runtime.build_forward_turn import ROOT, digest, require, save_json, sparse_rows
+from runtime.build_topology import read_topology
+from stock_draw.plane_sweep import PlaneSweep
+from stock_draw.qualify import cpu_only, encode
 from verify_evidence import canonical_draw, native_draws, native_tics, pinned
 
 PLANE_PATHS = {"floor", "ceiling", "sky"}
@@ -23,14 +27,21 @@ def stage(output, name, source, circuit, wire, ingress, packets):
             "positions": len(ingress) * wire["positions_in_batch"]}
 
 
-def build_tic(planes, ray, assets, angles, output, post, receipt):
+def build_tic(planes, ray, sweep, assets, angles, output, post, receipt, topology):
     tic = receipt["frame"]
     camera = post["player"] | {"extralight": 0}
     world = planes.opaque.Map(planes.WAD, post, angles)
     animations = [(kind, index, value) for kind, _, _, _, index, value in post["tail_entry"]["animations"]]
     scene = planes.PlaneInputs(world, angles, camera, animations)
-    scene.walk(len(world.nodes) - 1)
-    scene.draw_planes()
+    packet, topology_record = topology
+    require(all(camera[key] == value for key, value in packet["inputs"]["camera"].items()),
+            f"Tic {tic} topology camera differs from the plane camera")
+    clip_hash = digest(encode(packet["tiles"]))
+    require(clip_hash == packet["clip_receipt"]["terminal_fields_sha256"],
+            f"Tic {tic} clip terminal journal differs from its CPU receipt")
+    output.mkdir()
+    scene.commands, stages, sweep_receipt = sweep.run(scene, packet["leaf_events"], packet["tiles"], output)
+    print(f"Tic {tic}: {len(scene.commands)} commands from stock directory and sweep", flush=True)
     yaw = scene.angle >> planes.FINE_SHIFT
     old_gap = ray.MAX_GAP
     source_gaps = {(abs(height - scene.z), y) for y, _, _, height, _, _ in scene.commands if height is not None}
@@ -70,7 +81,6 @@ def build_tic(planes, ray, assets, angles, output, post, receipt):
             and all(a.tobytes() == b.tobytes() for a, b in zip(emitted, other[2], strict=True)),
             f"Tic {tic} plane packets differ by accumulation order")
 
-    output.mkdir()
     ray_stage = stage(output, "rays", planes, ray_circuit, ray.abi(ray_circuit),
                       [inputs for _, inputs in ray_groups], physical)
     writer_stage = stage(output, "writer", planes, writer, planes.abi(writer), writer_inputs, emitted)
@@ -79,12 +89,14 @@ def build_tic(planes, ray, assets, angles, output, post, receipt):
               "ray_gap_max": GAP_CAP[tic], "max_observed_ray_gap": max(key[0] for key in reference_factors),
               "ray_keys": len(reference_factors), "draws": len(draws), "cpu_rounding_orders": 2,
               "earlier_gap_rejected": GAP_CAP[tic] > old_gap, "rays_beyond_earlier_gap": beyond_old_gap,
-              "widened_ray_arithmetic": arithmetic, "stages": {"rays": ray_stage, "writer": writer_stage},
+              "widened_ray_arithmetic": arithmetic,
+              "topology_sha256": topology_record["topology_sha256"], "clip_terminal_fields_sha256": clip_hash,
+              "directory_and_sweep": sweep_receipt, "stages": stages | {"rays": ray_stage, "writer": writer_stage},
               "files_sha256": {path.name: digest(path.read_bytes()) for path in sorted(output.iterdir())}}
     return draws, result
 
 
-def build(study, output):
+def build(study, output, topology):
     plane_sources = study.resolve(strict=True).parent / "opaque3a" / "final" / "planes"
     sys.path.insert(0, str(plane_sources))
     import plane_requests as planes
@@ -92,6 +104,7 @@ def build(study, output):
     from assets import Assets
 
     require(Path(planes.__file__).resolve().parent == plane_sources, "Wrong plane compiler")
+    sweep = PlaneSweep(plane_sources)
     angles = planes.opaque.Angles(planes.SOURCE, Counter())
     assets = Assets(planes.SOURCE, planes.WAD, planes.SUPPORT)
     evidence = ROOT / "evidence"
@@ -101,12 +114,13 @@ def build(study, output):
     for receipt in route["frames"]:
         tic = receipt["frame"]
         post = json.loads(pinned(evidence / f"{tic}-post.cpu.json", receipt["poststate_sha256"]))
-        draws, record = build_tic(planes, ray, assets, angles, output / str(tic), post, receipt)
+        draws, record = build_tic(planes, ray, sweep, assets, angles, output / str(tic), post, receipt,
+                                  read_topology(topology, receipt))
         results.append((draws, record))
 
     native = native_tics(pinned(evidence / "trace.native.log.gz", route["native_trace_sha256"]))
-    report = {"schema": "qwen-it-run-doom.cpu-plane-build.v1", "runtime_target": "stock Prism b12128",
-              "plane_ingress": "source-based CPU traversal, clipping, and plane sweep",
+    report = {"schema": "qwen-it-run-doom.cpu-plane-build.v2", "runtime_target": "stock Prism b12128",
+              "plane_ingress": "CPU-evaluated stock leaf visibility and recurrent wall clip terminal marks",
               "stock_execution_verified": False, "frames": []}
     for draws, record in results:
         tic = record["frame"]
@@ -116,11 +130,16 @@ def build(study, output):
         report["frames"].append(record | {"all_draws_matched_native": True})
         print(f"Tic {tic}: {len(draws)} plane draws from {record['ray_keys']} rays", flush=True)
     save_json(output / "build.json", report)
+    return report
 
 
 if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--study", type=Path, required=True)
     parser.add_argument("--output", type=Path, required=True)
+    parser.add_argument("--topology", type=Path, required=True,
+                        help="CPU topology build for the same post-tic states")
     args = parser.parse_args()
-    build(args.study, args.output)
+    platform.uname()
+    sys.addaudithook(cpu_only)
+    build(args.study, args.output, args.topology)

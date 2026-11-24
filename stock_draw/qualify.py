@@ -180,7 +180,7 @@ def verify_render(output, draws, rows, tic):
             "indexed_bytes": len(indexed), "stores_sha256": digest(raw_stores), "indexed_sha256": digest(indexed)}
 
 
-def qualify(study, widget_path, output, evidence, plane_directory=None, geometry_directory=None):
+def qualify(study, widget_path, output, evidence, plane_directory=None, geometry_directory=None, topology_directory=None):
     bind_sources(study)
     import frontend
     import world_ingress  # Load the texture source before switching to the sampler qualifier.
@@ -191,7 +191,13 @@ def qualify(study, widget_path, output, evidence, plane_directory=None, geometry
     import qualify_overlay_lazy as sampler
     import screen
     from .walls import draw as draw_walls
-    from .world import WorldCircuits, draw as draw_world
+    from .world import WorldCircuits, draw as draw_world, draw_from_ingress
+
+    if topology_directory is not None and (geometry_directory is None or plane_directory is None):
+        raise ValueError("Live topology requires the matching geometry and plane builds")
+    if topology_directory is not None:
+        from runtime.build_topology import read_topology
+        from . import bsp
 
     widget_bytes = widget_path.read_bytes()
     anchor = json.loads(widget_bytes)
@@ -218,11 +224,26 @@ def qualify(study, widget_path, output, evidence, plane_directory=None, geometry
         canonical = [native.canonical_draw(row) for row in screen_rows]
         (output / f"{frame}-screen.canonical.json").write_bytes(encode(canonical))
         print(f"Frame {frame} screen stage generated {len(screen_rows)} descriptors", flush=True)
-        world_rows, world_receipt, scene, inputs = draw_world(world_circuits, frontend, state, catalog, source_paths, geometry)
+        stage_topology = None
+        recurrent_clips = None
+        if topology_directory is None:
+            world_rows, world_receipt, scene, inputs = draw_world(world_circuits, frontend, state, catalog, source_paths, geometry)
+        else:
+            packet, stage_topology = read_topology(topology_directory, accepted)
+            hashes = geometry_receipt["input_sha256"]
+            if (stage_topology["wad_program_sha256"], stage_topology["scale_bank_sha256"]) != (
+                hashes["wad-program.bin"], hashes["cpu-scale-bank.bin"]
+            ):
+                raise ValueError(f"Topology belongs to a different frame {frame} geometry bank")
+            scene, inputs = bsp.hydrate(state, packet, frontend, source_paths)
+            recurrent_clips = packet["tiles"], packet["clip_receipt"]
+            world_rows, world_receipt, scene, inputs = draw_from_ingress(
+                world_circuits, frontend, state, catalog, scene, inputs, *recurrent_clips
+            )
         canonical = [native.canonical_draw(row) for row in world_rows]
         (output / f"{frame}-world.canonical.json").write_bytes(encode(canonical))
         print(f"Frame {frame} world stage generated {len(world_rows)} descriptors", flush=True)
-        wall_rows, wall_receipt = draw_walls(scene, inputs, catalog)
+        wall_rows, wall_receipt = draw_walls(scene, inputs, catalog, recurrent_clips)
         canonical = [native.canonical_draw(row) for row in wall_rows]
         (output / f"{frame}-walls.canonical.json").write_bytes(encode(canonical))
         print(f"Frame {frame} wall stage generated {len(wall_rows)} descriptors", flush=True)
@@ -233,10 +254,14 @@ def qualify(study, widget_path, output, evidence, plane_directory=None, geometry
             pin, = [row for row in read(plane_directory / "build.json")["frames"] if row["frame"] == frame]
             if pin["cpu_poststate_sha256"] != digest(post_bytes):
                 raise ValueError(f"Plane descriptors belong to a different frame {frame} post-tic state")
+            if stage_topology is not None and pin.get("topology_sha256") != stage_topology["topology_sha256"]:
+                raise ValueError(f"Plane descriptors belong to a different frame {frame} topology packet")
             filename = "cpu-plane-draws.json"
             data = native.pinned(plane_directory / str(frame) / filename, pin["files_sha256"][filename])
             planes = json.loads(data)
-            plane_receipt = {"producer": "source-evaluated stock ray and writer circuits from scalar spans",
+            producer = ("stock plane directory, sweep, ray and writer circuits from recurrent clips" if stage_topology else
+                        "source-evaluated stock ray and writer circuits from scalar spans")
+            plane_receipt = {"producer": producer,
                              "input_sha256": digest(data), "stages": pin["stages"]}
         opaque = wall_rows + planes
         overlays = world_rows + screen_rows
@@ -250,7 +275,7 @@ def qualify(study, widget_path, output, evidence, plane_directory=None, geometry
         report["frames"].append({
             "frame": frame, "poststate_sha256": digest(post_bytes), "command_hex": accepted["command_hex"],
             "stages": {"geometry": geometry_receipt, "screen": screen_receipt, "world": world_receipt, "walls": wall_receipt,
-                       "planes": plane_receipt, "sampler": sample_receipt},
+                       "planes": plane_receipt, "sampler": sample_receipt, **({"topology": stage_topology} if stage_topology else {})},
             "canonical_draws_sha256": digest(raw),
             "draws_by_path": dict(Counter(row["path"] for row in all_rows)),
         })
@@ -267,7 +292,7 @@ def qualify(study, widget_path, output, evidence, plane_directory=None, geometry
         if count <= 0 or count != control["frame_1022_different_pixels"]:
             raise ValueError(f"Turn output has an unexpected pixel difference for {route}")
         report["controls"][route] = {"different_pixels": count, "indexed_sha256": digest(alternate)}
-    (output / "report.json").write_text(json.dumps(report, indent=2, sort_keys=True) + "\n", encoding="utf-8")
+    (output / "report.json").write_text(json.dumps(report, indent=2, sort_keys=True) + "\n", encoding="utf-8", newline="\n")
 
 
 def main():
@@ -280,10 +305,12 @@ def main():
     parser.add_argument("--evidence", type=Path, default=REPO / "evidence")
     parser.add_argument("--planes", type=Path, help="directory of independently generated per-frame plane descriptors")
     parser.add_argument("--geometry", type=Path, help="directory of independently generated per-frame scale and wall basis banks")
+    parser.add_argument("--topology", type=Path, help="directory of recurrent BSP and clip packets from the projection and geometry banks")
     options = parser.parse_args()
     platform.uname()  # Resolve NumPy's Windows host metadata before disabling subprocesses.
     sys.addaudithook(cpu_only)
-    qualify(options.study.resolve(), options.widget, options.output, options.evidence, options.planes, options.geometry)
+    qualify(options.study.resolve(), options.widget, options.output, options.evidence, options.planes, options.geometry,
+            options.topology)
 
 
 if __name__ == "__main__":

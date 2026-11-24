@@ -15,7 +15,7 @@ python -B verify_evidence.py
 python -B -m unittest discover -s tests
 ```
 
-Use a fresh output directory. The CPU launcher runs the projection, distance and scale, plane, and draw modules in separate Python processes to isolate the research imports. It writes `launch-plan.json` after verification. The geometry and plane outputs include sparse FFN rows, packet ABI, typed input records, and CPU results. The projection output includes its WAD program and CPU screen bank.
+Use a fresh output directory. Add `--replay-tics` to rerun both CPU player and thinker transitions from the archived 1020 carry and check all four pre- and post-tic cuts. The build runs projection, geometry, topology, planes, and framebuffer composition in separate CPU processes. It writes `launch-plan.json` with the topology, plane, and draw evidence hashes after verification. The stage directories retain sparse FFN rows, packet ABIs, and CPU outputs. The topology packet binds the WAD program and the CPU screen and scale banks to the admitted command and post-tic state.
 
 Run `python -B -m runtime.stock_launcher` to inspect the preflight independently. The optional `--build` argument pins a geometry manifest by hash as a reference.
 
@@ -27,21 +27,35 @@ Run `python -B -m runtime.stock_launcher` to inspect the preflight independently
 | Exact screen windows | 358 | 287 |
 | Distance and along-offset segment packets | 158 | 135 |
 | Joined scale cells | 846 | 860 |
+| BSP leaf arrivals | 45 | 48 |
+| Native wall fragments in order | 55 | 53 |
+| Native clip columns in order | 256 | 256 |
+| Recurrent clip tiles | 81 | 78 |
+| BSP and clip positions | 2,139 | 2,044 |
 | Exact opaque wall draws | 109 | 116 |
 | Exact floor, ceiling, and sky draws | 179 | 193 |
+| Directory, sweep, ray, and plane writer positions | 2,128 | 2,271 |
+| Exact world overlay draws | 95 | 73 |
 | Complete native draw stream | 443 | 442 |
 | Native pixel destinations | 4,000 | 4,000 |
+| CPU renderer route positions, including published seed charges | 10,844 | 10,451 |
 
 The turn crosses a fixed-point camera top-byte boundary. The projection build carries that byte in the circuit and rejects a stale byte. Its shared slope and screen circuits fit in 9,116 of the 9,216 stock FFN rows. The actor rotation stage uses the same shift for the camera and actors to keep the relative operands inside the original stock guard. The two geometry builds feed CPU distance packets into the scale circuit. Cells outside the fast reciprocal proof use restoring division and one corrupted scale packet must fail the source check. The wider ray circuit covers the turn's outlying plane ray and rejects an invalid gap, screen row, and yaw.
 
-The composition evaluates the recurrent wall clip, texture, reciprocal, screen, and world drawing circuits, consumes the generated plane descriptors, and samples the combined stream on CPU. The phase-only wall evaluator failed the terminal tile check. Running the full FFN rows through the terminal passed in both accumulation orders. Host code still supplies the ordered BSP fragments, plane sweep, and clipping snapshots used by the world overlays. The recurrent wall circuit checks its clip updates against the source fragments before emitting walls.
+The BSP dispatcher consumes the PC-indexed screen bank and submits ordered wall fragments to the recurrent clip circuit. Its next window decision reads the returned solid-column occupancy. The same clip terminals supply wall texture bounds, the plane directory and sweep, and the overlay silhouette pass. Leaf visibility feeds the directory in dispatch order. The plane writer receives the sweep's spans and sky columns, and the sampler consumes the composed draw stream. The CPU build uses host transport for the typed circuit packets and WAD data, with exact source and native comparisons serving as checks.
 
-The verifier compares draw parameters and per-destination store order with the PrBoom+ trace. Native column flushes can interleave writes to different pixels. Position counts in the CPU manifests describe individual stage routes and include seeds when charged. The end-to-end target is 17,000 positions and one minute per frame. The older 20,000-position and 90-second acceptance window is recorded separately in the stock evidence.
+The branch controls perturb one value at a time. A stale solid-column reply changes the next BSP fragment. Raising one floor mark at column 79 shortens one sweep command on each tic. Lowering one recurrent overlay clip edge shortens the masked wall draw at framebuffer address 2141 on the forward tic and 2228 on the turn. Both edge controls preserve the number of draws.
+
+The verifier compares draw parameters and per-destination store order with the PrBoom+ trace. Native column flushes can interleave writes to different pixels. The CPU renderer totals sum the projection, geometry, topology, wall, plane, overlay, screen, and sampler routes, counting recurrent clipping once. They exclude simulation and hardware runtime overhead. The end-to-end target is 17,000 positions and one minute per frame. The older 20,000-position and 90-second acceptance window is recorded separately in the stock evidence.
 
 ## Physical launch gate
 
 The preflight anchors to the accepted stock frame 1020 proof, its native comparison, indexed frame, and carry hash. It reports `launch_ready: false`. Tic 1022 has no physical parent until the forward frame passes independent acceptance.
 
-Remaining work includes exporting and binding the player, ticker, and render workers to the exact stock runtime, retaining the physical publication and visible history, and verifying language state and logits with matched text history. The CPU composition still uses host BSP and Visplane work for some ingress. Verify the complete hardware trace, 4,000 indexed bytes, GPU memory, and end-to-end time before making a stock gameplay claim.
+The stock session launcher reuses the research SQLite journal and independent PrBoom+ comparator. To open a new route journal, run `python -B -m runtime.stock_session --study $study --database $database open`. Once a physical worker plan is available, `issue $workerPlan --artifact $commandFile` releases the next command once and writes the exact command artifact for that attempt. The launcher verifies the pinned player, ticker, and renderer JSON manifests before release. The plan also binds stock b12128, the base checkpoint identity, the accepted prestate, and that tic's command. The worker reads the artifact through `bind_worker_command` and returns the plan and artifact alongside its raw stock publication.
 
-[Combined draw receipt](../evidence/stock-cpu/draws.json) · [Geometry receipt](../evidence/stock-cpu/geometry.json) · [Projection receipt](../evidence/stock-cpu/projection.json) · [Plane receipt](../evidence/stock-cpu/planes.json)
+Run `accept $runDirectory $acceptanceOutput` with the same journal after the worker returns. Acceptance checks the exact attempt, command, cursor, worker identities, and complete prior display history. It links the retained BSP, clip, plane, and silhouette publications to the sampler input and compares the player and sampler language handoffs with matched-history base controls. It then compares the publication against the pinned PrBoom+ trace and derives the next ingress from the stock artifacts. It enforces 17,000 positions and 60 seconds per frame. A rejected attempt keeps the previous accepted state. Run `fail $id $attempt` and then `issue` with a fresh command artifact path to get a new ticket. The archived frame 1020 carry, duplicate release, retry, and both native comparison inputs were checked on CPU. Physical acceptance at tics 1021 and 1022 awaits the workers.
+
+The current launcher hands off command artifacts and verifies returned publications. The legacy frozen-window wrapper covers tics 1003–1014 and requires an interactive adapter for 1021–1022. Physical qualification requires exporting and binding the updated workers, then measuring the complete hardware trace, indexed output, language handoffs, and end-to-end time.
+
+[Combined draw receipt](../evidence/stock-cpu/draws.json) · [Geometry receipt](../evidence/stock-cpu/geometry.json) · [Projection receipt](../evidence/stock-cpu/projection.json) · [BSP and clip receipt](../evidence/stock-cpu/topology.json) · [Plane receipt](../evidence/stock-cpu/planes.json) · [Overlay controls](../evidence/stock-cpu/overlay-controls.json)

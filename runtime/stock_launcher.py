@@ -14,6 +14,7 @@ REVISION = "d7b28968306207fd176e7ff10796ccb6be607865"
 # Published by the pinned stock Bonsai run as original_checkpoint_sha256.
 BASE_CHECKPOINT_SHA256 = "d406b1e912c0d2a4c124ad10bf38a76ae662fdc4d24b176451403dc7b7f30409"
 COMMANDS = ("32000000", "00000500")
+FRAME_LIMITS = {"positions": 17_000, "seconds": 60}
 CPU_PLAYER_GRAPHS = {
     1021: "e3b5494db3cde94150b545c1dd3fa59e1bc7fb4594cfcc50f87f26d1dd029f3f",
     1022: "416cb71a02f9b6d1a7f51063ee340fba33e7d82289e9723fcae50324a5bda9cd",
@@ -107,7 +108,28 @@ def read_build_manifest(path):
             "stock_execution_verified": False}
 
 
-def freeze(commands=COMMANDS, *, root=ROOT, build=None):
+def qualify_build(directory, geometry, root):
+    draw_path = directory / "draws/report.json"
+    report_bytes = draw_path.read_bytes()
+    report = json.loads(report_bytes)
+    route = json.loads((root / "evidence/two-command.json").read_bytes())
+    topology = (directory / "topology/build.json").read_bytes()
+    planes = (directory / "planes/build.json").read_bytes()
+    if report["native_trace_sha256"] != route["native_trace_sha256"]:
+        raise ValueError("The CPU draw qualification used a different native trace")
+    for row, expected, topo, plane in zip(report["frames"], route["frames"], json.loads(topology)["frames"],
+                                          json.loads(planes)["frames"], strict=True):
+        if (row["frame"], row["command_hex"], row["poststate_sha256"], row["native"]["indexed_sha256"]) != (
+            expected["frame"], expected["command_hex"], expected["poststate_sha256"], expected["render"]["indexed_sha256"]
+        ) or (row["native"]["indexed_bytes"] != 4000 or row["stages"].get("topology") != topo
+              or topo["topology_sha256"] != plane["topology_sha256"]):
+            raise ValueError("The CPU draw qualification differs from the admitted two-command route")
+    return {"geometry_manifest_sha256": geometry["manifest_sha256"],
+            "topology_manifest_sha256": sha256(topology).hexdigest(), "plane_manifest_sha256": sha256(planes).hexdigest(),
+            "draw_report_sha256": sha256(report_bytes).hexdigest(), "stock_execution_verified": False}
+
+
+def freeze(commands=COMMANDS, *, root=ROOT, build=None, qualification=None):
     """Describe the command dependencies without releasing a physical worker."""
     commands = tuple(commands)
     fields = [command_fields(command) for command in commands]
@@ -157,8 +179,11 @@ def freeze(commands=COMMANDS, *, root=ROOT, build=None):
             "study_stock_carry": "step4a/state/continuation.py:carry",
             "study_acceptance": "step4b/freeplay-cpu/session/session.py:read_accepted",
             "cpu_layout_build": "runtime/build_forward_turn.py",
+            "cpu_topology_build": "runtime/build_topology.py",
             "cpu_draw_qualification": "stock_draw/qualify.py",
+            "command_launcher": "runtime/stock_session.py",
         },
+        "frame_limits": FRAME_LIMITS.copy(),
         "pending": [
             "Player and ticker model bindings for the admitted forward and turn graphs",
             "Stock tile and draw-worker integration for both updated cameras",
@@ -168,6 +193,9 @@ def freeze(commands=COMMANDS, *, root=ROOT, build=None):
     }
     if build is not None:
         plan["cpu_geometry_build"] = read_build_manifest(build)
+    if qualification is not None:
+        geometry = read_build_manifest(qualification / "geometry/build.json")
+        plan["cpu_draw_qualification"] = qualify_build(qualification, geometry, root)
     canonical = json.dumps(plan, sort_keys=True, separators=(",", ":")).encode("ascii")
     return plan | {"plan_sha256": sha256(canonical).hexdigest()}
 

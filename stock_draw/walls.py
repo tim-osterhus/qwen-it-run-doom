@@ -90,10 +90,10 @@ def texture_input(physical, scene, tiles, wall_inputs):
     return entries, texture_tiles
 
 
-def draw(scene, inputs, catalog):
+def draw(scene, inputs, catalog, recurrent_clips=None):
     from world_ingress import physical
 
-    tiles, clip_receipt = stock_clips(physical, scene, inputs)
+    tiles, clip_receipt = stock_clips(physical, scene, inputs) if recurrent_clips is None else recurrent_clips
     texture_entries, texture_tiles = texture_input(physical, scene, tiles, inputs["walls"])
     texture = physical.circuit(scene.angles)
     t = physical.texture

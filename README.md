@@ -21,7 +21,7 @@ The verifier checks the recorded state and canonical draw operands against the p
 
 ## Build the forward-then-turn draw path
 
-The repo contains the CPU circuit builders and a launch-plan preflight for stock Prism b12128. The builders use the existing Step 4B research source tree. The preflight runs from a fresh checkout and emits the two-command plan without loading a checkpoint.
+The repo contains the CPU circuit builders, a launch-plan preflight, and a journaled command launcher for stock Prism b12128. The builders and journal use the existing Step 4B research source tree. The preflight runs from a fresh checkout and emits the two-command plan without loading a checkpoint.
 
 ```sh
 python -B -m runtime.stock_launcher
