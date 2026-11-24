@@ -171,7 +171,7 @@ def physical_bus(closure, linked, ingress, binding, output):
     env.pop("QWENPU_RENDER_DEFER_LANGUAGE", None)
     with ExitStack() as lifetime:
         with patch.multiple(dispatch, BUS=executable, environment=lambda: env):
-            engine = lifetime.enter_context(dispatch.bus(model, linked.circuit, prefix, wave_size=1))
+            engine = lifetime.enter_context(dispatch.bus(model, linked.circuit, prefix, wave_size=8))
 
         def invoke(role, operands):
             index = len(calls)
