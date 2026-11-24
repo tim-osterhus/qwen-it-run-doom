@@ -300,6 +300,9 @@ def main():
     cli.add_argument("--prewarm-ticker", action="store_true")
     cli.add_argument("--early-projection", action="store_true")
     cli.add_argument("--parallel-render", action="store_true")
+    cli.add_argument("--serial-render", action="store_true")
+    cli.add_argument("--compact-producers", action="store_true")
+    cli.add_argument("--lean-workers", action="store_true")
     cli.add_argument("--projection-two-load", type=Path)
     cli.add_argument("--measure-through-ceiling", action="store_true",
                      help="Record both exact frames within 20,000 positions and 90 seconds even if either misses the target")
@@ -309,8 +312,12 @@ def main():
         cli.error("Early projection and screen prewarm would allow three resident stock contexts")
     if args.prewarm_ticker and args.prewarm_screen:
         cli.error("Ticker and screen prewarm would allow three resident stock contexts")
-    if args.parallel_render and (args.early_projection or args.prewarm_screen or args.overlap_screen_scale):
+    if args.parallel_render and (args.serial_render or args.early_projection or args.prewarm_screen or args.overlap_screen_scale):
         cli.error("Parallel rendering uses its own two-context schedule")
+    if args.serial_render and (args.overlap_screen_scale or args.prewarm_screen):
+        cli.error("Serial rendering requires one ready producer at a time")
+    if args.lean_workers and args.prewarm_screen:
+        cli.error("Lean rendering does not keep the screen worker resident before its stage")
     study, archive = (path.resolve(strict=True) for path in (args.study, args.archive))
     exports, workspace = args.exports.resolve(), args.workspace.resolve()
     if args.projection_two_load is not None:
@@ -345,8 +352,9 @@ def main():
                    if stock.digest(path.read_bytes()) == head["stock_frame_sha256"]]
         stock.require(len(matches) == 1, "Cannot locate a unique accepted forward run; provide --prior-run")
         prior, = matches
-    flags = tuple(f"--{name.replace('_', '-')}" for name in ("overlap_screen_scale", "prewarm_screen", "parallel_render")
-                  if getattr(args, name))
+    renderer_options = ("overlap_screen_scale", "prewarm_screen", "parallel_render", "serial_render", "compact_producers",
+                        "lean_workers")
+    flags = tuple(f"--{name.replace('_', '-')}" for name in renderer_options if getattr(args, name))
     met_target = prior is None or performance_target(stock.read(prior / "frame-live.json"))
     stock.require(met_target or args.measure_through_ceiling,
                   "Start a fresh workspace to test both tics against the performance target")

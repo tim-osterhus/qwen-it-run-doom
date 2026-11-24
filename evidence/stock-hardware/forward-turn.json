@@ -1,0 +1,188 @@
+{
+  "acceptance_ceiling": {
+    "positions": 20000,
+    "seconds": 90
+  },
+  "base_checkpoint_sha256": "d406b1e912c0d2a4c124ad10bf38a76ae662fdc4d24b176451403dc7b7f30409",
+  "configuration": {
+    "compact_bsp_and_clip": true,
+    "ticker_preload": false,
+    "two_load_projection": true,
+    "wall_and_planes_overlap": true
+  },
+  "device": "NVIDIA GeForce GTX 1080",
+  "frames": [
+    {
+      "carry_sha256": "1259e9ec9f5a6e38c10f40274feccdd531f50b30099e313b09deb36d55816e87",
+      "command_hex": "32000000",
+      "command_offset": 4093,
+      "extended_ceiling_accepted": true,
+      "frame": 1021,
+      "language": {
+        "player_matched": true,
+        "sampler_matched": true
+      },
+      "meets_17000_positions_and_60_seconds": false,
+      "native_comparison_sha256": "b51021a4cc7e9137ed0b83753d37763bce3c56a846c3a5eedd44ae32ba93203f",
+      "order": {
+        "actor_entries": 38,
+        "dispatch_order_sha256": "b8a67a2f8887b3baa67171c3bd04d834ea6b6ef9485ed528434ebd3cd621bbe1",
+        "ordered_callbacks": 28,
+        "psprite_callbacks": 1,
+        "psprite_entries": 1,
+        "thinker_dispatches": 329
+      },
+      "positions": 12786,
+      "prestate_sha256": "f7cf6fdd5c5cd21077ecf75c69b7932aff9d0f18a798ff4ee7456809b46bc500",
+      "proof_sha256": "3b7ec5c7dcebc1e59d36f2cad743bf4957129d87de80b77694ddfb38da864f09",
+      "render": {
+        "draws": 443,
+        "draws_sha256": "a171602e12cfa88f9f4d04218275b6f0c6d2d3ce12606a95eddda43442b3eb60",
+        "indexed_bytes": 4000,
+        "indexed_sha256": "61bff701efb5221d7cb6b89ee36514faa19a5ce1420a3fde6e3ea735a76713df",
+        "ordered_destinations": 4000,
+        "stores": 5012,
+        "stores_sha256": "64e218318275c57653234628d3b590a9bbefbec91d30e3edcfea47941e6fbfcf"
+      },
+      "renderer_stage_wall_seconds": {
+        "actor": 7.772593900095671,
+        "clip": 13.302165200002491,
+        "order": 3.8409522001165897,
+        "planes": 15.94533420004882,
+        "posts": 3.984516500029713,
+        "projection": 7.828224999830127,
+        "sampler": 45.167901600012556,
+        "scale": 6.337734800064936,
+        "screen": 4.565775799797848,
+        "wall": 6.801225800067186,
+        "world": 7.989339999854565
+      },
+      "rng_draws": 14,
+      "seconds_to_indexed": 84.4371311,
+      "worker_bindings": {
+        "player": {
+          "model_sha256": "73f84d30d278083bb1a5cb1041002b0ff9a9b931871830516b78fb2997a589c0",
+          "player_plan_sha256": "bef2fbec5c81fbcaf5fc20203ffd8a6cdaa1d4e3b90cad0023964d6798aba4f9",
+          "stock_plan_sha256": "cf2d1b02018cfdd77c4e8c94c1735928db1a37fb1ad68edb9fa46950fb13752e"
+        },
+        "renderer": {
+          "compact_feedback_sha256": "342f696f6edc78da8396e08e82da3b640bcc1d5d36fdf70b7bc3926927ee9af5",
+          "program_sha256": "36a54ccb96006f1e51fba7deb9f918b29a2be8a59e561e96d766c65d9d9e69a8",
+          "projection_two_load_sha256": "5d471aac6a56f4f1cdc5d73554f25121aefde1d449c14a0ee735e2317519e1ca",
+          "tile_sha256": "d62de1eda7615f1c86f695ea1c8b487b1444a20fbe07373933465d65f40dd3ff"
+        },
+        "ticker": {
+          "live_predecessor_sha256": "4cd82e3343abef3036bf8b7099b1fa90444aa0bd48084196887a3a50c154a066",
+          "model_sha256": "e28d35e6fe06f3053f68e1ad363f55b1d5cf27bb567d87a7b2a922a4b7dabae8",
+          "row_sha256": "d58ff3e5d4512ca61a9f69f1cf63714b59f1181d1cce1e43212e6ba1bb234321",
+          "stock_plan_sha256": "cf2d1b02018cfdd77c4e8c94c1735928db1a37fb1ad68edb9fa46950fb13752e",
+          "ticker_manifest_sha256": "607ca76bdc7095aa43e83d6a45417493dbb6855ad5afebd08c47606ef1159bc8"
+        }
+      }
+    },
+    {
+      "carry_sha256": "3fe103481edf9d21a0948dfbf78ba9eac7d64447a1d330e291c90c43deb25159",
+      "command_hex": "00000500",
+      "command_offset": 4097,
+      "extended_ceiling_accepted": true,
+      "frame": 1022,
+      "language": {
+        "player_matched": true,
+        "sampler_matched": true
+      },
+      "meets_17000_positions_and_60_seconds": false,
+      "native_comparison_sha256": "fdab4999ab4f30a15a0ce57f5dca7724ee351a6e2e76d3ff00bc07a8662e2283",
+      "order": {
+        "actor_entries": 31,
+        "dispatch_order_sha256": "b8a67a2f8887b3baa67171c3bd04d834ea6b6ef9485ed528434ebd3cd621bbe1",
+        "ordered_callbacks": 14,
+        "psprite_callbacks": 1,
+        "psprite_entries": 1,
+        "thinker_dispatches": 329
+      },
+      "positions": 11970,
+      "prestate_sha256": "1259e9ec9f5a6e38c10f40274feccdd531f50b30099e313b09deb36d55816e87",
+      "proof_sha256": "18dc09461a20dceda0503a7c38160b849b1b093c46d8328d6b00c6dda45a2bcb",
+      "render": {
+        "draws": 442,
+        "draws_sha256": "588951ae688e2206c29fc67c615e5a7774e04fd9bcc2227934fe02cc294eed69",
+        "indexed_bytes": 4000,
+        "indexed_sha256": "07c1d0f9b79243c7fdfe2acabecd9edbf37fb0f647bd819500d8463be6256bf6",
+        "ordered_destinations": 4000,
+        "stores": 4952,
+        "stores_sha256": "f27599c4718e1f07afdea9813ce8a50a7eb2823ae37a724d7e7ac74a8fb42d72"
+      },
+      "renderer_stage_wall_seconds": {
+        "actor": 7.912202500039712,
+        "clip": 12.83864159998484,
+        "order": 4.158492799848318,
+        "planes": 16.234432599972934,
+        "posts": 4.299947999883443,
+        "projection": 8.821612699888647,
+        "sampler": 45.67094730003737,
+        "scale": 6.7690624999813735,
+        "screen": 6.630044199991971,
+        "wall": 8.982466100016609,
+        "world": 8.24510549986735
+      },
+      "rng_draws": 5,
+      "seconds_to_indexed": 88.25530690000001,
+      "worker_bindings": {
+        "player": {
+          "model_sha256": "d22a5e7007b1a8219eba81b688afb6f4c5ffbd0504ca3e22b9effa8a80d1b2c5",
+          "player_plan_sha256": "655ca9ebf46e5d31319f3bf36489e63524460548fe88fd2f13dfd127a0064456",
+          "stock_plan_sha256": "c1e91177f3f092ec3a3abf9304e3d69573f63699101aada61ba097cbf6748b87"
+        },
+        "renderer": {
+          "compact_feedback_sha256": "342f696f6edc78da8396e08e82da3b640bcc1d5d36fdf70b7bc3926927ee9af5",
+          "program_sha256": "3b2a8ba2d1173fdfe896f9c5624c6e3bdc999ec2e1c011dd175c932938a62b85",
+          "projection_two_load_sha256": "5d471aac6a56f4f1cdc5d73554f25121aefde1d449c14a0ee735e2317519e1ca",
+          "tile_sha256": "4f6939492e11889e130741ed4dbd8423b05dccd92ab6a27eef4c8be328fcda56"
+        },
+        "ticker": {
+          "live_predecessor_sha256": "2f080583cecd08d602f0045686052c41ade566bc997001d5aad53825888588f5",
+          "model_sha256": "f841592a00e848b967b48d40caccf01d62a515c177a366313bc04da89e0ad4c7",
+          "row_sha256": "41b29ad531d3af08f48d2fa29f0eadf6433d94f475d87f8966356cec527fa98e",
+          "stock_plan_sha256": "c1e91177f3f092ec3a3abf9304e3d69573f63699101aada61ba097cbf6748b87",
+          "ticker_manifest_sha256": "9851034121874c116ffd6e9466592051668d2700ce578ba8dc86d63fb042bd1f"
+        }
+      }
+    }
+  ],
+  "hardware_observations": {
+    "sampled_peak_device_memory_mib": 5876,
+    "sampled_peak_system_commit_bytes": 50872954880,
+    "sampled_peak_system_ram_bytes": 24878907392
+  },
+  "reduced_resident_worker_experiment": {
+    "accepted_forward": {
+      "frame": 1021,
+      "frame_proof_sha256": "4ca5fca2134bd4ede0976c8bb7749e83117cf6b8227c05c740772eacb097f120",
+      "native_comparison_sha256": "49934a4dffeade2c67503862261bcf8fc62a23e4b477fa1605159efedf432335",
+      "positions": 12786,
+      "seconds_to_indexed": 72.31765970000001
+    },
+    "configuration": {
+      "compact_bsp_and_clip": true,
+      "deferred_worker_limit": 4,
+      "parallel_render": true,
+      "ticker_preload": true,
+      "two_load_projection": true
+    },
+    "turn_attempts": {
+      "failed_stage": "stock recurrent clip context allocation",
+      "frame": 1022,
+      "published": false,
+      "retry_sampled_peak_system_commit_bytes": 51453865984
+    }
+  },
+  "runtime": "stock Prism b12128",
+  "runtime_revision": "d7b28968306207fd176e7ff10796ccb6be607865",
+  "schema": "doom-stock-forward-turn-physical-v1",
+  "scope": "Command release through stock indexed publication. Native and matched-history controls follow publication.",
+  "stock_execution_verified": true,
+  "target": {
+    "positions": 17000,
+    "seconds": 60
+  }
+}

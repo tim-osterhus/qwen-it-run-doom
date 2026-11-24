@@ -13,13 +13,17 @@ from shutil import disk_usage
 import struct
 import subprocess
 import sys
+from threading import Lock
 from time import perf_counter, perf_counter_ns
+from types import SimpleNamespace
 from unittest.mock import patch
 
 from runtime.build_forward_turn import ROOT, require, save_json
 
 
 FRAMES = (1021, 1022)
+LEAN_READY = ("projection", "scale", "clip")
+LEAN_MAX_HOLDERS = 4
 REFERENCE_TILE = "tile-1020-odysseus-qualified-reciprocal101887"
 STORAGE = Path.home() / ".codex/qwenpu-step4b-evidence/model-storage"
 ARCHIVE_INPUTS = {
@@ -347,6 +351,90 @@ def prepare_early_projection(worker_args, consume, two_load_sha):
     return publish
 
 
+@contextmanager
+def compact_feedback(dispatch, executable, capacity):
+    base_bus = dispatch.bus
+
+    @contextmanager
+    def open_bus(model, circuit, prefix, *, wave_size=1):
+        # The compact launcher requires at least two output slots. A recurrent
+        # caller still sends its original one-position feedback commands.
+        with base_bus(model, circuit, prefix, wave_size=max(2, wave_size)) as engine:
+            engine.wave_size = wave_size
+            yield engine
+        events = dispatch.receipt(prefix.with_suffix(".bus.json"))
+        done = events["complete"]
+        require(events["context"]["n_ctx"] == capacity
+                and done["charged_positions"] == engine.positions <= capacity
+                and done["parked_text_unchanged"], f"Invalid compact stock feedback receipt at {prefix.name}")
+
+    with patch.multiple(dispatch, BUS=executable, CAP=capacity, bus=open_bus):
+        yield
+
+
+def lean_prefetch(role, parallel, serial):
+    if serial:
+        return {
+            "scale": ("wall", "planes"),
+            "clip": ("world",),
+            "wall": ("screen",),
+            "planes": ("actor",),
+            "world": ("order",),
+            "actor": ("posts",),
+            "order": ("sampler",),
+        }.get(role, ())
+    return {
+        "projection": () if parallel else ("screen",),
+        "scale": ("wall", "planes"),
+        "clip": ("world",),
+        "wall": ("screen",) if parallel else ("actor",),
+        "world": ("actor", "order") if parallel else ("order",),
+        "actor": ("posts",),
+        "order": ("sampler",),
+    }.get(role, ())
+
+
+def run_late_worker(worker, args, prepare):
+    raw = args.spec.read_bytes()
+    require(sha256(raw).hexdigest() == args.late_spec_sha256, "Late worker's immutable spec changed")
+    tile_sha = digest(args.tile / "stock-tile.json")
+    require(tile_sha == args.late_tile_sha256, "Late worker's immutable tile changed")
+    config = SimpleNamespace(**{key: Path(value).resolve() for key, value in json.loads(raw).items()})
+    receipt = config.output / f"{args.role}.late-preflight.json"
+    before_release = True
+
+    def guard(event, detail):
+        if not before_release:
+            return
+        no_processes(event, detail)
+        if event in ("open", "os.listdir", "os.scandir") and isinstance(detail[0], (str, bytes)):
+            path = Path(os.fsdecode(detail[0])).resolve()
+            if path.is_relative_to(config.output.parent) and path != receipt:
+                raise ValueError(f"Late {args.role} preparation attempted to open live input: {path}")
+
+    sys.addaudithook(guard)
+    started = perf_counter_ns()
+    try:
+        bound = prepare(args.role, config)
+        ready = perf_counter_ns()
+        save_json(receipt, {"role": args.role, "pid": os.getpid(), "prepare_start_ns": started, "ready_ns": ready,
+                            "spec_sha256": args.late_spec_sha256, "tile_sha256": tile_sha,
+                            "live_input_reads_blocked_until_release": True})
+        print(json.dumps({"ready": args.role}), flush=True)
+        if not (line := sys.stdin.readline()):
+            return
+        opening, start, owner, binding = json.loads(line)
+        require(binding["frame_start_ns"] <= started <= ready <= perf_counter_ns(),
+                "Late worker preparation falls outside the live frame")
+    finally:
+        before_release = False
+    if owner is not None:
+        os.environ["QWENPU_RENDER_LOCK_OWNER"] = str(owner)
+    inputs = worker.load_live(config, binding)
+    ledger = bound(opening, start, inputs, binding)
+    save_json(config.output / f"{args.role}.positions.json", ledger)
+
+
 def run_worker(args):
     probe = bind_sources(args.study, args.archive)
     import continuation_worker
@@ -371,6 +459,12 @@ def run_worker(args):
     with ExitStack() as stack:
         stack.enter_context(admission_patches(probe))
         stack.enter_context(model_storage(probe.stock, args.tile / ".models", tile["model_storage"]))
+        if args.compact_producers:
+            from projection_transport import CAP, checked_bus
+
+            require(args.role == "clip", "Compact stock feedback is admitted for core and clip")
+            bus = checked_bus(args.projection_bus)
+            stack.enter_context(compact_feedback(probe.stock.wall.dispatch, bus, CAP))
         if args.role in ("wall", "world"):
             import texture_inactive1019 as texture
             import wall_reciprocal1020 as reciprocal
@@ -385,10 +479,13 @@ def run_worker(args):
                                                                 bus=args.projection_bus, two_load=args.projection_two_load))
         stack.enter_context(patch.object(continuation_worker, "prepare", prepare))
         sys.argv = [str(Path(continuation_worker.__file__)), args.role, str(args.spec)]
-        continuation_worker.main()
+        if args.late_spec_sha256 is not None:
+            run_late_worker(continuation_worker, args, prepare)
+        else:
+            continuation_worker.main()
 
 
-def render_parallel(stock, args, workers, pool, immutable):
+def render_parallel(stock, args, workers, pool, immutable, *, serial=False):
     """Overlap independent producers on the archive's two-context lock."""
     inputs, binding, prep = stock.bind(args, immutable)
     print(json.dumps({"preflight": prep}), flush=True)
@@ -422,10 +519,14 @@ def render_parallel(stock, args, workers, pool, immutable):
             finally:
                 wait((left, right))
 
-    pair("projection", "scale")
-    run("clip")
-    pair("wall", "planes", after_first="world")
-    pair("screen", "actor")
+    if serial:
+        for role in ("projection", "scale", "clip", "wall", "planes", "world", "screen", "actor"):
+            run(role)
+    else:
+        pair("projection", "scale")
+        run("clip")
+        pair("wall", "planes", after_first="world")
+        pair("screen", "actor")
     for role in ("order", "posts", "sampler"):
         run(role)
     stock.publish(args.output, inputs.frame, inputs.charged_positions, start, prep, positions, spans)
@@ -449,13 +550,18 @@ def hold(args):
     manifest = args.tile / "stock-tile.json"
     manifest_sha = digest(manifest)
     two_load_sha = digest(args.projection_two_load) if args.projection_two_load is not None else None
+    holders = {}
+    holder_lock = Lock()
 
     class Worker(stock.frame_trial.Worker):
         def __init__(self, role, spec, output, stack, **_):
             self.role = role
+            self.process = None
+            self.prepared = False
+            self.late = args.lean_workers and role not in LEAN_READY
             self.error = output / f"{role}.worker.stderr.log"
             self.log = stack.enter_context((output / f"{role}.worker.log").open("x", encoding="utf-8"))
-            errors = stack.enter_context(self.error.open("xb"))
+            self.errors = stack.enter_context(self.error.open("xb"))
             command = (sys.executable, "-B", "-m", "runtime.interactive_renderer", "--study", str(args.study),
                        "--archive", str(args.archive), "_worker", role, str(spec), "--tile", str(args.tile),
                        "--projection-bus", str(defaults.projection_bus))
@@ -467,12 +573,48 @@ def hold(args):
                 command += ("--early-projection",)
             if args.projection_two_load is not None and role == "projection":
                 command += ("--projection-two-load", str(args.projection_two_load))
-            self.process = subprocess.Popen(command, cwd=ROOT, stdin=subprocess.PIPE, stdout=subprocess.PIPE,
-                                            stderr=errors, encoding="utf-8", text=True,
-                                            creationflags=subprocess.CREATE_NO_WINDOW,
-                                            env=os.environ | {"QWENPU_RENDER_DEFER_LANGUAGE": "1",
-                                                              "OPENBLAS_NUM_THREADS": "1"})
+            if args.compact_producers and role == "clip":
+                command += ("--compact-producers",)
+            if self.late:
+                command += ("--late-spec-sha256", digest(spec), "--late-tile-sha256", manifest_sha)
+            self.command = command
+            holders[role] = self
+            if not self.late:
+                self.prime()
             stack.callback(self.close)
+
+        def prime(self, *, optional=False):
+            with holder_lock:
+                if self.process is not None:
+                    return
+                active = sum(worker.process is not None and worker.process.poll() is None for worker in holders.values())
+                if args.lean_workers and active >= LEAN_MAX_HOLDERS:
+                    require(optional, f"Lean renderer reached its {LEAN_MAX_HOLDERS}-holder limit before {self.role}")
+                    return
+                self.process = subprocess.Popen(self.command, cwd=ROOT, stdin=subprocess.PIPE, stdout=subprocess.PIPE,
+                                                stderr=self.errors, encoding="utf-8", text=True,
+                                                creationflags=subprocess.CREATE_NO_WINDOW,
+                                                env=os.environ | {"QWENPU_RENDER_DEFER_LANGUAGE": "1",
+                                                                  "OPENBLAS_NUM_THREADS": "1"})
+
+        def ready(self):
+            if self.process is not None and not self.prepared:
+                super().ready()
+                self.prepared = True
+
+        def run(self, opening, start, binding, shared=False):
+            began = perf_counter()
+            self.prime()
+            self.ready()
+            if args.lean_workers:
+                for role in lean_prefetch(self.role, args.parallel_render, args.serial_render):
+                    holders[role].prime(optional=True)
+            elapsed = super().run(opening, start, binding, shared=shared)
+            return perf_counter() - began if args.lean_workers else elapsed
+
+        def close(self):
+            if self.process is not None:
+                super().close()
 
     base_bind = stock.bind
 
@@ -480,6 +622,10 @@ def hold(args):
         inputs, binding, prep = base_bind(renderer_args, immutable)
         if args.early_projection:
             binding["early_projection"] = renderer_args.early_projection
+        if args.lean_workers:
+            prep |= {key: immutable[key] for key in ("ready_workers", "deferred_workers", "lean_worker_limit")}
+            (renderer_args.output / "renderer-preflight.json").write_bytes(
+                (json.dumps(prep, indent=2) + "\n").encode("utf-8"))
         return inputs, binding, prep
 
     with (patch.object(stock, "WINDOW", range(1003, 1023)),
@@ -493,7 +639,13 @@ def hold(args):
         immutable |= {"tile_sha256": manifest_sha, "program_sha256": tile["program_sha256"], "frame": live["frame"],
                       "cpu_preflight_only": args.cpu_preflight, "overlap_screen_scale": args.overlap_screen_scale,
                       "prewarmed_screen_bus": args.prewarm_screen, "early_projection": args.early_projection,
-                      "parallel_render": args.parallel_render, "projection_two_load_sha256": two_load_sha}
+                      "parallel_render": args.parallel_render, "serial_render": args.serial_render,
+                      "projection_two_load_sha256": two_load_sha,
+                      "compact_producers": ["core", "core-clip"] if args.compact_producers else [],
+                      "compact_feedback_sha256": digest(defaults.projection_bus) if args.compact_producers else None}
+        if args.lean_workers:
+            immutable |= {"ready_workers": LEAN_READY, "deferred_workers": [role for role in workers if role not in LEAN_READY],
+                          "lean_worker_limit": LEAN_MAX_HOLDERS}
         (defaults.output / "renderer-immutable-preflight.json").write_bytes(
             (json.dumps(immutable, indent=2) + "\n").encode("utf-8"))
         print(json.dumps(immutable), flush=True)
@@ -520,8 +672,8 @@ def hold(args):
                                          "player_receipt_sha256": task["player_receipt_sha256"],
                                          "artifact_sha256": task["artifact_sha256"],
                                          "ticket_sha256": task["interactive_ticket_sha256"]}
-        if args.parallel_render:
-            render_parallel(stock, defaults, workers, pool, immutable)
+        if args.parallel_render or args.serial_render:
+            render_parallel(stock, defaults, workers, pool, immutable, serial=args.serial_render)
         else:
             stock.render(defaults, workers, pool, immutable)
 
@@ -545,7 +697,10 @@ def main():
     held.add_argument("--prewarm-screen", action="store_true", help="Load the stock screen bus before READY")
     held.add_argument("--early-projection", action="store_true", help="Join independently published physical projection")
     held.add_argument("--parallel-render", action="store_true", help="Pair independent stock renderer producers")
+    held.add_argument("--serial-render", action="store_true", help="Run stock producer roles one at a time")
     held.add_argument("--projection-two-load", type=Path)
+    held.add_argument("--compact-producers", action="store_true", help="Use the pinned compact stock dispatch and clip bus")
+    held.add_argument("--lean-workers", action="store_true", help="Prepare late producers with a bounded number of holders")
     worker = commands.add_parser("_worker")
     worker.add_argument("role")
     worker.add_argument("spec", type=Path)
@@ -555,6 +710,9 @@ def main():
     worker.add_argument("--prewarm-screen", action="store_true")
     worker.add_argument("--early-projection", action="store_true")
     worker.add_argument("--projection-two-load", type=Path)
+    worker.add_argument("--compact-producers", action="store_true")
+    worker.add_argument("--late-spec-sha256")
+    worker.add_argument("--late-tile-sha256")
     args = parser.parse_args()
     for key, value in vars(args).items():
         if isinstance(value, Path):
@@ -563,10 +721,14 @@ def main():
         parser.error("Screen bus prewarm requires physical stock runtime access")
     if args.command == "hold" and args.prewarm_screen and args.early_projection:
         parser.error("Use one prewarm strategy per renderer")
+    if args.command == "hold" and args.prewarm_screen and args.lean_workers:
+        parser.error("Screen bus prewarm needs its holder before the lean renderer starts")
     if args.command == "hold" and args.parallel_render and (
-        args.prewarm_screen or args.early_projection or args.overlap_screen_scale
+        args.serial_render or args.prewarm_screen or args.early_projection or args.overlap_screen_scale
     ):
         parser.error("Parallel rendering has its own two-context schedule")
+    if args.command == "hold" and args.serial_render and (args.overlap_screen_scale or args.prewarm_screen):
+        parser.error("Serial rendering requires one ready producer at a time")
     if args.command == "export" or (args.command == "_worker" and args.cpu_preflight):
         platform.uname()
         sys.addaudithook(no_processes)
