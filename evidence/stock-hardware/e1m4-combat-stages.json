@@ -1,0 +1,254 @@
+{
+  "combined_cpu_tic_1021": {
+    "attack": {
+      "command_hex": "00000001",
+      "poststate_sha256": "5c85b2361208a0b321c4e2bc5d1582a603b2e166db014d54ad05ac1423e56b94",
+      "render": {
+        "ffn_accumulation_orders": 2,
+        "indexed_bytes": 4000,
+        "indexed_sha256": "42249781c64ccafba0137eb9985e2477a21b6a31c45e013169a1ca6713609471",
+        "journal_sha256": "81feb5b6334a1a8ca2ccef590ef1142acb2aeafc2aaa902759a7ca551837d2f2",
+        "native_scope": "indexed pixels",
+        "positions": 1148,
+        "seed_rows": 290
+      },
+      "rng_draws": 14,
+      "stock_layout_positions": {
+        "player": 302,
+        "ticker": 1072,
+        "weapon": 4
+      },
+      "thinker_dispatches": 329,
+      "typed_world_exact": true,
+      "weapon_phase_events": [
+        [
+          "B4_PSPRITE_ENTRY",
+          1,
+          0,
+          18
+        ],
+        [
+          "B4_PSPRITE_ACTION",
+          1,
+          0,
+          18
+        ],
+        [
+          "TT_ENTER_STATE",
+          1,
+          154
+        ],
+        [
+          "B4_PSPRITE_ENTRY",
+          1,
+          0,
+          21
+        ]
+      ]
+    },
+    "cpu_sound_and_draw_scheduling": true,
+    "idle": {
+      "command_hex": "00000000",
+      "poststate_sha256": "35a9a243c8ed516232f8ad462e55becf9716d84adea780da22d0b77d966847a2",
+      "render": {
+        "draws": 440,
+        "ffn_accumulation_orders": 2,
+        "indexed_bytes": 4000,
+        "indexed_sha256": "bc4707d8b4d401ebbfb5fd7736b45909e83160d4ff897edc7fffd6882592899c",
+        "journal_sha256": "6d1ff186d7c065d06dcb7f9c54e6d0d5c2cffb4e096fe940c5ec8fcd2e763afc",
+        "native_scope": "draws, stores, and indexed pixels",
+        "ordered_destinations": 4000,
+        "positions": 1150,
+        "seed_rows": 291,
+        "stores": 5010,
+        "stores_sha256": "e2e8770d5efc82c3d04486ccce68b741bca0381e84385520e7ef1ea6300a2bf4"
+      },
+      "rng_draws": 14,
+      "stock_layout_positions": {
+        "player": 302,
+        "ticker": 1072,
+        "weapon": 4
+      },
+      "thinker_dispatches": 329,
+      "typed_world_exact": true,
+      "weapon_phase_events": [
+        [
+          "B4_PSPRITE_ENTRY",
+          1,
+          0,
+          18
+        ],
+        [
+          "B4_PSPRITE_ACTION",
+          1,
+          0,
+          18
+        ]
+      ]
+    },
+    "merged_order_negative_control_rejected": true,
+    "turn_and_attack": {
+      "command_hex": "0000ed01",
+      "poststate_sha256": "8da0c28274bc3de93e334b7e35f673dc552a1ea21c80ba9de3de1758842204a1",
+      "render": {
+        "ffn_accumulation_orders": 2,
+        "indexed_bytes": 4000,
+        "indexed_sha256": "6804c0ac6a9e8c84d4dddac1b3ea36ba05198d96308d62277c1eab8517a0dc0e",
+        "journal_sha256": "315a684b298f0a741d0fb260f6126162b55e214874631e2e1b85e3bf742a6a09",
+        "native_scope": "indexed pixels",
+        "positions": 1037,
+        "seed_rows": 243
+      },
+      "rng_draws": 14,
+      "stock_layout_positions": {
+        "player": 302,
+        "ticker": 1072,
+        "weapon": 4
+      },
+      "thinker_dispatches": 329,
+      "typed_world_exact": true,
+      "weapon_phase_events": [
+        [
+          "B4_PSPRITE_ENTRY",
+          1,
+          0,
+          18
+        ],
+        [
+          "B4_PSPRITE_ACTION",
+          1,
+          0,
+          18
+        ],
+        [
+          "TT_ENTER_STATE",
+          1,
+          154
+        ],
+        [
+          "B4_PSPRITE_ENTRY",
+          1,
+          0,
+          21
+        ]
+      ]
+    }
+  },
+  "device": "NVIDIA GeForce GTX 1080",
+  "frame_target": {
+    "positions": 17000,
+    "seconds": 90
+  },
+  "frontier": {
+    "decisive_control": "Closed and changed-ceiling portal runs with whole F16 retention and ordered native traversal",
+    "neon_counterhypothesis": {
+      "effort": "xhigh",
+      "model": "gemini-4-neon-xhigh"
+    },
+    "proposer": {
+      "effort_requested": "high",
+      "model": "claude-fable-5-2"
+    },
+    "reviewer": {
+      "effort": "max",
+      "model": "gpt-6.2-astra"
+    }
+  },
+  "isolated_stock": {
+    "door": {
+      "bus_positions": 36,
+      "bus_wall_seconds": 4.337487600045279,
+      "checkpoint_sha256": "77cfe3894d847368971387ea7cba7cb0942f3c8b331c0be83b373639d3b83860",
+      "decode_calls": 36,
+      "ffn_rows": 32,
+      "native_cpu_thinker_steps": 844,
+      "parked_text_unchanged": true,
+      "positions_per_invocation": 4,
+      "row_sha256": "844900c755bd549e596c660a34784a1d4c886a80e8f27dc2ac0883ad8cb90cd0",
+      "scope": "Nine live-height packets for unobstructed normal manual door thinkers",
+      "stock_bus_seconds": 2.35856,
+      "stock_f16_sha256": "1833d243382a7357a84d83b6626f1d556c8cd86700ccd095e4d7e6a3d822f2ff"
+    },
+    "sound_portal": {
+      "bus_positions": 843,
+      "bus_wall_seconds": 6.5679196999408305,
+      "checkpoint_sha256": "7feb590d8fd0a8ea98ace599fddc12299521dcaa041010bda94c678410accc9a",
+      "closed_native_visits": 114,
+      "closed_positions": 420,
+      "decode_calls": 843,
+      "ffn_rows": 259,
+      "open_control_visits": 115,
+      "open_positions": 423,
+      "parked_text_unchanged": true,
+      "positions_per_invocation": 3,
+      "row_sha256": "e3d6ff2b9ccce23e2e161c96c9cd933b5c714c235b856592588850426eae58bd",
+      "scope": "Model-produced edge admission with host depth-first scheduling",
+      "stock_bus_seconds": 4.8717,
+      "stock_f16_sha256": "a68f1215ed225abc1d1062e882caa7713c2d068cb5c2a0ff59b7d7aea538341a"
+    },
+    "weapon": {
+      "bus_positions": 64,
+      "bus_wall_seconds": 4.3603595001623034,
+      "checkpoint_sha256": "0aefc83dcd638dbd0cb3d90c705cca4d16a29bae1ed0f01d1f8bec46073af889",
+      "decode_calls": 64,
+      "ffn_rows": 197,
+      "parked_text_unchanged": true,
+      "positions_per_invocation": 4,
+      "row_sha256": "c51705d72cff4073bf5235b767e3329fe260e5228a5a1bfab233140740f61f97",
+      "scope": "Weapon state, ammo, extra light, and discharge request across 16 packets",
+      "stock_bus_seconds": 2.44062,
+      "stock_f16_sha256": "2686885ff4c695a40f65e6b889e7a9972c2bda23eb96e154e58047181cb1fbab",
+      "untouched_bonsai_same_history": true
+    }
+  },
+  "native_reference": {
+    "anchor": 1020,
+    "commands": 128,
+    "paired_indexed_frames": 129,
+    "stable_thinker_continuity": {
+      "adjacent_boundaries_equal": 128,
+      "dispatches": 42550,
+      "imp29_health": [
+        60,
+        45,
+        35,
+        25,
+        20,
+        15,
+        10,
+        -5
+      ],
+      "max_id": 343,
+      "pickup_thinkers_freed": {
+        "1106": [],
+        "1107": [
+          60
+        ],
+        "1111": [
+          55
+        ],
+        "1115": [
+          57
+        ]
+      },
+      "retired_ids": 5
+    }
+  },
+  "receipt_sha256": {
+    "cpu_attack_tic": "e2eee37c90ce53fe08be29e16bb663aa0a127cf7b2476e086690d62ef2269e9c",
+    "cpu_merged_order_control": "f2026c64aead9fc760870f70fd93b1e029428dc0897b98612bd82f469cc304e3",
+    "cpu_sound_alert": "ad59ef41dbb61f8ea7152dc8628d1bff9806b1fd55305fa707ab3d5fc4564395",
+    "door": "7ee254e51c7ac883dcb5061c550f0a157f1d46e82d81b60b35527f264f9f8fcf",
+    "fable": "2264b1b844f96ba9a70eab5fa7b27e1381458abfb2293770632d5aa5913279cf",
+    "gnx": "e61740dd3d0cc697882ed1abb01f1005c1d8429b2eeb71f107fa7cadd9ced3c4",
+    "native_continuous_verification": "b6d7ca3e194be167a2899e0d2b66bd84edeea6a905bdc3d49e465a19c77d3d45",
+    "native_route": "0452b55d6d9e1c43680a4aaba8b28deaa8eb00fed0352962eff42e2baa4584d6",
+    "sound_portal": "26951fbe136055ece7e3120dbd96231c05c56f14e50af52c956c873f696f292f",
+    "weapon_v1": "8759bd3e6042bd77b618d833ac82ba8abd0e0b9f991ef383805cd57fa146490c",
+    "weapon_v2": "f5b9eb95bbbbb5f4293815eaccef3d7d82a8bea9368ff866e9c446ab129f2d6d"
+  },
+  "route_status": "Continuing stock free play remains open.",
+  "runtime": "stock Prism b12128",
+  "runtime_revision": "d7b28968306207fd176e7ff10796ccb6be607865",
+  "schema": "qwen-it-run-doom.e1m4-combat-stage-evidence.v1"
+}
