@@ -255,9 +255,9 @@ def compact_transport(closure, positions):
 
 
 @contextmanager
-def warm_ticker(dispatch, model, circuit, prefix, transport):
+def warm_ticker(dispatch, model, circuit, prefix, transport, *, wave_size=8):
     executable, transport_sha, capacity = transport
-    expected_wave_size = 8
+    expected_wave_size = wave_size
     require(not any(prefix.with_suffix(suffix).exists() for suffix in (".bus.json", ".stderr.log")),
             "Ticker prewarm requires a fresh feedback output")
     with ExitStack() as lifetime:

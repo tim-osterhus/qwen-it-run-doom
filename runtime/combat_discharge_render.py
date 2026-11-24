@@ -92,10 +92,8 @@ def blend_stores(store, raw, translucent, table):
     return bytes(indexed), bytes(ordered), [groups[key] for key in sorted(groups)]
 
 
-def render_candidate(study, post, output, *, widget_path=WIDGET):
-    """Consume carried post-ticker state and produce one indexed frame and stock sampler input."""
-    draw = load_draw(study)
-    sampler = import_module("qualify_overlay_lazy")
+def draw_requests(draw, post, widget_path):
+    """Generate fresh descriptors from a live ticker world on the host."""
     adapter = draw.adapter
     tail = post["tail_entry"]
     player = post["player"]
@@ -107,10 +105,21 @@ def render_candidate(study, post, output, *, widget_path=WIDGET):
     state = post | {"tail": {"status": tail["status"], "hud_counter": tail["hud"][0],
                             "animations": [(kind, index, value) for kind, _, _, _, index, value in tail["animations"]]}}
     render = source_draws(draw, state, widget)
-    translucent = {key for key, row in enumerate(render.runs, start=1) if row.get("translucent")}
     opaque = [row for row in render.runs if row["path"] not in adapter.PHASES]
     overlays = [row for row in render.runs if row["path"] in adapter.PHASES]
     require(render.runs == opaque + overlays, "CPU draw stream crosses the opaque/overlay boundary")
+    return render, opaque, overlays, state, widget
+
+
+def render_candidate(study, post, output, *, widget_path=WIDGET):
+    """Consume carried post-ticker state and produce one indexed frame and stock sampler input."""
+    draw = load_draw(study)
+    sampler = import_module("qualify_overlay_lazy")
+    adapter = draw.adapter
+    render, opaque, overlays, state, widget = draw_requests(draw, post, widget_path)
+    translucent = {key for key, row in enumerate(render.runs, start=1) if row.get("translucent")}
+    ammo = widget["ready_ammo"]
+    player = post["player"]
     catalog, atlas = adapter.bind_ingress()
     output.mkdir()
     report = sample(adapter, sampler, draw, catalog, atlas, opaque, overlays, state, output)

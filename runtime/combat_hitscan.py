@@ -82,8 +82,11 @@ class HitscanGraph:
         self.select_rows(c)
         self.scalar_rows(c)
         self.coordinate_rows(c)
-        c.seal(STAGES, INPUTS, OUTPUTS)
+        self.seal(c)
         return c
+
+    def seal(self, circuit):
+        circuit.seal(STAGES, INPUTS, OUTPUTS)
 
     def floor(self, c, phase, terms, divisor, out, *, bias=0):
         c.linear(phase, {key: coefficient / divisor for key, coefficient in terms.items()}, {out: 1},

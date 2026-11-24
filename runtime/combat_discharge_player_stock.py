@@ -1,7 +1,7 @@
 """Compile and qualify the shared stock player movement cut through discharge."""
 
 import argparse
-from contextlib import contextmanager
+from contextlib import contextmanager, nullcontext, redirect_stdout
 from importlib import import_module
 import json
 import os
@@ -212,7 +212,7 @@ def motion_replay(cpu, phase, command):
     return result, forward
 
 
-def qualify(legacy, cpu, pre_path, phase_path, out, data, *, command):
+def qualify(legacy, cpu, pre_path, phase_path, out, data, *, command, compare_cpu=True):
     """Consume the composed weapon phase and publish an independently checked physical player cut."""
     pre_path, phase_path = (path.resolve(strict=True) for path in (pre_path, phase_path))
     pre_bytes, phase_bytes = pre_path.read_bytes(), phase_path.read_bytes()
@@ -231,7 +231,6 @@ def qualify(legacy, cpu, pre_path, phase_path, out, data, *, command):
     pins = data["pins"] | {str(pre_path): digest(pre_bytes), str(phase_path): digest(phase_bytes)}
     require(all(legacy.stock_models.identity(Path(path)) == stamp for path, stamp in data["stamps"].items()),
             "Player input changed after stock preparation")
-    expected, row_pin = motion_replay(cpu, phase, motion)
     normalized = motion_state(phase, plan)
     override = {"tic": frame, "offset": pre["demo"]["offset"], "bytes": motion}
     with motion_ingress(cpu), patch.object(cpu.port, "WINDOW", frame - cpu.port.CARRIED):
@@ -252,14 +251,17 @@ def qualify(legacy, cpu, pre_path, phase_path, out, data, *, command):
     report, retained = legacy.decode_player(prefix, events, wire)
     config, parked = (legacy.event(events, key) for key in ("config", "text_after_tic"))
     effects = legacy.read_effects(retained, plan)
-    emitted = expected["emitted"]
-    require(report["packets"] == emitted["packets"] and report["thrusts"] == emitted["thrusts"]
-            and report["charged_positions"] == emitted["charged_prefix_cold"] == parked["charged_positions"]
-            and parked["parked_text"] == config["parked_text"] and effects == expected["effects"]
-            and cpu.uncapped.numerical_row_sha256(retained) == row_pin,
-            "Physical player row, typed movement, or position ledger differs from the CPU replay")
+    row_pin = cpu.uncapped.numerical_row_sha256(retained)
+    require(report["charged_positions"] == parked["charged_positions"] and parked["parked_text"] == config["parked_text"],
+            "Physical player charge or parked text differs from its device receipt")
     stock_cut = project_motion(legacy.scatter(normalized, report, effects, plan), phase, command)
-    require(stock_cut == project_motion(expected["post"], phase, command), "Stock movement scatter differs from CPU")
+    if compare_cpu:
+        expected, expected_pin = motion_replay(cpu, phase, motion)
+        emitted = expected["emitted"]
+        require(report["packets"] == emitted["packets"] and report["thrusts"] == emitted["thrusts"]
+                and report["charged_positions"] == emitted["charged_prefix_cold"] and effects == expected["effects"]
+                and row_pin == expected_pin and stock_cut == project_motion(expected["post"], phase, command),
+                "Physical player movement differs from the CPU replay")
     save_exact(out / report["physical_kv_row"], retained)
     cut = encode(stock_cut)
     save_exact(out / "post-player.json", cut)
@@ -269,7 +271,7 @@ def qualify(legacy, cpu, pre_path, phase_path, out, data, *, command):
                        "predecessor_has_stock_render": "renderer_indexed" in pre["provenance"]["source_sha256"],
                        "prestate_sha256": pins[str(pre_path)], "weapon_phase_sha256": pins[str(phase_path)],
                        "player_plan_sha256": data["player_sha"], "cpu_stock_numeric_row_sha256": row_pin,
-                       "post_player_sha256": digest(cut), "cpu_both_orders_match": True, "parked_text_unchanged": True}
+                       "post_player_sha256": digest(cut), "cpu_both_orders_match": compare_cpu, "parked_text_unchanged": True}
     save_exact(out / "stock-player.json", encode(result))
     return result
 
@@ -286,9 +288,13 @@ def main():
     parser.add_argument("--pre", type=Path)
     parser.add_argument("--phase", type=Path)
     parser.add_argument("--command", type=bytes.fromhex)
+    parser.add_argument("--candidate-only", action="store_true", help="Publish physical movement for a later native check")
+    parser.add_argument("--hold", action="store_true", help="Prepare the player plan before accepting command bytes on stdin")
     args = parser.parse_args()
-    if args.run and None in (args.player_plan, args.pre, args.phase, args.command):
-        parser.error("--run requires --player-plan, --pre, --phase, and --command")
+    if args.run and (None in (args.player_plan, args.pre, args.phase) or not (args.hold or args.command is not None)):
+        parser.error("--run requires --player-plan, --pre, --phase, and either --command or --hold")
+    if args.hold and (not args.run or args.command is not None):
+        parser.error("--hold accepts the command on stdin")
     os.environ.update(OPENBLAS_NUM_THREADS="1", OMP_NUM_THREADS="1", MKL_NUM_THREADS="1")
     platform.uname()
     if args.export:
@@ -297,8 +303,23 @@ def main():
     if args.export:
         result = export(legacy, cpu, args.frame, args.output)
     else:
-        data = prepare(legacy, args.player_plan, args.frame)
-        result = qualify(legacy, cpu, args.pre, args.phase, args.output, data, command=args.command)
+        with redirect_stdout(sys.stderr) if args.hold else nullcontext():
+            data = prepare(legacy, args.player_plan, args.frame)
+        command = args.command
+        if args.hold:
+            print(json.dumps({"event": "ready"}), flush=True)
+            line = sys.stdin.buffer.readline()
+            if not line:
+                return
+            request = json.loads(line)
+            require(request.get("event") == "move", "Movement did not receive a released command")
+            command = bytes.fromhex(request["command_hex"])
+        with redirect_stdout(sys.stderr) if args.hold else nullcontext():
+            result = qualify(legacy, cpu, args.pre, args.phase, args.output, data, command=command,
+                             compare_cpu=not args.candidate_only)
+    if args.hold:
+        receipt = args.output / "stock-player.json"
+        result = {"event": "moved", "receipt_sha256": digest(receipt.read_bytes())}
     print(json.dumps(result), flush=True)
 
 

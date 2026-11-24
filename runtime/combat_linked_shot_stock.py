@@ -2,8 +2,10 @@
 
 import argparse
 from collections import Counter
+from contextlib import nullcontext
 from hashlib import sha256
 from importlib import import_module
+from itertools import groupby
 from pathlib import Path
 import subprocess
 from time import perf_counter
@@ -23,12 +25,18 @@ OFFSETS = {"fraction": 0, "ray": 48, "hit": 64, "walk": 80, "order": 88, "weapon
 
 
 class LinkedShot:
-    def __init__(self, study):
+    def __init__(self, study, *, short_hit=False):
         geometry = ray.RayGraph(study)
+        hit = HitscanGraph
+        if short_hit:
+            from runtime.combat_hitscan_short_stock import ShortHitscanGraph
+
+            hit = ShortHitscanGraph
         self.port = geometry.port
-        self.roles = {"fraction": fraction.FractionGraph(self.port), "ray": geometry, "hit": HitscanGraph(study),
+        self.roles = {"fraction": fraction.FractionGraph(self.port), "ray": geometry, "hit": hit(study),
                       "walk": blockmap.BlockmapGraph(study, share_prefix_rows=True),
                       "order": order.InterceptOrderGraph(study), "weapon": combat_weapon.WeaponGraph(study)}
+        self.short_hit = short_hit
         self.specs = {name: graph.abi() for name, graph in self.roles.items()}
         self.circuit = self.port.Requests()
         self.registers = {}
@@ -114,6 +122,11 @@ class LinkedShot:
     def stages(self, name):
         return tuple(f"{name}:{phase}" for phase in self.specs[name]["phase_ids"])
 
+    def path(self, name, operands):
+        if name == "hit" and self.short_hit:
+            return tuple(f"{name}:{phase}" for phase in self.roles[name].path(operands))
+        return self.stages(name)
+
     def entry(self, name, data):
         spec = self.specs[name]
         raw = self.roles[name].encode_feedback(data)
@@ -125,7 +138,7 @@ class LinkedShot:
 
     def cpu(self, name, operands, reverse, *, all_rows):
         c = self.circuit
-        stages = self.stages(name)
+        stages = self.path(name, operands)
         raw = self.entry(name, operands)
         data = {key: int(raw[c.lane(key)[0]] / self.port.STATE_GAIN) for key in self.registers[name].values()
                 if raw[c.lane(key)[0]]}
@@ -157,7 +170,7 @@ def discharge(linked, pre, operands, invoke):
             elif name in ("ray", "fraction"):
                 missing[key] = data
         if name not in ("ray", "fraction"):
-            positions[name] += len(requests) * len(linked.stages(name))
+            positions[name] += sum(len(linked.path(name, data)) for data in requests)
             return invoke(name, requests)
         if missing:
             rows = invoke(name, list(missing.values()))
@@ -280,44 +293,69 @@ def run(args):
         "abi": linked.abi(), "cases": cases}))
 
 
-def hardware(linked, output, play):
+def reference_language(api, base, output, env):
+    log_path = output.with_suffix("").with_suffix(".stderr.log")
+    with log_path.open("xb") as log:
+        subprocess.run((api.BUS, "--reference", api.NATIVE.RUNTIME, base, output), check=True,
+                       env=env, timeout=45, stdout=subprocess.DEVNULL, stderr=log,
+                       creationflags=subprocess.CREATE_NO_WINDOW)
+    require(f"using device CUDA0 ({transport.GPU})".encode() in log_path.read_bytes(),
+            "Untouched language control missed the GTX 1080")
+    return output, digest(output.read_bytes())
+
+
+def prepare_language_control(output):
+    api = import_module("stock_dispatch")
+    base, _ = transport.pinned_model(api)
+    env = api.environment()
+    env.pop("QWENPU_RENDER_DEFER_LANGUAGE", None)
+    with api.range_run.hardware_lock():
+        return reference_language(api, base, output, env)
+
+
+def hardware(linked, output, play, *, checkpoint=None, control=None, defer_language=False, bus=None):
     api = import_module("stock_dispatch")
     group = linked.specs["ray"]["request"]["group"]
     env = api.environment()
     env.pop("QWENPU_RENDER_DEFER_LANGUAGE", None)
+    if defer_language:
+        env["QWENPU_RENDER_DEFER_LANGUAGE"] = "1"
     prefix = output / "linked"
-    untouched = output / "untouched.bus.json"
-    base, _ = transport.pinned_model(api)
-    with transport.stock_checkpoint(linked) as (_, model, shard, export_seconds):
+    if control is None:
+        base, _ = transport.pinned_model(api)
+    with (transport.stock_checkpoint(linked) if checkpoint is None else nullcontext(checkpoint)) as prepared:
+        owner, model, shard, export_seconds = prepared
+        require(owner is linked and model.is_file(), "Prepared discharge program changed before release")
         save_exact(output / "split-model.json", encode(shard))
         with api.range_run.hardware_lock(), patch.object(api, "environment", return_value=env):
             started = perf_counter()
-            with api.bus(model, linked.circuit, prefix, wave_size=WAVE_WIDTH) as engine:
+            with (api.bus if bus is None else bus)(model, linked.circuit, prefix, wave_size=WAVE_WIDTH) as engine:
                 load_seconds = perf_counter() - started
                 positions, packets = [], []
 
                 def invoke(name, requests):
-                    stages = linked.stages(name)
                     landed = []
-                    for start in range(0, len(requests), WAVE_WIDTH):
-                        raw = [linked.entry(name, data) for data in requests[start:start + WAVE_WIDTH]]
-                        first = engine.positions
-                        for phase, following in zip(stages, (*stages[1:], stages[-1]), strict=True):
-                            replies = engine.wave([(phase, row, phase == stages[-1]) for row in raw])
-                            require(all(winner == following and np.isfinite(row).all() for winner, row in replies),
-                                    f"Linked physical {phase} selected an unexpected action")
-                            raw = [row for _, row in replies]
-                        retained = list(range(first + (len(stages) - 1) * len(raw), engine.positions))
-                        _, meta, values = transport.transport.retained(api, engine)
-                        n = len(retained)
-                        fresh = values[-n:]
-                        require(meta[-n:, 0].tolist() == retained
-                                and np.all(meta[-n:, 4] == linked.circuit.actions[stages[-1]])
-                                and not fresh[:, :group].any(), "Linked physical output used stale or extra packets")
-                        for packet in fresh[:, group]:
-                            landed.append(linked.roles[name].decode(packet))
-                        positions.extend(retained)
-                        packets.append(fresh.tobytes())
+                    for stages, work in groupby(requests, key=lambda row: linked.path(name, row)):
+                        same_path = list(work)
+                        for start in range(0, len(same_path), WAVE_WIDTH):
+                            raw = [linked.entry(name, data) for data in same_path[start:start + WAVE_WIDTH]]
+                            first = engine.positions
+                            for phase, following in zip(stages, (*stages[1:], stages[-1]), strict=True):
+                                replies = engine.wave([(phase, row, phase == stages[-1]) for row in raw])
+                                require(all(winner == following and np.isfinite(row).all() for winner, row in replies),
+                                        f"Linked physical {phase} selected an unexpected action")
+                                raw = [row for _, row in replies]
+                            retained = list(range(first + (len(stages) - 1) * len(raw), engine.positions))
+                            _, meta, values = transport.transport.retained(api, engine)
+                            n = len(retained)
+                            fresh = values[-n:]
+                            require(meta[-n:, 0].tolist() == retained
+                                    and np.all(meta[-n:, 4] == linked.circuit.actions[stages[-1]])
+                                    and not fresh[:, :group].any(), "Linked physical output used stale or extra packets")
+                            for packet in fresh[:, group]:
+                                landed.append(linked.roles[name].decode(packet))
+                            positions.extend(retained)
+                            packets.append(fresh.tobytes())
                     return landed
 
                 play(invoke)
@@ -325,20 +363,19 @@ def hardware(linked, output, play):
                 require(meta[:, 0].tolist() == positions and values.tobytes() == b"".join(packets),
                         "Linked cache differs from consumed live packets")
                 charged, calls = engine.positions, engine.decode_calls
-            with (output / "untouched.stderr.log").open("xb") as log:
-                subprocess.run((api.BUS, "--reference", api.NATIVE.RUNTIME, base, untouched), check=True,
-                               env=env, timeout=45, stdout=subprocess.DEVNULL, stderr=log,
-                               creationflags=subprocess.CREATE_NO_WINDOW)
+            if control is None:
+                control = reference_language(api, base, output / "untouched.bus.json", env)
 
         stock_events = api.receipt(prefix.with_suffix(".bus.json"))
+        untouched, control_pin = control
+        require(digest(untouched.read_bytes()) == control_pin, "Independent discharge control changed before comparison")
         reference_events = api.receipt(untouched)
         receipt = stock_events["complete"]
         require(receipt["charged_positions"] == charged and receipt["parked_text_unchanged"]
-                and not receipt["deferred_language_handoff"]
+                and receipt["deferred_language_handoff"] == defer_language
                 and stock_events["parked"]["text"] == reference_events["parked"]["text"]
-                and stock_events["handoff"] == reference_events["handoff"]
-                and all(f"using device CUDA0 ({transport.GPU})".encode() in path.read_bytes() for path in
-                        (prefix.with_suffix(".stderr.log"), output / "untouched.stderr.log")),
+                and (defer_language or stock_events["handoff"] == reference_events["handoff"])
+                and f"using device CUDA0 ({transport.GPU})".encode() in prefix.with_suffix(".stderr.log").read_bytes(),
                 "Linked physical device, position, or language check failed")
     save_exact(prefix.with_suffix(".final.bin"), snapshot)
     save_exact(output / "transport.verified.json", encode({
@@ -346,7 +383,8 @@ def hardware(linked, output, play):
         "base_checkpoint_sha256": stock_launcher.BASE_CHECKPOINT_SHA256,
         "position_total_both_branches": charged, "decode_calls": calls, "export_seconds": export_seconds,
         "bus_ready_seconds": load_seconds, "snapshot_sha256": digest(snapshot), "parked_text_unchanged": True,
-        "untouched_bonsai_same_history": True, "untouched_bus_sha256": digest(untouched.read_bytes()),
+        "untouched_bonsai_same_history": True, "untouched_bus_sha256": control_pin,
+        "deferred_language_handoff": defer_language,
         "stock_bus_receipt_sha256": digest(prefix.with_suffix(".bus.json").read_bytes()),
         "model_sha256": shard["original_monolith_sha256"], "primary_shard_sha256": shard["primary"]["sha256"],
     }))

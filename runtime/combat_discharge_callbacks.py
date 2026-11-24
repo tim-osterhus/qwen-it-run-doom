@@ -1,11 +1,20 @@
 """Stock numeric callback ports for the admitted terminal discharge tic."""
 
+from copy import copy
+
+from runtime.combat_hitscan import limbs, word
+from runtime.stock_session import require
+
 
 STAGES = ("entry", "publish", "terminal")
 PUFF_Z = tuple(f"z{index}" for index in range(4))
 LOOK_OUTPUT = ("threshold", "pursuecount", "lastlook", "target", "sound_sight", "player_sight")
 LOOK_INPUT = ("target", "soundtarget", "lastlook", "bearing_high", "bearing_tail", "distance_high", "distance_tail")
-PORTS = ("puff_z", "idle_look", "chase_rng")
+CHASE_ANGLE = tuple(f"angle{index}" for index in range(4))
+CHASE_OUTPUT = ("next_reaction", "next_threshold", "next_count", *CHASE_ANGLE, "missile_sight", "move_first")
+REPLAN_OUTPUT = ("xdir", "ydir", "diagonal", "turnaround", "prefer_y")
+AXIS_OUTPUT = ("first", "second")
+PORTS = ("puff_z", "idle_look", "chase_rng", "chase_entry", "chase_replan", "chase_axis")
 
 
 def puff_z_kernel(stock):
@@ -43,6 +52,179 @@ def look_kernel(stock):
     circuit.linear("publish", {}, dict.fromkeys(("threshold", "pursuecount", "lastlook"), 1))
     circuit.seal(STAGES, LOOK_INPUT, LOOK_OUTPUT)
     return circuit
+
+
+def chase_kernel(stock):
+    circuit = stock.Requests()
+    for current, following in zip(STAGES, (*STAGES[1:], STAGES[-1]), strict=True):
+        circuit.route(current, following)
+    circuit.linear("entry", {"reactiontime": 1}, {"next_reaction": 1})
+    circuit.step("entry", {"reactiontime": 1}, 1, {"next_reaction": -1})
+    circuit.linear("entry", {"threshold": 1}, {"threshold_tick": 1})
+    circuit.step("entry", {"threshold": 1}, 1, {"threshold_tick": -1})
+    circuit.step("entry", {"target_health": 1}, 1, {"target_alive": 1})
+    circuit.linear("publish", {"threshold_tick": 1}, {"next_threshold": 1}, when="target_alive")
+
+    # Doom turns one octant toward the movement angle using a signed BAM difference.
+    difference = {"angle_octant": 1, "movedir": -1}
+    circuit.linear("entry", {"angle_octant": 1}, {"rotated": 1}, -1)
+    for threshold, change in ((-4, 2), (0, -1), (1, -1), (4, 2)):
+        circuit.step("entry", difference, threshold, {"rotated": change})
+    circuit.step("entry", {"movedir": 1}, 8, {"keep_angle": 1})
+    circuit.step("entry", {"movedir": -1}, -7, {"turning": 1})
+    circuit.linear("publish", {"rotated": 32}, {"angle3": 1}, when="turning")
+    circuit.step("publish", {"rotated": -1}, 1, {"angle3": 256}, selected="turning")
+    circuit.step("publish", {"rotated": 1}, 8, {"angle3": -256}, selected="turning")
+    for index, output in enumerate(CHASE_ANGLE):
+        circuit.linear("publish", {f"input_angle{index}": 1}, {output: 1}, when="keep_angle")
+
+    circuit.linear("entry", {"movecount": 1}, {"next_count": 1}, -1)
+    circuit.step("entry", {"movecount": 1}, 0, {"zero_count": 1})
+    circuit.step("entry", {"movecount": 1}, 1, {"zero_count": -1, "positive_count": 1})
+    circuit.step("publish", {"zero_count": 1, "has_missile": 1}, 2, {"missile_sight": 1})
+    circuit.step("publish", {"positive_count": 1, "turning": 1}, 2, {"move_first": 1})
+    circuit.seal(STAGES, ("reactiontime", "threshold", "target_health", "angle_octant", "movedir", "movecount",
+                          "has_missile", *(f"input_angle{index}" for index in range(4))), CHASE_OUTPUT)
+    return circuit
+
+
+def pack_chase(actor, target, has_missile):
+    return limbs("input_angle", actor["angle"]) | {
+        "reactiontime": actor["reactiontime"], "threshold": actor["threshold"], "target_health": target["health"],
+        "angle_octant": actor["angle"] >> 29, "movedir": actor["movedir"], "movecount": actor["movecount"],
+        "has_missile": int(has_missile),
+    }
+
+
+def replan_kernel(stock):
+    circuit = stock.Requests()
+    for current, following in zip(STAGES, (*STAGES[1:], STAGES[-1]), strict=True):
+        circuit.route(current, following)
+    for axis, positive, negative in (("x", "east", "west"), ("y", "north", "south")):
+        circuit.step("entry", {axis + "hi": 2, axis + "tail": 1}, 21, {positive: 1})
+        circuit.step("entry", {axis + "hi": -1}, 11, {negative: 1})
+    circuit.linear("publish", {}, {"xdir": 1, "ydir": 1, "diagonal": 1}, 8)
+    for axis, direction, offset in (("xdir", "east", -8), ("xdir", "west", -4),
+                                    ("ydir", "north", -6), ("ydir", "south", -2)):
+        circuit.linear("publish", {}, {axis: 1}, offset, when=direction)
+    for xdir, ydir, diagonal in (("east", "north", 1), ("west", "north", 3),
+                                 ("west", "south", 5), ("east", "south", 7)):
+        eligible = f"diagonal{diagonal}_eligible"
+        opposite = diagonal ^ 4
+        circuit.step("entry", {"movedir": 1}, opposite + 1, {eligible: 1})
+        circuit.step("entry", {"movedir": -1}, 1 - opposite, {eligible: 1})
+        circuit.step("publish", {xdir: 1, ydir: 1, eligible: 1}, 3, {"diagonal": diagonal - 8})
+
+    circuit.linear("entry", {"movedir": 1}, {"turnaround": 1}, 4)
+    circuit.step("entry", {"movedir": 1}, 4, {"turnaround": -8})
+    circuit.step("entry", {"movedir": 1}, 8, {"turnaround": 4})
+
+    # |dy| exceeds |dx| exactly when dy+dx and dy-dx have the same nonzero sign.
+    for value in ("sum", "diff"):
+        circuit.step("entry", {value + "hi": 2, value + "tail": 1}, 1, {value + "pos": 1})
+        circuit.step("entry", {value + "hi": -1}, 1, {value + "neg": 1})
+    for sign in ("pos", "neg"):
+        circuit.step("publish", {"sum" + sign: 1, "diff" + sign: 1}, 2, {"prefer_y": 1})
+    circuit.seal(STAGES, ("movedir", *(name + field for name in ("x", "y", "sum", "diff")
+                                       for field in ("hi", "tail"))), REPLAN_OUTPUT)
+    return circuit
+
+
+def axis_kernel(stock):
+    circuit = stock.Requests()
+    for current, following in zip(STAGES, (*STAGES[1:], STAGES[-1]), strict=True):
+        circuit.route(current, following)
+    order = {"draw": 1, "prefer_y": 256}
+    circuit.step("entry", order, 201, {"swap": 1})
+    circuit.step("entry", {key: -value for key, value in order.items()}, -200, {"keep": 1})
+    circuit.linear("publish", {}, {"first": 1, "second": 1}, 8)
+    for axis, normal, swapped in (("xdir", "first", "second"), ("ydir", "second", "first")):
+        eligible, code = axis + "_eligible", axis + "_code"
+        circuit.step("entry", {axis: 1, "turnaround": -1}, 1, {eligible: 1})
+        circuit.step("entry", {axis: -1, "turnaround": 1}, 1, {eligible: 1})
+        circuit.step("entry", {axis: 1}, 8, {eligible: -1})
+        circuit.linear("entry", {axis: 1}, {code: 1}, -8)
+        circuit.step("publish", {eligible: 1, "keep": 1}, 2, {normal: 1}, selected=code)
+        circuit.step("publish", {eligible: 1, "swap": 1}, 2, {swapped: 1}, selected=code)
+    circuit.seal(STAGES, ("draw", "prefer_y", "xdir", "ydir", "turnaround"), AXIS_OUTPUT)
+    return circuit
+
+
+def pack_replan(actor, target):
+    dx, dy = (target[axis] - actor[axis] for axis in "xy")
+    data = {"movedir": actor["movedir"]}
+    for name, value in (("x", dx), ("y", dy), ("sum", dy + dx), ("diff", dy - dx)):
+        data[name + "hi"] = value >> 16
+        data[name + "tail"] = int(bool(value & 0xffff))
+    return data
+
+
+def run_replan(movement, actor, target, invoke, no_dir):
+    movement.events.append(["P_NewChaseDir"])
+    actor["strafecount"] = 0
+    old_dir = actor["movedir"]
+    xdir, ydir, diagonal, turnaround, prefer_y = invoke("chase_replan", pack_replan(actor, target))
+    if diagonal != no_dir and movement.try_walk(actor, diagonal, "diagonal"):
+        return
+    draw = movement.rng.request("pr_newchase")
+    first, second = invoke("chase_axis", {"draw": draw, "prefer_y": prefer_y, "xdir": xdir,
+                                          "ydir": ydir, "turnaround": turnaround})
+    for direction, phase in ((first, "axis first"), (second, "axis second"), (old_dir, "old direction")):
+        if direction != no_dir and movement.try_walk(actor, direction, phase):
+            return
+    raise ValueError("Stock replan reached a direction sweep")
+
+
+def run_chase(raw, actor, target, source, lumps, chase, check_sight, invoke, *, stock_replan=False):
+    """Drive the source movement continuations with the stock chase-entry packet."""
+    config = raw["config"] | raw["boundary"]
+    probe = chase.probe
+    require(config["compatibility_level"] == 3 and not config["demo_insurance"] and not config["mbf_features"]
+            and not config["netgame"] and not config["monster_friction"] and not config["force_monster_avoid_hazards"]
+            and config["comp_dropoff"] and config["comp_staylift"]
+            and config["gameskill"] < 4 and not config["fastparm"], "Unsupported stock chase compatibility")
+    params = source.types[actor["type"]]
+    unsupported = (probe.MF_JUSTATTACKED | probe.MF_NOSECTOR | probe.MF_NOBLOCKMAP | probe.MF_DROPOFF |
+                   probe.MF_PICKUP | probe.MF_NOCLIP | probe.MF_FLOAT | probe.MF_TELEPORT | probe.MF_MISSILE |
+                   probe.MF_SKULLFLY | probe.MF_BOUNCES | probe.MF_FRIEND)
+    require(params["radius"] == actor["radius"] and params["height"] == actor["height"]
+            and actor["health"] > 0 and actor["z"] == actor["floorz"] and not any(actor[f"mom{axis}"] for axis in "xyz")
+            and not actor["flags"] & unsupported and not actor["intflags"] and not actor["strafecount"]
+            and 0 <= actor["movedir"] <= probe.NO_DIR and actor["reactiontime"] >= 0 and actor["threshold"] >= 0
+            and target["id"] == actor["target"] and target["type"] == 0 and target["flags"] & probe.MF_SHOOTABLE
+            and source.state(actor["state"])[3] == "A_Chase", "Stock chase needs a grounded monster and shootable player")
+    before = actor.copy()
+    live_actor = before.copy()
+    entry = dict(zip(CHASE_OUTPUT, invoke("chase_entry", pack_chase(actor, target, params["missilestate"] not in chase.NULL)),
+                     strict=True))
+    live_actor.update(reactiontime=entry["next_reaction"], threshold=entry["next_threshold"],
+                      angle=word(entry, "angle"), movecount=entry["next_count"])
+    if params["meleestate"] not in chase.NULL and params["meleestate"]:
+        distance = probe.approx_distance(target["x"] - actor["x"], target["y"] - actor["y"])
+        require(distance >= probe.MELEE_RANGE - 20 * probe.UNIT + source.player_info_radius, "Live melee attack branch")
+    if entry["missile_sight"]:
+        require(not check_sight(raw, live_actor, target), "Chase needs the live missile attack branch")
+
+    actors = chase.actors_from(raw)
+    terrain = chase.read_world(raw, lumps, actors)
+    local_source = copy(source)
+    local_source.troop = params
+    events = []
+    rng = chase.LoggedRNG(source, raw, events)
+    movement = chase.Controller(local_source, terrain, rng, config, events)
+    if not entry["move_first"] or not movement.try_move(live_actor, "initial"):
+        if stock_replan:
+            run_replan(movement, live_actor, target, invoke, probe.NO_DIR)
+        else:
+            movement.new_direction(live_actor, target)
+    if params["activesound"] not in chase.NULL:
+        rng.request("pr_see")
+    chase.stamp_attempts(raw, live_actor, movement.attempts, terrain)
+    if movement.attempts and movement.attempts[-1]["reason"] == "accepted":
+        chase.relink(raw, actors, live_actor, before, terrain, movement.attempts[-1])
+    actor.update(live_actor)
+    raw["rng"].update(rndindex=rng.state["rndindex"], prndindex=rng.state["prndindex"], seeds=rng.state["seed"])
+    return rng.requests
 
 
 def pack_puff_z(actor):

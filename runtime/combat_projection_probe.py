@@ -62,17 +62,28 @@ def combat_domain(plan, camera):
 
 
 @contextmanager
-def stock_windows(study, manifest, angles):
+def stock_windows(study, manifest, angles, *, two_load=None, prime=None):
     serial = renderer(study)
     worker = serial.projection
     stage = worker.stage
-    with bind(study, manifest) as plan:
+    with bind(study, manifest, two_load=two_load) as plan:
         prepared = worker.prepare(manifest.parent, angles)
+        if prime is not None:
+            require(two_load is not None, "Screen projection priming requires the two-load checkpoint")
+            _, _, graph, model, _ = prepared
+            executable, prefix = prime
+            api = stage.dispatch
+            environment = api.environment() | {"QWENPU_RENDER_DEFER_LANGUAGE": "1"}
+            with (api.range_run.hardware_lock(), patch.object(api, "BUS", executable),
+                  patch.object(api, "environment", return_value=environment),
+                  api.bus(model, graph.circuit, prefix, wave_size=32) as engine):
+                require(engine.positions == engine.decode_calls == 0, "Primed projection performed guest work")
+            receipt = api.receipt(prefix.with_suffix(".bus.json"))
+            require(receipt["complete"]["charged_positions"] == 0, "Primed projection charged positions")
 
         def project(camera, prefix, points, selected):
             domain = combat_domain(plan, camera)
-            # The enclosing dispatcher owns the hardware lock. Preserve the
-            # serial worker's three measured model loads on the same device.
+            # The enclosing dispatcher owns the hardware lock.
             with patch.object(stage.dispatch.range_run, "hardware_lock", nullcontext):
                 result = worker.produce(camera, domain, manifest.parent, prefix, points, selected, angles,
                                         prepared=prepared)

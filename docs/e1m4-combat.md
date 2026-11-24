@@ -87,6 +87,31 @@ python -B -m runtime.combat_publish_stock --study $study --archive $archive `
 
 The host supplies map and actor candidate reads, line stamping and relinking, sight traversal inputs, and some actor callbacks. Physical draw producers still run separately from this link. Full acceptance requires live draw generation after the command and one clock through publication on the GTX 1080.
 
+## Command release through indexed publication
+
+`runtime.combat_frame_release` starts its clock before reading the command bytes. Display 1024 consumes a coast command on both branches. The earlier Attack and Turn-and-attack commands select distinct physical display 1023 parents. The launcher binds each parent’s world, indexed frames, and Bonsai snapshots to its branch receipts.
+
+The held movement and draw workers prepare their static models before the coast command. After release, the shortened discharge feeds the fresh stock player worker and the ordered ticker. The ticker publishes its world to the draw worker, which generates its own worklists, clip ranges, wall pages, planes, actors and overlays. The sampler consumes those new descriptors and publishes the final indexed image and ordered stores. The turned branch includes the stock palette lookups. The runner records the final Bonsai text timestamp separately.
+
+The native comparison opens after indexed publication. It checks the final 4,000 bytes, per-address store order, typed world, RNG classes and returned bytes, and observed draw operands. The native logger records shape and blend flags for seven turned translucent draws. Their eight dependent writes and final pixels are checked. Stock workers consume fresh host-prepared ray and wall-scale operands. The host still traverses some geometry and actor candidates, stamps lines, computes fast-path wall reciprocals, and applies thinker links.
+
+```powershell
+python -B -m runtime.combat_frame_release --study $study --archive $archive --carry $carry `
+  --windup "$continuation/ticker-chain" --prior-sampler "$prior/sampler-eight" `
+  --resources $continuation --command $coastFile --branch yaw-attack --renderer stock `
+  --stock-replan --short-hit --defer-language --parallel-layers --two-load-projection `
+  --prewarm-start --prime-projection --single-text-handoff --output $release
+```
+
+The command file is four zero bytes. Use a fresh output for `--branch attack` to measure the straight predecessor. `--renderer host` is the separately scoped live source draw comparison. The release receipt reports actual charged positions and elapsed seconds and keeps the whole-frame stock qualification flag separate.
+
+| Branch | Charged positions | Release to indexed publication | Release to final text |
+| --- | ---: | ---: | ---: |
+| Straight | 14,689 | 88.68 s | 92.29 s |
+| Turned | 16,317 | 87.04 s | 94.92 s |
+
+Both indexed results match all 4,000 pixels and the per-address order of the 5,103 straight and 4,986 turned stores. The measurement uses prepared models. The two parked startup workers and the screen projection prime all report zero gameplay positions before release. The short discharge saves 393 straight and 360 turned positions. The turned compositor keeps the raw image out of Bonsai’s visible history and appends the resolved hash once. [Command-release receipts](../evidence/stock-hardware/e1m4-command-release.json)
+
 ## Continuous route after queue recovery
 
 The stock anchor omits both the six historical respawn entries and the initial shell count. The original DEMO1 prefix was independently replayed to derive these supplements. The pinned spawn records and removal journal recover the six queue entries, and the pinned command stream and weapon timings recover 10 shells and zero extra light.
@@ -95,6 +120,16 @@ The CPU route carries player, door, lift, pickup, and queue state from display 1
 
 A fresh PrBoom+ CPU run regenerated the surrounding world from the original command prefix and matched the accepted display 1020 cut. The independent comparison matched 129 displays through 1148, including indexed pixels, thinker order, and compatibility RNG. The two native processes initialized different raw RNG seeds. Their seed recurrences were verified independently, and the candidate journal rebases those advances onto the stock anchor seeds. Clearing the Use bit at display 1072 leaves the door closed and changes the projectile allocation from 334 to 333.
 
-The CPU projectile path derives imp 29's launch at display 1136 from that source-engine actor state. It checks the first dispatch on the birth tic, links, ordered collision walks, and live RNG. At display 1144 the projectile applies 9 damage, armor absorbs 1, and player health falls from 67 to 59. At display 1148 the projectile reaches explosion state 100. The flight uses the same projectile carry and source-engine context for the surrounding thinkers. The first unresolved stock-authored actor update is still imp 29's Chase at display 1021. [CPU route evidence](../evidence/stock-hardware/e1m4-discharge-linked.json)
+The CPU projectile path derives imp 29's launch at display 1136 from that source-engine actor state. It checks the first dispatch on the birth tic, links, ordered collision walks, and live RNG. At display 1144 the projectile applies 9 damage, armor absorbs 1, and player health falls from 67 to 59. At display 1148 the projectile reaches explosion state 100. The flight uses the same projectile carry and source-engine context for the surrounding thinkers. [CPU route evidence](../evidence/stock-hardware/e1m4-discharge-linked.json)
 
-The pinned Bonsai tokenizer projects another route constraint. The existing 2,048-position text context would overflow at display 1029 with the native route’s frame hashes. Continuing through display 1148 would take 10,150 text positions before the next-token control. The 128-label history parser has a separate limit. These counts use the native frame hashes for capacity planning. The longer text context still needs hardware qualification.
+The original 2,048-position text context would overflow at display 1029 with the native route’s frame hashes. An expanded 12,288-position probe restored 173 labels through display 1172 exactly, including the next-token result, on the GTX 1080. Its active text position was 11,818. This probe used reference labels and checks the text transport’s capacity for the route.
+
+## The imp’s defeat
+
+The existing Attack input at display 1140 discharges at 1143. Seven pellets deal 65 damage, reducing imp 29 from 60 to −5 health before its airborne projectile hits the player at 1144. A fresh source trace extends the route with 24 neutral commands through display 1172. The imp reaches permanent corpse state 461 at display 1169. The CPU check carries the weapon, pellet RNG and damage, seven blood actors through retirement, and the imp’s collision and corpse transitions from their admitted source cuts.
+
+Clearing the Attack bit leaves the imp alive at 60 health. Advancing the compatibility RNG cursor by one makes the lethal-cut comparison fail. These checks use source-produced surroundings outside the specific CPU carry slices. They establish the route to compare during stock continuation.
+
+The route’s actual display 1021 command is `00001900`. Its physical player and ticker consume the accepted 1020 cut, use 302 and 1,072 positions respectively, and match the full typed PrBoom+ world. This includes imp 29’s first chase move and the compatibility draw at index 104 with byte 69. The `32000000` command at display 1022 consumes that physical ticker’s emitted world and charges 336 player and 677 ticker positions. Display 1023 continues from that output and charges 330 player and 781 ticker positions. It uses capped bob and an eight-aperture sight worker and matches all 151 ticker terminal packets. The three hardware checks end at ticker publication.
+
+A source collision probe from the physical display 1023 output accepts the next move to map Y −465.984. The stock player’s certified movement corridor currently ends at Y −458.

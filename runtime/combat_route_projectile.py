@@ -53,17 +53,17 @@ def rng_entry(rows, point="tick-before"):
     return {"rndindex": rndindex, "prndindex": prndindex, "seed": seeds}
 
 
-def profiles(archive):
+def profiles(archive, names=("MT_TROOPSHOT", "MT_PLAYER")):
     with tarfile.open(archive) as src:
-        names = ("info.c", "info.h", "p_mobj.h")
         files = {name: src.extractfile(member).read().decode("latin1")
-                 for member in src.getmembers() for name in names if member.name.endswith(f"/prboom2/src/{name}")}
+                 for member in src.getmembers() for name in ("info.c", "info.h", "p_mobj.h")
+                 if member.name.endswith(f"/prboom2/src/{name}")}
     header = files["info.h"]
     flags = {flag: int(value, 16) for flag, value in re.findall(
         r"^#define\s+(MF_\w+)\s+\(uint_64_t\)\((0x[\da-fA-F]+)\)", files["p_mobj.h"], re.M)}
     types = re.findall(r"^\s*(MT_\w+)\s*,", header, re.M)
     profiles = {}
-    for name in ("MT_TROOPSHOT", "MT_PLAYER"):
+    for name in names:
         body = re.search(r"\{\s*// " + name + r"\n([^}]+)\}", files["info.c"])[1]
         fields = {field: value.strip() for value, field in re.findall(r"^\s*([^\n]+?),?\s*//\s*(\w+)", body, re.M)}
         fields["type"] = types.index(name)

@@ -101,6 +101,84 @@ def check_text_control(overlay, history, bound, prefix, output, handoff, parked)
     return pins[str(previous)]
 
 
+def sample_raw_stores(overlay, history, bound, parent_frames, staged, prefix, program):
+    model, immutable, stamps, _ = bound
+    sources = [program, *(staged / name for name in ("ingress.bin", "ingress.json", "draws.json"))]
+    require(all(overlay.identity(Path(path)) == stamp for path, stamp in stamps.items()), "Sampler inputs changed")
+    pins = immutable | {str(path): overlay.stock.digest(path) for path in sources}
+    with overlay.runtime.hardware_lock():
+        overlay.stock.arm(prefix, (program, "--run-indexed", overlay.stock.RUNTIME, model, staged / "ingress.bin",
+                                   prefix, 0, 2, sampler.LAST_TIC), pins)
+    events = overlay.runtime.read_events(prefix.with_suffix(".json"))
+    done = overlay.lazy.one(events, "complete")
+    config = overlay.lazy.one(events, "config")
+    require(done["parked_text_unchanged"] and not any(row["event"] == "handoff" for row in events)
+            and done["charged_positions"] == done["sampler_positions"]
+            and config["ingress_sha256"] == pins[str(staged / "ingress.bin")], "Raw sampler release differed")
+    require(b"using device CUDA0 (NVIDIA GeForce GTX 1080)" in prefix.with_suffix(".stderr.log").read_bytes(),
+            "Raw sampler missed the GTX 1080")
+    overlay.audit(staged, prefix, events)
+    history.bind_history(parent_frames, sampler.LAST_TIC, prefix)
+    return {"sampler_positions": done["sampler_positions"], "prior_text_restored": False,
+            "parked_text_positions": config["parked_text"]["position"]}
+
+
+def publish_sample(overlay, history, bound, parent_frames, staged, name, marked, draws, *,
+                   lookup=None, table=None, program=None, reference=None, libraries=None, single_text_handoff=False):
+    """Sample current descriptors and return the final indexed publication timestamp."""
+    prefix = name / "full"
+    raw_only = bool(marked) and single_text_handoff
+    if raw_only:
+        raw = sample_raw_stores(overlay, history, bound, parent_frames, staged, prefix, program)
+        positions = {"sampling": raw["sampler_positions"], "sampler_text": raw["parked_text_positions"]}
+    else:
+        with patch.multiple(overlay, PROBE=history.probe, bind_history=history.bind_history):
+            raw = overlay.run(staged, prefix, 0, bound_launch=(*bound[:3], None), frame_epoch=sampler.LAST_TIC,
+                              previous_frames=parent_frames, persist_text=True)
+        raw_events = overlay.runtime.read_events(prefix.with_suffix(".json"))
+        handoff = overlay.lazy.one(raw_events, "handoff")
+        parked = overlay.lazy.one(raw_events, "config")["parked_text"]
+        positions = {"sampling": raw["sampler_positions"], "sampler_text": text_positions(handoff, parked)}
+    indexed = prefix.with_suffix(".indexed").read_bytes()
+    stores = prefix.with_suffix(".stores.bin").read_bytes()
+    indexed_path = name / "frame.indexed"
+
+    def commit_pixels(image, ordered_stores):
+        save_exact(indexed_path, image)
+        save_exact(name / "frame.stores.bin", ordered_stores)
+        return perf_counter_ns()
+
+    if marked:
+        require(lookup is not None and table is not None and program is not None, "Missing live palette inputs")
+        graph, checkpoint = lookup
+        palette = name / "palette"
+        cap = sum(draw["length"] for i, draw in enumerate(draws, 1) if i in marked) * len(graph.stages)
+        with stock_runs(graph, palette, position_cap=cap, checkpoint=checkpoint,
+                        reference=reference, libraries=libraries) as invoke:
+            indexed, stores, _ = invoke("composite", lambda call: composition(call, table, stores, marked))
+            indexed_ns = commit_pixels(indexed, stores)
+        positions["translucency"] = read(palette / "discharge.verified.json")["positions"]
+    else:
+        commit_pixels(indexed, stores)
+        indexed_ns = raw["publication_ns"]
+    image_pin, stores_pin = digest(indexed), digest(stores)
+    final = name / "resolved" if marked else prefix
+    if marked:
+        events, parked = append_composite(overlay, bound, program, final, Path(parent_frames[-1][1]), indexed_path)
+        handoff = overlay.lazy.one(events, "handoff")
+        positions["composite_text"] = text_positions(handoff, parked)
+    else:
+        events = raw_events
+    require(bytes(handoff["visible_utf8"]) == f"frame {sampler.LAST_TIC} {image_pin}".encode("ascii"),
+            "Final history identifies different indexed pixels")
+    _, snapshot = overlay.text_carry(final, events)
+    require((raw["prior_text_restored"] or raw_only) and snapshot, "Missing restored stock text carry")
+    return {"positions": positions, "indexed_sha256": image_pin, "stores_sha256": stores_pin,
+            "indexed_artifact": "frame.indexed" if marked else "full.indexed",
+            "text_snapshot_sha256": snapshot, "indexed_publication_ns": indexed_ns,
+            "text_publication_ns": perf_counter_ns()}, handoff, parked
+
+
 def run(study, archive, prior_sampler, continuation, wall, output, *, preflight=False, ticker_source=None):
     overlay, history, original, previous = sampler.bind(study, archive)
     adapter = import_module("adapter")
@@ -130,54 +208,29 @@ def run(study, archive, prior_sampler, continuation, wall, output, *, preflight=
                 continue
             parent_frames = [*previous, *[[tic, str(prior_sampler / f"{branch}-{tic}/full")]
                                         for tic in range(sampler.FIRST_TIC, sampler.LAST_TIC)]]
-            prefix = name / "full"
-            with patch.multiple(overlay, PROBE=history.probe, bind_history=history.bind_history):
-                raw = overlay.run(staged, prefix, 0, bound_launch=(*bound[:3], None), frame_epoch=sampler.LAST_TIC,
-                                  previous_frames=parent_frames, persist_text=True)
-            indexed = prefix.with_suffix(".indexed").read_bytes()
-            stores = prefix.with_suffix(".stores.bin").read_bytes()
-            raw_events = overlay.runtime.read_events(prefix.with_suffix(".json"))
-            raw_handoff = overlay.lazy.one(raw_events, "handoff")
-            info["positions"]["sampling"] = raw["sampler_positions"]
-            info["positions"]["sampler_text"] = text_positions(raw_handoff)
-            if marked:
-                require(checkpoint is not None, "Missing prepared palette checkpoint")
-                table = sampler.read_tranmap(continuation / "terminal-ticker-render-link" / label)
-                palette = name / "palette"
-                cap = sum(draw["length"] for i, draw in enumerate(saved_draws, 1) if i in marked) * len(graph.stages)
-                with stock_runs(graph, palette, position_cap=cap, checkpoint=checkpoint) as invoke:
-                    indexed, stores, _ = invoke("composite", lambda call: composition(call, table, stores, marked))
-                info["positions"]["translucency"] = read(palette / "discharge.verified.json")["positions"]
-            indexed_path = name / "frame.indexed"
-            save_exact(indexed_path, indexed)
-            save_exact(name / "frame.stores.bin", stores)
-            info["indexed_sha256"], info["stores_sha256"] = digest(indexed), digest(stores)
-            final = name / "resolved" if marked else prefix
-            if marked:
-                events, parked = append_composite(overlay, bound, program, final, Path(parent_frames[-1][1]), indexed_path)
-            else:
-                events, parked = raw_events, overlay.lazy.one(raw_events, "config")["parked_text"]
-            handoff = overlay.lazy.one(events, "handoff")
-            require(bytes(handoff["visible_utf8"]) == f"frame {sampler.LAST_TIC} {info['indexed_sha256']}".encode("ascii"),
-                    "Final history identifies different indexed pixels")
-            if marked:
-                info["positions"]["composite_text"] = text_positions(handoff)
-            _, info["text_snapshot_sha256"] = overlay.text_carry(final, events)
-            require(raw["prior_text_restored"] and info["text_snapshot_sha256"], "Missing restored stock text carry")
-            info["draw_release_to_publication_seconds"] = (perf_counter_ns() - started) * 1e-9
+            table = sampler.read_tranmap(continuation / "terminal-ticker-render-link" / label) if marked else None
+            frame, handoff, parked = publish_sample(
+                overlay, history, bound, parent_frames, staged, name, marked, saved_draws,
+                lookup=(graph, checkpoint) if marked else None, table=table, program=program)
+            info.update(frame)
+            info["draw_release_to_publication_seconds"] = (frame["text_publication_ns"] - started) * 1e-9
         require(sum(info["positions"].values()) <= stock_launcher.FRAME_TARGET["positions"]
                 and info["draw_release_to_publication_seconds"] <= stock_launcher.FRAME_TARGET["seconds"],
                 "Stock draw-publication experiment exceeded the frame envelope")
-        info["text_control_history_sha256"] = check_text_control(overlay, history, bound, prefix,
+        info["text_control_history_sha256"] = check_text_control(overlay, history, bound, name / "full",
                                                                   name / "untouched", handoff, parked)
+        indexed = (name / "frame.indexed").read_bytes()
+        stores = (name / "frame.stores.bin").read_bytes()
         info["native"] = compare_native(continuation / "native-detailed" / label, sampler.LAST_TIC,
                                         indexed, stores, overlay.STORE)
     save_exact(output / ("publication.preflight.json" if preflight else "publication.verified.json"), encode(report))
 
 
-def text_positions(handoff):
-    # The last label token is consumed by the next-token probe in the same process.
-    return len(handoff["token_ids"])
+def text_positions(handoff, parked):
+    consumed = handoff["text_after_next"]["position"] - parked["position"]
+    require(consumed == len(handoff["token_ids"]) + 1, "Text handoff position delta differs from transcript")
+    # The stock restore also advances the prior snapshot's one pending token.
+    return consumed + 1
 
 
 def prepare(continuation, wall, name, adapter, atlas, label, ticker_source):

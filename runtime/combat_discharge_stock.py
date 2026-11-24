@@ -68,7 +68,7 @@ def stock_checkpoint(graph):
 
 
 @contextmanager
-def stock_runs(graph, output, *, position_cap, checkpoint=None):
+def stock_runs(graph, output, *, position_cap, checkpoint=None, reference=None, libraries=None):
     """Yield run_case(label, candidate), with candidate receiving a live stock invoker."""
     api = import_module("stock_dispatch")
     abi, stages = graph.abi(), tuple(graph.stages)
@@ -77,8 +77,9 @@ def stock_runs(graph, output, *, position_cap, checkpoint=None):
             and 2 <= abi["draft_count"] == len(graph.circuit.actions) < 128
             and abi["terminal_action"] == graph.circuit.actions[stages[-1]]
             and abi["ffn_rows"] <= abi["ffn_capacity"], "Discharge ABI exceeds stock bus capacity")
-    library_pins = api.range_run.library_pins()
-    base, _ = pinned_model(api)
+    library_pins = api.range_run.library_pins() if libraries is None else libraries
+    if reference is None:
+        base, _ = pinned_model(api)
     output = Path(output).resolve()
     output.mkdir(parents=True, exist_ok=False)
     prefix, control = output / "discharge", output / "untouched.bus.json"
@@ -147,12 +148,17 @@ def stock_runs(graph, output, *, position_cap, checkpoint=None):
                 positions, decode_calls = engine.positions, engine.decode_calls
             bus_wall_seconds = perf_counter() - bus_started
 
-            control_started = perf_counter()
-            with (output / "untouched.stderr.log").open("wb") as log:
-                subprocess.run((api.BUS, "--reference", api.NATIVE.RUNTIME, base, control), check=True,
-                               env=stock_env, timeout=45, stdout=subprocess.DEVNULL, stderr=log,
-                               creationflags=subprocess.CREATE_NO_WINDOW)
-            reference_seconds = perf_counter() - control_started
+            reference_seconds = 0.0
+            if reference is None:
+                control_started = perf_counter()
+                with (output / "untouched.stderr.log").open("wb") as log:
+                    subprocess.run((api.BUS, "--reference", api.NATIVE.RUNTIME, base, control), check=True,
+                                   env=stock_env, timeout=45, stdout=subprocess.DEVNULL, stderr=log,
+                                   creationflags=subprocess.CREATE_NO_WINDOW)
+                reference_seconds = perf_counter() - control_started
+            else:
+                control, expected_control = reference
+                require(digest(control.read_bytes()) == expected_control, "Prepared reference changed")
 
         require(meta[:, 0].tolist() == [call["terminal_position"] for call in calls]
                 and np.all(meta[:, 4] == abi["terminal_action"]) and values.tobytes() == b"".join(retained_values),
@@ -170,7 +176,7 @@ def stock_runs(graph, output, *, position_cap, checkpoint=None):
         require(done["parked_text_unchanged"] and not done["deferred_language_handoff"]
                 and observed["parked"]["text"] == untouched["parked"]["text"]
                 and observed["handoff"] == untouched["handoff"], "Same-base Bonsai language control changed")
-        for log in (prefix.with_suffix(".stderr.log"), output / "untouched.stderr.log"):
+        for log in (prefix.with_suffix(".stderr.log"), control.with_suffix("").with_suffix(".stderr.log")):
             require(f"using device CUDA0 ({GPU})".encode() in log.read_bytes(), "Stock Bonsai did not load on the GTX 1080")
 
         compare_started = perf_counter()

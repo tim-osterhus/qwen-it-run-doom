@@ -1,0 +1,804 @@
+{
+  "best_verified_stock_draw_attempts": {
+    "attack": {
+      "attempt": "all-live-attack-v6",
+      "charged_positions": 14689,
+      "host_work": [
+        "Live world operand marshalling, links, stamps, and remaining source callback decisions",
+        "Live wall-scale reciprocal preparation, route admission and render orchestration"
+      ],
+      "indexed_sha256": "e0cdeac87d4e25f04fcfc57815eefc0aa39a2faa9bfd0ed86a5ea1c83a839240",
+      "native_draws": {
+        "descriptors": 435,
+        "native_exact_descriptors": 435,
+        "native_shape_only_draw_ids": [],
+        "trace_sha256": "b7fb0adeb4aa9f8084512c1c8289fa5842034e44873b42b5584d4f94752bf94d",
+        "translucent_draws": 0
+      },
+      "native_frame": {
+        "dependent_writes": 0,
+        "indexed_bytes": 4000,
+        "trace_sha256": "b7fb0adeb4aa9f8084512c1c8289fa5842034e44873b42b5584d4f94752bf94d",
+        "writes": 5103
+      },
+      "options": {
+        "defer_language": true,
+        "parallel_layers": true,
+        "prewarm_start": true,
+        "prime_projection": true,
+        "renderer": "stock",
+        "short_hit": true,
+        "single_text_handoff": true,
+        "stock_chase": false,
+        "stock_replan": true,
+        "two_load_projection": true
+      },
+      "positions_by_phase": {
+        "discharge": 2644,
+        "draw": 9657,
+        "movement": 302,
+        "sampler_text": 66,
+        "sampling": 1165,
+        "ticker": 855
+      },
+      "predecessor_text": {
+        "branch_frames": [
+          {
+            "frame": 1021,
+            "image_sha256": "42249781c64ccafba0137eb9985e2477a21b6a31c45e013169a1ca6713609471",
+            "snapshot_sha256": "ceb2eb15edd49b67f44cdc53fd7dc2b6627d54952b01391780af7d4385c4f374"
+          },
+          {
+            "frame": 1022,
+            "image_sha256": "41a724145e12d1fab5819d675d8df64f3c54a39b629ebc078aaaed0e4b9f2651",
+            "snapshot_sha256": "36c1d51efdfb06ca1857ecd02607d4e26d1f06197cf3a49aed0eacb7bdc9c0f9"
+          },
+          {
+            "frame": 1023,
+            "image_sha256": "36ffa1d8128cf30ec0aac651f53b0afbdfe369f26538f00142b7a7298a8f2962",
+            "snapshot_sha256": "877ddf474b3f568b6b2a2f83cab93033e88f9e46239e5c380eb338eb53694dd7"
+          }
+        ],
+        "stock_sampler_receipt_sha256": "2d86ec2676214a247367e036690598752b5c4fb22be5b743646f66c83c4114ce"
+      },
+      "receipt_sha256": "eb5c7b1b122ffe0c2d9128a96a64cb5af82e33233dbd983702dc2c3bb50b4c8e",
+      "release_to_final_text_seconds": 92.2948751,
+      "release_to_indexed_seconds": 88.6829007,
+      "runner_sha256": "bf127e57b4cd82e5a132aededd1fed1556aa5ededea0638d16c5ed93a4e5e00b",
+      "stock_draw_workers": true,
+      "stores_sha256": "66281937d26a88c9be17f4d038cb687fd9de84d6f484a8e1e87941d71f8f902d",
+      "within_measured_envelope": true,
+      "world_sha256": "316d0272b717502196b3310cc5de2e4f7df183456b9a93a8abed9e7509d3e9c8"
+    },
+    "yaw-attack": {
+      "attempt": "all-live-yaw-attack-v6",
+      "charged_positions": 16317,
+      "host_work": [
+        "Live world operand marshalling, links, stamps, and remaining source callback decisions",
+        "Live wall-scale reciprocal preparation, route admission and render orchestration"
+      ],
+      "indexed_sha256": "10a8a8b69356785f05d237869fb9e36ff95a03e43d98d34b572afc2758788d5b",
+      "native_draws": {
+        "descriptors": 387,
+        "native_exact_descriptors": 380,
+        "native_shape_only_draw_ids": [
+          223,
+          224,
+          238,
+          289,
+          290,
+          291,
+          292
+        ],
+        "trace_sha256": "bf62d0a346aa7de50185d99c7c03c3654d207562cdedfa9ec7ec263a049b5520",
+        "translucent_draws": 7
+      },
+      "native_frame": {
+        "dependent_writes": 8,
+        "indexed_bytes": 4000,
+        "trace_sha256": "bf62d0a346aa7de50185d99c7c03c3654d207562cdedfa9ec7ec263a049b5520",
+        "writes": 4986
+      },
+      "options": {
+        "defer_language": true,
+        "parallel_layers": true,
+        "prewarm_start": true,
+        "prime_projection": true,
+        "renderer": "stock",
+        "short_hit": true,
+        "single_text_handoff": true,
+        "stock_chase": false,
+        "stock_replan": true,
+        "two_load_projection": true
+      },
+      "positions_by_phase": {
+        "composite_text": 74,
+        "discharge": 2915,
+        "draw": 10952,
+        "movement": 302,
+        "sampler_text": 5,
+        "sampling": 1162,
+        "ticker": 883,
+        "translucency": 24
+      },
+      "predecessor_text": {
+        "branch_frames": [
+          {
+            "frame": 1021,
+            "image_sha256": "6804c0ac6a9e8c84d4dddac1b3ea36ba05198d96308d62277c1eab8517a0dc0e",
+            "snapshot_sha256": "9760e3bdbc1dec01e0a0a896a96f8e40e9cbc8c368401feb98088a445f4e8953"
+          },
+          {
+            "frame": 1022,
+            "image_sha256": "1e8e3676561fef64ec630b0f95be8625f7ded7279fb634150581e809ce0dea04",
+            "snapshot_sha256": "c04f7f2cdd9358812de155638d06b1c7b94f1e03ff6aa30442f71c6ae94e5513"
+          },
+          {
+            "frame": 1023,
+            "image_sha256": "4c64029ed42796efe84ad2730e8d7fc75ed87e49f9dc3bc068e365ce19b715b4",
+            "snapshot_sha256": "ca97601abb5aad4e90cbb8a44a17d01c32a96a8bb1fcd15b4b14956ff892192b"
+          }
+        ],
+        "stock_sampler_receipt_sha256": "2d86ec2676214a247367e036690598752b5c4fb22be5b743646f66c83c4114ce"
+      },
+      "receipt_sha256": "c135f00ed499a935e50cf189257dbd0dad13b4e3363f9c856345c0d32f4499ce",
+      "release_to_final_text_seconds": 94.9218041,
+      "release_to_indexed_seconds": 87.0380932,
+      "runner_sha256": "bf127e57b4cd82e5a132aededd1fed1556aa5ededea0638d16c5ed93a4e5e00b",
+      "stock_draw_workers": true,
+      "stores_sha256": "f142a547ffd60e0509bf94fb60e625b53b652774fc96011e6006ee4705b3e483",
+      "within_measured_envelope": true,
+      "world_sha256": "05c91dbdeed6945233e7575f6b1f6116bd107f2051c34371cfdc108d6e9c4caf"
+    }
+  },
+  "both_within_measured_envelope": true,
+  "command": "00000000",
+  "continuous_route": {
+    "attack_command_display": 1140,
+    "blood_actors": 7,
+    "cpu_source_comparison_through_display": 1172,
+    "defeat_display": 1143,
+    "extended_text_capacity": {
+      "context_capacity": 12288,
+      "frame_count": 173,
+      "labels_sha256": "644d6ba9407a949ce42fd7097cfc95a56b3c880c72d11e8ac50aeb225a6b94ad",
+      "launch_sha256": "2c8aa64b3adff9bc8d87738dafa1f97267c9c5ac086aef942d382456f361e60f",
+      "physical_receipt_sha256": "fd82dd7d304d72b05934fb22240e44c085e5dcab46b3ae6f3aac7383adaa0db0",
+      "restore": {
+        "bytes": 440227626,
+        "copy_restore_seconds": 0.5542806,
+        "event": "text_state_check",
+        "next_exact": true,
+        "parked_text": {
+          "kv_sha256": "132b813957277d66b967c2a820d511f55c9ab096458907d55f90f7cb18f304e1",
+          "logits_sha256": "e7ee1b4710446103c54af18eeace668f33478dedf85f6a000efa07495ef67165",
+          "position": 11818,
+          "recurrent_sha256": "fbcead83c8f04f3b70c1be967e7da30306d221a2acf8f54c371242d584bb1ca0",
+          "state_sha256": "21e9df77de4e489c82ca93be1d95fdb8202ed2f6a5b34bb4b3e1bc05a4621b14"
+        },
+        "pending_token": 21,
+        "replay_seconds": 219.224488,
+        "snapshot_sha256": "172c9b8903fb468fab71f4bd7ad3755a888df99e4f3f5ecaea3f86b6f5b4d574"
+      },
+      "runtime_revision": "d7b28968306207fd176e7ff10796ccb6be607865",
+      "schema": "qwen-it-run-doom.route-text-capacity.v1",
+      "scope": "Text history restore with reference labels",
+      "source_trace_sha256": "e5e34af64dd70647f8583fb455a5dfdea1ef7e25540c4582c8c6ec99c0915044",
+      "stock_execution_verified": true
+    },
+    "first_physical_headless_displays": [
+      1021,
+      1022,
+      1023
+    ],
+    "headless_1022": {
+      "command": "32000000",
+      "poststate_sha256": "7fc883afe2af2b20d73459477e321ce45cf18557af0272dd0b81bc7df387ad94"
+    },
+    "headless_1023": {
+      "command": "32000000",
+      "poststate_sha256": "ba840132d068b65a9b357e9a6ff1918728bf1907e81ed82a42b52d04d7101bb4",
+      "prior_physical_ticker_sha256": "7fc883afe2af2b20d73459477e321ce45cf18557af0272dd0b81bc7df387ad94",
+      "ticker_positions": 781,
+      "wall_seconds": 10.8985909
+    },
+    "imp_health": [
+      60,
+      -5
+    ],
+    "permanent_corpse_display": 1169,
+    "physical_rendered_route_through_defeat": false,
+    "projectile_hit_display": 1144
+  },
+  "frame": 1024,
+  "gnx_review": {
+    "conversation_id": "4946f982-36eb-48ba-8059-28abf4c4e208",
+    "model": "gemini-4-neon-xhigh",
+    "success": true,
+    "tool_calls": 0
+  },
+  "gpu": "NVIDIA GeForce GTX 1080",
+  "hitscan_positions_saved": {
+    "attack": 393,
+    "yaw-attack": 360
+  },
+  "host_independent_whole_frame_verified": false,
+  "hybrid_turn": {
+    "attempt": "live-host-turned",
+    "charged_positions": 5774,
+    "host_work": [
+      "Live world operand marshalling, links, and remaining source callback decisions",
+      "Live geometry and draw generation"
+    ],
+    "indexed_sha256": "10a8a8b69356785f05d237869fb9e36ff95a03e43d98d34b572afc2758788d5b",
+    "native_draws": null,
+    "native_frame": {
+      "dependent_writes": 8,
+      "indexed_bytes": 4000,
+      "trace_sha256": "bf62d0a346aa7de50185d99c7c03c3654d207562cdedfa9ec7ec263a049b5520",
+      "writes": 4986
+    },
+    "options": {},
+    "positions_by_phase": {
+      "composite_text": 74,
+      "discharge": 3275,
+      "draw": 0,
+      "movement": 302,
+      "sampler_text": 66,
+      "sampling": 1162,
+      "ticker": 871,
+      "translucency": 24
+    },
+    "predecessor_text": null,
+    "receipt_sha256": "1a149acf471442bc8075fadeda4f28783f26049a8f1488e619dd2a1e2c66f5fa",
+    "release_to_final_text_seconds": 57.3882917,
+    "release_to_indexed_seconds": 51.9420196,
+    "runner_sha256": null,
+    "stock_draw_workers": false,
+    "stores_sha256": "f142a547ffd60e0509bf94fb60e625b53b652774fc96011e6006ee4705b3e483",
+    "within_measured_envelope": true,
+    "world_sha256": "05c91dbdeed6945233e7575f6b1f6116bd107f2051c34371cfdc108d6e9c4caf"
+  },
+  "receipt_sha256": {
+    "defeat_cpu": "1045e90451882780832b4537de2bb27e44cfeadb9992cc59705566750df1e463",
+    "gnx": "873f963a0c64887884ac6cec00c1206e4332fd123bdbe2ae574e0ebbc748bd93",
+    "headless_1022": "48b3f64558596ee0e7639e680e5111e2124c124fb1a5653a1a7a0c82a4e564e8",
+    "headless_1023": "6cd11f33f77c59f28d962d5c33bc3831953b05fae46f07996a5e425038bdba24",
+    "initial_stock_route_ticker": "cf4a0f57253cea5f911bdf411404890b6f8b073d4a07f07d81845b125bb24e81",
+    "next_tic_cpu": "9d3fa911561e3b1c5668bc2fdaa5787b2ae1cd5690cf3bcd5a2752b49b67d48d",
+    "separate_draw_parity": "74249d8714785ec08fc6507ed4faf0ec5630e79aeb31f49da4c4ea3ce5d0fb1e",
+    "short_hitscan": "11b383bde7ed2a528b631df331f40bf3cb5b3a604f36c488d4b3e504717e4a18",
+    "text_capacity": "735ac290ce8441890d20b50c245e0254b04e6f75b490d941fd122bda31a6658f"
+  },
+  "runtime": "stock Prism b12128",
+  "runtime_revision": "d7b28968306207fd176e7ff10796ccb6be607865",
+  "schema": "qwen-it-run-doom.e1m4-command-release-evidence.v1",
+  "scope": "Single command-release through fresh rendering and indexed publication on GTX 1080. Host-assisted geometry and actor work remain.",
+  "target": {
+    "positions": 17000,
+    "seconds": 90
+  },
+  "verified_attempts": {
+    "attack": [
+      {
+        "attempt": "all-live-attack-v4",
+        "charged_positions": 14689,
+        "host_work": [
+          "Live world operand marshalling, links, stamps, and remaining source callback decisions",
+          "Live wall-scale reciprocal preparation, route admission and render orchestration"
+        ],
+        "indexed_sha256": "e0cdeac87d4e25f04fcfc57815eefc0aa39a2faa9bfd0ed86a5ea1c83a839240",
+        "native_draws": {
+          "descriptors": 435,
+          "native_exact_descriptors": 435,
+          "native_shape_only_draw_ids": [],
+          "trace_sha256": "b7fb0adeb4aa9f8084512c1c8289fa5842034e44873b42b5584d4f94752bf94d",
+          "translucent_draws": 0
+        },
+        "native_frame": {
+          "dependent_writes": 0,
+          "indexed_bytes": 4000,
+          "trace_sha256": "b7fb0adeb4aa9f8084512c1c8289fa5842034e44873b42b5584d4f94752bf94d",
+          "writes": 5103
+        },
+        "options": {
+          "defer_language": true,
+          "parallel_layers": true,
+          "renderer": "stock",
+          "short_hit": true,
+          "stock_chase": false,
+          "stock_replan": true,
+          "two_load_projection": true
+        },
+        "positions_by_phase": {
+          "discharge": 2644,
+          "draw": 9657,
+          "movement": 302,
+          "sampler_text": 66,
+          "sampling": 1165,
+          "ticker": 855
+        },
+        "predecessor_text": {
+          "branch_frames": [
+            {
+              "frame": 1021,
+              "image_sha256": "42249781c64ccafba0137eb9985e2477a21b6a31c45e013169a1ca6713609471",
+              "snapshot_sha256": "ceb2eb15edd49b67f44cdc53fd7dc2b6627d54952b01391780af7d4385c4f374"
+            },
+            {
+              "frame": 1022,
+              "image_sha256": "41a724145e12d1fab5819d675d8df64f3c54a39b629ebc078aaaed0e4b9f2651",
+              "snapshot_sha256": "36c1d51efdfb06ca1857ecd02607d4e26d1f06197cf3a49aed0eacb7bdc9c0f9"
+            },
+            {
+              "frame": 1023,
+              "image_sha256": "36ffa1d8128cf30ec0aac651f53b0afbdfe369f26538f00142b7a7298a8f2962",
+              "snapshot_sha256": "877ddf474b3f568b6b2a2f83cab93033e88f9e46239e5c380eb338eb53694dd7"
+            }
+          ],
+          "stock_sampler_receipt_sha256": "2d86ec2676214a247367e036690598752b5c4fb22be5b743646f66c83c4114ce"
+        },
+        "receipt_sha256": "7fb0d800db7b20c21d7597fa1bdb53b35d312606b60577b43178b51459fe2812",
+        "release_to_final_text_seconds": 100.3346758,
+        "release_to_indexed_seconds": 100.2731282,
+        "runner_sha256": "f97fdba176d0bb6dcc68e3924f4e78f5ff6b5e74945ccd3ad3619656078a5961",
+        "stock_draw_workers": true,
+        "stores_sha256": "66281937d26a88c9be17f4d038cb687fd9de84d6f484a8e1e87941d71f8f902d",
+        "within_measured_envelope": false,
+        "world_sha256": "316d0272b717502196b3310cc5de2e4f7df183456b9a93a8abed9e7509d3e9c8"
+      },
+      {
+        "attempt": "all-live-attack-v5",
+        "charged_positions": 14689,
+        "host_work": [
+          "Live world operand marshalling, links, stamps, and remaining source callback decisions",
+          "Live wall-scale reciprocal preparation, route admission and render orchestration"
+        ],
+        "indexed_sha256": "e0cdeac87d4e25f04fcfc57815eefc0aa39a2faa9bfd0ed86a5ea1c83a839240",
+        "native_draws": {
+          "descriptors": 435,
+          "native_exact_descriptors": 435,
+          "native_shape_only_draw_ids": [],
+          "trace_sha256": "b7fb0adeb4aa9f8084512c1c8289fa5842034e44873b42b5584d4f94752bf94d",
+          "translucent_draws": 0
+        },
+        "native_frame": {
+          "dependent_writes": 0,
+          "indexed_bytes": 4000,
+          "trace_sha256": "b7fb0adeb4aa9f8084512c1c8289fa5842034e44873b42b5584d4f94752bf94d",
+          "writes": 5103
+        },
+        "options": {
+          "defer_language": true,
+          "parallel_layers": true,
+          "prewarm_start": true,
+          "renderer": "stock",
+          "short_hit": true,
+          "stock_chase": false,
+          "stock_replan": true,
+          "two_load_projection": true
+        },
+        "positions_by_phase": {
+          "discharge": 2644,
+          "draw": 9657,
+          "movement": 302,
+          "sampler_text": 66,
+          "sampling": 1165,
+          "ticker": 855
+        },
+        "predecessor_text": {
+          "branch_frames": [
+            {
+              "frame": 1021,
+              "image_sha256": "42249781c64ccafba0137eb9985e2477a21b6a31c45e013169a1ca6713609471",
+              "snapshot_sha256": "ceb2eb15edd49b67f44cdc53fd7dc2b6627d54952b01391780af7d4385c4f374"
+            },
+            {
+              "frame": 1022,
+              "image_sha256": "41a724145e12d1fab5819d675d8df64f3c54a39b629ebc078aaaed0e4b9f2651",
+              "snapshot_sha256": "36c1d51efdfb06ca1857ecd02607d4e26d1f06197cf3a49aed0eacb7bdc9c0f9"
+            },
+            {
+              "frame": 1023,
+              "image_sha256": "36ffa1d8128cf30ec0aac651f53b0afbdfe369f26538f00142b7a7298a8f2962",
+              "snapshot_sha256": "877ddf474b3f568b6b2a2f83cab93033e88f9e46239e5c380eb338eb53694dd7"
+            }
+          ],
+          "stock_sampler_receipt_sha256": "2d86ec2676214a247367e036690598752b5c4fb22be5b743646f66c83c4114ce"
+        },
+        "receipt_sha256": "a44bb16cb972d1f2714c5d7ce5ae5d866d6f1fd385700f41cf12fc360d807981",
+        "release_to_final_text_seconds": 100.1428271,
+        "release_to_indexed_seconds": 96.4401962,
+        "runner_sha256": "e36ee353e3dba1adee8cfb7cfd46500c053bc2637167cc1588c39a9597b052eb",
+        "stock_draw_workers": true,
+        "stores_sha256": "66281937d26a88c9be17f4d038cb687fd9de84d6f484a8e1e87941d71f8f902d",
+        "within_measured_envelope": false,
+        "world_sha256": "316d0272b717502196b3310cc5de2e4f7df183456b9a93a8abed9e7509d3e9c8"
+      },
+      {
+        "attempt": "all-live-attack-v6",
+        "charged_positions": 14689,
+        "host_work": [
+          "Live world operand marshalling, links, stamps, and remaining source callback decisions",
+          "Live wall-scale reciprocal preparation, route admission and render orchestration"
+        ],
+        "indexed_sha256": "e0cdeac87d4e25f04fcfc57815eefc0aa39a2faa9bfd0ed86a5ea1c83a839240",
+        "native_draws": {
+          "descriptors": 435,
+          "native_exact_descriptors": 435,
+          "native_shape_only_draw_ids": [],
+          "trace_sha256": "b7fb0adeb4aa9f8084512c1c8289fa5842034e44873b42b5584d4f94752bf94d",
+          "translucent_draws": 0
+        },
+        "native_frame": {
+          "dependent_writes": 0,
+          "indexed_bytes": 4000,
+          "trace_sha256": "b7fb0adeb4aa9f8084512c1c8289fa5842034e44873b42b5584d4f94752bf94d",
+          "writes": 5103
+        },
+        "options": {
+          "defer_language": true,
+          "parallel_layers": true,
+          "prewarm_start": true,
+          "prime_projection": true,
+          "renderer": "stock",
+          "short_hit": true,
+          "single_text_handoff": true,
+          "stock_chase": false,
+          "stock_replan": true,
+          "two_load_projection": true
+        },
+        "positions_by_phase": {
+          "discharge": 2644,
+          "draw": 9657,
+          "movement": 302,
+          "sampler_text": 66,
+          "sampling": 1165,
+          "ticker": 855
+        },
+        "predecessor_text": {
+          "branch_frames": [
+            {
+              "frame": 1021,
+              "image_sha256": "42249781c64ccafba0137eb9985e2477a21b6a31c45e013169a1ca6713609471",
+              "snapshot_sha256": "ceb2eb15edd49b67f44cdc53fd7dc2b6627d54952b01391780af7d4385c4f374"
+            },
+            {
+              "frame": 1022,
+              "image_sha256": "41a724145e12d1fab5819d675d8df64f3c54a39b629ebc078aaaed0e4b9f2651",
+              "snapshot_sha256": "36c1d51efdfb06ca1857ecd02607d4e26d1f06197cf3a49aed0eacb7bdc9c0f9"
+            },
+            {
+              "frame": 1023,
+              "image_sha256": "36ffa1d8128cf30ec0aac651f53b0afbdfe369f26538f00142b7a7298a8f2962",
+              "snapshot_sha256": "877ddf474b3f568b6b2a2f83cab93033e88f9e46239e5c380eb338eb53694dd7"
+            }
+          ],
+          "stock_sampler_receipt_sha256": "2d86ec2676214a247367e036690598752b5c4fb22be5b743646f66c83c4114ce"
+        },
+        "receipt_sha256": "eb5c7b1b122ffe0c2d9128a96a64cb5af82e33233dbd983702dc2c3bb50b4c8e",
+        "release_to_final_text_seconds": 92.2948751,
+        "release_to_indexed_seconds": 88.6829007,
+        "runner_sha256": "bf127e57b4cd82e5a132aededd1fed1556aa5ededea0638d16c5ed93a4e5e00b",
+        "stock_draw_workers": true,
+        "stores_sha256": "66281937d26a88c9be17f4d038cb687fd9de84d6f484a8e1e87941d71f8f902d",
+        "within_measured_envelope": true,
+        "world_sha256": "316d0272b717502196b3310cc5de2e4f7df183456b9a93a8abed9e7509d3e9c8"
+      }
+    ],
+    "yaw-attack": [
+      {
+        "attempt": "all-live-turned-v2",
+        "charged_positions": 16378,
+        "host_work": [
+          "Live world operand marshalling, links, stamps, and remaining source callback decisions",
+          "Live wall-scale reciprocal preparation, route admission and render orchestration"
+        ],
+        "indexed_sha256": "10a8a8b69356785f05d237869fb9e36ff95a03e43d98d34b572afc2758788d5b",
+        "native_draws": {
+          "descriptors": 387,
+          "native_exact_descriptors": 380,
+          "native_shape_only_draw_ids": [
+            223,
+            224,
+            238,
+            289,
+            290,
+            291,
+            292
+          ],
+          "trace_sha256": "bf62d0a346aa7de50185d99c7c03c3654d207562cdedfa9ec7ec263a049b5520",
+          "translucent_draws": 7
+        },
+        "native_frame": {
+          "dependent_writes": 8,
+          "indexed_bytes": 4000,
+          "trace_sha256": "bf62d0a346aa7de50185d99c7c03c3654d207562cdedfa9ec7ec263a049b5520",
+          "writes": 4986
+        },
+        "options": {
+          "defer_language": true,
+          "parallel_layers": true,
+          "renderer": "stock",
+          "short_hit": true,
+          "stock_chase": false,
+          "stock_replan": true
+        },
+        "positions_by_phase": {
+          "composite_text": 74,
+          "discharge": 2915,
+          "draw": 10952,
+          "movement": 302,
+          "sampler_text": 66,
+          "sampling": 1162,
+          "ticker": 883,
+          "translucency": 24
+        },
+        "predecessor_text": {
+          "branch_frames": [
+            {
+              "frame": 1021,
+              "image_sha256": "6804c0ac6a9e8c84d4dddac1b3ea36ba05198d96308d62277c1eab8517a0dc0e",
+              "snapshot_sha256": "9760e3bdbc1dec01e0a0a896a96f8e40e9cbc8c368401feb98088a445f4e8953"
+            },
+            {
+              "frame": 1022,
+              "image_sha256": "1e8e3676561fef64ec630b0f95be8625f7ded7279fb634150581e809ce0dea04",
+              "snapshot_sha256": "c04f7f2cdd9358812de155638d06b1c7b94f1e03ff6aa30442f71c6ae94e5513"
+            },
+            {
+              "frame": 1023,
+              "image_sha256": "4c64029ed42796efe84ad2730e8d7fc75ed87e49f9dc3bc068e365ce19b715b4",
+              "snapshot_sha256": "ca97601abb5aad4e90cbb8a44a17d01c32a96a8bb1fcd15b4b14956ff892192b"
+            }
+          ],
+          "stock_sampler_receipt_sha256": "2d86ec2676214a247367e036690598752b5c4fb22be5b743646f66c83c4114ce"
+        },
+        "receipt_sha256": "958c620f40d05194681ec27f367a57744c0209916c05888863c82b8bf9107710",
+        "release_to_final_text_seconds": 138.1727376,
+        "release_to_indexed_seconds": 132.4405102,
+        "runner_sha256": "02855560c63e4eff31c1ebcf1a7b85f04941dd56d353eb015d4c30dcd638a009",
+        "stock_draw_workers": true,
+        "stores_sha256": "f142a547ffd60e0509bf94fb60e625b53b652774fc96011e6006ee4705b3e483",
+        "within_measured_envelope": false,
+        "world_sha256": "05c91dbdeed6945233e7575f6b1f6116bd107f2051c34371cfdc108d6e9c4caf"
+      },
+      {
+        "attempt": "all-live-yaw-attack-v4",
+        "charged_positions": 16378,
+        "host_work": [
+          "Live world operand marshalling, links, stamps, and remaining source callback decisions",
+          "Live wall-scale reciprocal preparation, route admission and render orchestration"
+        ],
+        "indexed_sha256": "10a8a8b69356785f05d237869fb9e36ff95a03e43d98d34b572afc2758788d5b",
+        "native_draws": {
+          "descriptors": 387,
+          "native_exact_descriptors": 380,
+          "native_shape_only_draw_ids": [
+            223,
+            224,
+            238,
+            289,
+            290,
+            291,
+            292
+          ],
+          "trace_sha256": "bf62d0a346aa7de50185d99c7c03c3654d207562cdedfa9ec7ec263a049b5520",
+          "translucent_draws": 7
+        },
+        "native_frame": {
+          "dependent_writes": 8,
+          "indexed_bytes": 4000,
+          "trace_sha256": "bf62d0a346aa7de50185d99c7c03c3654d207562cdedfa9ec7ec263a049b5520",
+          "writes": 4986
+        },
+        "options": {
+          "defer_language": true,
+          "parallel_layers": true,
+          "renderer": "stock",
+          "short_hit": true,
+          "stock_chase": false,
+          "stock_replan": true,
+          "two_load_projection": true
+        },
+        "positions_by_phase": {
+          "composite_text": 74,
+          "discharge": 2915,
+          "draw": 10952,
+          "movement": 302,
+          "sampler_text": 66,
+          "sampling": 1162,
+          "ticker": 883,
+          "translucency": 24
+        },
+        "predecessor_text": {
+          "branch_frames": [
+            {
+              "frame": 1021,
+              "image_sha256": "6804c0ac6a9e8c84d4dddac1b3ea36ba05198d96308d62277c1eab8517a0dc0e",
+              "snapshot_sha256": "9760e3bdbc1dec01e0a0a896a96f8e40e9cbc8c368401feb98088a445f4e8953"
+            },
+            {
+              "frame": 1022,
+              "image_sha256": "1e8e3676561fef64ec630b0f95be8625f7ded7279fb634150581e809ce0dea04",
+              "snapshot_sha256": "c04f7f2cdd9358812de155638d06b1c7b94f1e03ff6aa30442f71c6ae94e5513"
+            },
+            {
+              "frame": 1023,
+              "image_sha256": "4c64029ed42796efe84ad2730e8d7fc75ed87e49f9dc3bc068e365ce19b715b4",
+              "snapshot_sha256": "ca97601abb5aad4e90cbb8a44a17d01c32a96a8bb1fcd15b4b14956ff892192b"
+            }
+          ],
+          "stock_sampler_receipt_sha256": "2d86ec2676214a247367e036690598752b5c4fb22be5b743646f66c83c4114ce"
+        },
+        "receipt_sha256": "5151b5a82d9bc6b35387cb980ec19d2e826a51f052b0d107dd2582ea8d81dd26",
+        "release_to_final_text_seconds": 107.66461360000001,
+        "release_to_indexed_seconds": 99.2981029,
+        "runner_sha256": "f97fdba176d0bb6dcc68e3924f4e78f5ff6b5e74945ccd3ad3619656078a5961",
+        "stock_draw_workers": true,
+        "stores_sha256": "f142a547ffd60e0509bf94fb60e625b53b652774fc96011e6006ee4705b3e483",
+        "within_measured_envelope": false,
+        "world_sha256": "05c91dbdeed6945233e7575f6b1f6116bd107f2051c34371cfdc108d6e9c4caf"
+      },
+      {
+        "attempt": "all-live-yaw-attack-v5",
+        "charged_positions": 16378,
+        "host_work": [
+          "Live world operand marshalling, links, stamps, and remaining source callback decisions",
+          "Live wall-scale reciprocal preparation, route admission and render orchestration"
+        ],
+        "indexed_sha256": "10a8a8b69356785f05d237869fb9e36ff95a03e43d98d34b572afc2758788d5b",
+        "native_draws": {
+          "descriptors": 387,
+          "native_exact_descriptors": 380,
+          "native_shape_only_draw_ids": [
+            223,
+            224,
+            238,
+            289,
+            290,
+            291,
+            292
+          ],
+          "trace_sha256": "bf62d0a346aa7de50185d99c7c03c3654d207562cdedfa9ec7ec263a049b5520",
+          "translucent_draws": 7
+        },
+        "native_frame": {
+          "dependent_writes": 8,
+          "indexed_bytes": 4000,
+          "trace_sha256": "bf62d0a346aa7de50185d99c7c03c3654d207562cdedfa9ec7ec263a049b5520",
+          "writes": 4986
+        },
+        "options": {
+          "defer_language": true,
+          "parallel_layers": true,
+          "prewarm_start": true,
+          "renderer": "stock",
+          "short_hit": true,
+          "single_text_handoff": false,
+          "stock_chase": false,
+          "stock_replan": true,
+          "two_load_projection": true
+        },
+        "positions_by_phase": {
+          "composite_text": 74,
+          "discharge": 2915,
+          "draw": 10952,
+          "movement": 302,
+          "sampler_text": 66,
+          "sampling": 1162,
+          "ticker": 883,
+          "translucency": 24
+        },
+        "predecessor_text": {
+          "branch_frames": [
+            {
+              "frame": 1021,
+              "image_sha256": "6804c0ac6a9e8c84d4dddac1b3ea36ba05198d96308d62277c1eab8517a0dc0e",
+              "snapshot_sha256": "9760e3bdbc1dec01e0a0a896a96f8e40e9cbc8c368401feb98088a445f4e8953"
+            },
+            {
+              "frame": 1022,
+              "image_sha256": "1e8e3676561fef64ec630b0f95be8625f7ded7279fb634150581e809ce0dea04",
+              "snapshot_sha256": "c04f7f2cdd9358812de155638d06b1c7b94f1e03ff6aa30442f71c6ae94e5513"
+            },
+            {
+              "frame": 1023,
+              "image_sha256": "4c64029ed42796efe84ad2730e8d7fc75ed87e49f9dc3bc068e365ce19b715b4",
+              "snapshot_sha256": "ca97601abb5aad4e90cbb8a44a17d01c32a96a8bb1fcd15b4b14956ff892192b"
+            }
+          ],
+          "stock_sampler_receipt_sha256": "2d86ec2676214a247367e036690598752b5c4fb22be5b743646f66c83c4114ce"
+        },
+        "receipt_sha256": "ed84a41320f6c090ce095b05f8e2ce465e8669f47313d0c5e98d869803ecfbc4",
+        "release_to_final_text_seconds": 109.36191740000001,
+        "release_to_indexed_seconds": 100.9794294,
+        "runner_sha256": "0cfc6dd58408fedb3fc885eab2d27e79fb6058c3159ed2848e24fa14c81f9779",
+        "stock_draw_workers": true,
+        "stores_sha256": "f142a547ffd60e0509bf94fb60e625b53b652774fc96011e6006ee4705b3e483",
+        "within_measured_envelope": false,
+        "world_sha256": "05c91dbdeed6945233e7575f6b1f6116bd107f2051c34371cfdc108d6e9c4caf"
+      },
+      {
+        "attempt": "all-live-yaw-attack-v6",
+        "charged_positions": 16317,
+        "host_work": [
+          "Live world operand marshalling, links, stamps, and remaining source callback decisions",
+          "Live wall-scale reciprocal preparation, route admission and render orchestration"
+        ],
+        "indexed_sha256": "10a8a8b69356785f05d237869fb9e36ff95a03e43d98d34b572afc2758788d5b",
+        "native_draws": {
+          "descriptors": 387,
+          "native_exact_descriptors": 380,
+          "native_shape_only_draw_ids": [
+            223,
+            224,
+            238,
+            289,
+            290,
+            291,
+            292
+          ],
+          "trace_sha256": "bf62d0a346aa7de50185d99c7c03c3654d207562cdedfa9ec7ec263a049b5520",
+          "translucent_draws": 7
+        },
+        "native_frame": {
+          "dependent_writes": 8,
+          "indexed_bytes": 4000,
+          "trace_sha256": "bf62d0a346aa7de50185d99c7c03c3654d207562cdedfa9ec7ec263a049b5520",
+          "writes": 4986
+        },
+        "options": {
+          "defer_language": true,
+          "parallel_layers": true,
+          "prewarm_start": true,
+          "prime_projection": true,
+          "renderer": "stock",
+          "short_hit": true,
+          "single_text_handoff": true,
+          "stock_chase": false,
+          "stock_replan": true,
+          "two_load_projection": true
+        },
+        "positions_by_phase": {
+          "composite_text": 74,
+          "discharge": 2915,
+          "draw": 10952,
+          "movement": 302,
+          "sampler_text": 5,
+          "sampling": 1162,
+          "ticker": 883,
+          "translucency": 24
+        },
+        "predecessor_text": {
+          "branch_frames": [
+            {
+              "frame": 1021,
+              "image_sha256": "6804c0ac6a9e8c84d4dddac1b3ea36ba05198d96308d62277c1eab8517a0dc0e",
+              "snapshot_sha256": "9760e3bdbc1dec01e0a0a896a96f8e40e9cbc8c368401feb98088a445f4e8953"
+            },
+            {
+              "frame": 1022,
+              "image_sha256": "1e8e3676561fef64ec630b0f95be8625f7ded7279fb634150581e809ce0dea04",
+              "snapshot_sha256": "c04f7f2cdd9358812de155638d06b1c7b94f1e03ff6aa30442f71c6ae94e5513"
+            },
+            {
+              "frame": 1023,
+              "image_sha256": "4c64029ed42796efe84ad2730e8d7fc75ed87e49f9dc3bc068e365ce19b715b4",
+              "snapshot_sha256": "ca97601abb5aad4e90cbb8a44a17d01c32a96a8bb1fcd15b4b14956ff892192b"
+            }
+          ],
+          "stock_sampler_receipt_sha256": "2d86ec2676214a247367e036690598752b5c4fb22be5b743646f66c83c4114ce"
+        },
+        "receipt_sha256": "c135f00ed499a935e50cf189257dbd0dad13b4e3363f9c856345c0d32f4499ce",
+        "release_to_final_text_seconds": 94.9218041,
+        "release_to_indexed_seconds": 87.0380932,
+        "runner_sha256": "bf127e57b4cd82e5a132aededd1fed1556aa5ededea0638d16c5ed93a4e5e00b",
+        "stock_draw_workers": true,
+        "stores_sha256": "f142a547ffd60e0509bf94fb60e625b53b652774fc96011e6006ee4705b3e483",
+        "within_measured_envelope": true,
+        "world_sha256": "05c91dbdeed6945233e7575f6b1f6116bd107f2051c34371cfdc108d6e9c4caf"
+      }
+    ]
+  }
+}

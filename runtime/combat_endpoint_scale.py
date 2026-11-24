@@ -86,7 +86,7 @@ def calculate(admit, extension, atlas, joined, angles, camera, sectors, content,
     return observed, basis, positions
 
 
-def prepare_case(admit, extension, frontend, angles, code, state, windows, endpoints):
+def prepare_case(admit, extension, frontend, angles, code, state, windows, endpoints, *, compiled=None):
     camera = branch.camera_from(state)
     world = frontend.Map(admit.cert.WAD, state, angles)
     keys = {(code[pc][2], col) for pc, (first, end, status) in windows.items()
@@ -101,8 +101,12 @@ def prepare_case(admit, extension, frontend, angles, code, state, windows, endpo
         records = distance.records(world, [*positive, *wide])
         along = distance.along_records(world, records)
         bindings = [extension.cells.binding(angles, cell, world.seg_basis[cell.seg][5]) for cell in (*positive, *wide)]
-        atlas = distance.build(True, combined=True, along=True)
-        joined = extension.join(angles)
+        if compiled is None:
+            atlas = distance.build(True, combined=True, along=True)
+            joined = extension.join(angles)
+        else:
+            domain, atlas, joined = compiled
+            require(tile == domain, "The emitted camera needs a different stock scale domain")
     content = (positive, [], records, bindings, world, along, {})
     return camera, world, tile, wide, expected, atlas, joined, content
 

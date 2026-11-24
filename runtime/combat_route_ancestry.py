@@ -24,6 +24,7 @@ ENGINE_PINS = {
     "prboom-plus.exe": (
         "358ab7fb851180b75fae11ad14de0ec28374c8cc9e5d6f4e8cda86e7daea4b57",
         "8d3bca24c97261473f673b3bb43e3b7368936c46b9f56c365309287b04973058",  # Buffered observer stdout.
+        "e64214368cf3770055cf571a77c88cd3f0b476a48a5646cdd951eb450ff85ba6",  # Observer through display 1172.
     ),
     "prboom-plus.wad": ("29e6e18023cf39319f9984107f5f0f796b2593b1c3a55fc79adf3ae12498a6ce",),
     "SDL2.dll": ("58f0a2af6653445b48e58ace6890fbe237bf76452c9743e800358d6b935ded64",),

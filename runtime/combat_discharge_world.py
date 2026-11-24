@@ -243,7 +243,8 @@ def idle_look(world, actor, target, angles, check_sight, approx_distance, invoke
     actor["lastlook"] = lastlook
 
 
-def ticker_kernels(closure, pre, *, stock_callbacks=False, stock_sight=False, stock_collision=False):
+def ticker_kernels(closure, pre, *, stock_callbacks=False, stock_sight=False, stock_collision=False, stock_chase=False,
+                   stock_replan=False):
     """Build the source kernels and the two entry routes of the thinker batch."""
     base = closure.base
     thinker = import_module("thinker_program")
@@ -272,6 +273,13 @@ def ticker_kernels(closure, pre, *, stock_callbacks=False, stock_sight=False, st
             ("idle_look", callbacks.look_kernel(base.STOCK), callbacks.LOOK_OUTPUT),
         ):
             parts.append((name, kernel, ((name, callbacks.STAGES, fields),)))
+    if stock_chase or stock_replan:
+        parts.append(("chase_entry", callbacks.chase_kernel(base.STOCK),
+                      (("chase_entry", callbacks.STAGES, callbacks.CHASE_OUTPUT),)))
+    if stock_replan:
+        for name, build, fields in (("chase_replan", callbacks.replan_kernel, callbacks.REPLAN_OUTPUT),
+                                    ("chase_axis", callbacks.axis_kernel, callbacks.AXIS_OUTPUT)):
+            parts.append((name, build(base.STOCK), ((name, callbacks.STAGES, fields),)))
     if stock_sight:
         for name, build, stages, fields in (
             ("sight_gate", combat_sight_stock.gate_kernel, combat_sight_stock.GATE_STAGES, combat_sight_stock.GATE_OUTPUT),
@@ -349,6 +357,11 @@ def ticker_cut(closure, pre, cut, movement_evidence, discharge_evidence, *, kern
                 idle_look(live, actor, player, angles, check_sight, chase.probe.approx_distance,
                           values if "idle_look" in ports else None)
             elif request.action == "A_Chase":
+                if "chase_entry" in ports:
+                    with callback_rng:
+                        draws.extend(callbacks.run_chase(live, actor, player, source, lumps, chase, check_sight, values,
+                                                         stock_replan="chase_replan" in ports))
+                    return thinker.CallbackResult()
                 # A missile probe in this cut is blocked by sight. The
                 # existing source chase covers the remainder of A_Chase.
                 missile = actor["movecount"] == 0 and source.types[actor["type"]]["missilestate"] not in chase.NULL

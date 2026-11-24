@@ -27,14 +27,39 @@ APPEND = r'''        if (argc == 8 && std::wstring(argv[1]) == L"--commit-frame"
 '''
 
 
-def build(archive, output):
-    original = archive / "long-history-probe"
+def indexed_entry(source):
+    """Allow a turned frame to publish raw stores without a duplicate text append."""
+    changes = (
+        ("const fs::path &prior_text, bool carry_text) {", "const fs::path &prior_text, bool carry_text, bool indexed_only) {"),
+        ("    history_handoff(stock, model, text.get(), parked, \"frame \" + std::to_string(frame_epoch)",
+         "    if (!indexed_only) history_handoff(stock, model, text.get(), parked, \"frame \" + std::to_string(frame_epoch)"),
+        ('        require((argc >= 8 && argc <= 11) && std::wstring(argv[1]) == L"--run" && std::stoi(argv[7]) == 2,',
+         '        const bool indexed_only = argc == 9 && std::wstring(argv[1]) == L"--run-indexed";\n'
+         '        require((argc >= 8 && argc <= 11) && '
+         '(indexed_only || std::wstring(argv[1]) == L"--run") && std::stoi(argv[7]) == 2,'),
+        ("frame_epoch, history, prior_text, carry_text);", "frame_epoch, history, prior_text, carry_text, indexed_only);"),
+    )
+    for before, after in changes:
+        require(source.count(before) == 1, "Archived probe changed its indexed publication entry")
+        source = source.replace(before, after)
+    return source
+
+
+def build(archive, output, *, extended=False):
+    original = archive / ("long-history-probe-12288" if extended else "long-history-probe")
     output.mkdir(parents=True, exist_ok=False)
     source = (original / "probe.cpp").read_text(encoding="utf-8")
     require(source.count(SOURCE_ANCHOR) == 1, "Stock launch wrapper no longer has the expected reference entry")
-    save_exact(output / "probe.cpp", source.replace(SOURCE_ANCHOR, APPEND + SOURCE_ANCHOR).encode("utf-8"))
-    for name in ("build.cmd", "publication.hpp"):
-        save_exact(output / name, (original / name).read_bytes())
+    source = indexed_entry(source.replace(SOURCE_ANCHOR, APPEND + SOURCE_ANCHOR))
+    save_exact(output / "probe.cpp", source.encode("utf-8"))
+    save_exact(output / "build.cmd", (original / "build.cmd").read_bytes())
+    header = (original / "publication.hpp").read_bytes()
+    if extended:
+        anchor = b"rows.size() <= 128"
+        require(header.count(anchor) == 1 and b"params.n_ctx = 12288;" in header,
+                "Extended Bonsai archive changed its admitted text context")
+        header = header.replace(anchor, b"rows.size() <= 192")
+    save_exact(output / "publication.hpp", header)
     with (output / "build.log").open("xb") as log:
         subprocess.run((os.environ["ComSpec"], "/d", "/c", "build.cmd"), cwd=output, check=True,
                        timeout=90, stdout=log, stderr=subprocess.STDOUT, creationflags=subprocess.CREATE_NO_WINDOW)

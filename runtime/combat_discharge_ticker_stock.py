@@ -29,9 +29,9 @@ SOURCE_CALLBACKS = ("A_Look", "A_Chase", "P_XYMovement")
 ADDED_PORTS = (*callbacks.PORTS, *sight.PORTS, *collision.PORTS)
 
 
-def compile_ticker(closure, pre, *, stock_sight=False, stock_collision=False):
+def compile_ticker(closure, pre, *, stock_sight=False, stock_collision=False, stock_chase=False, stock_replan=False):
     kernels = world.ticker_kernels(closure, pre, stock_callbacks=True, stock_sight=stock_sight,
-                                   stock_collision=stock_collision)
+                                   stock_collision=stock_collision, stock_chase=stock_chase, stock_replan=stock_replan)
     bundle, packing = (import_module(name) for name in ("chase_bundle", "ticker_bundle"))
 
     class TerminalTicker(bundle.ChaseBundle):
@@ -316,6 +316,14 @@ def physical_run(closure, program, kernels, cases, output):
         sight_host = "missile sight scheduling" if "sight_gate" in program.ports else "sight"
         chase_host = f"{sight_host}, direction policy, collision candidate walks, sector heights and reference links"
         barrel_host = "collision candidate walks, sector heights, stamps and link updates"
+    if "chase_entry" in program.ports:
+        callback_work["chase_entry"] = "reaction and threshold timers, angle turn, missile sight and first move scheduling"
+        sight_host = "BSP sight" if "sight_gate" not in program.ports else "sight candidate traversal"
+        chase_host = f"melee distance gate, {sight_host}, direction selection, collision candidates, stamping and relink"
+    if "chase_replan" in program.ports:
+        callback_work.update(chase_replan="eligible diagonal and cardinal candidates, turnaround and axis preference",
+                             chase_axis="RNG-dependent axis order and turnaround exclusion")
+        chase_host = f"melee distance gate, {sight_host}, trial sequencing and XY operands, collision candidates, stamps and links"
     report = {"schema": SCHEMA, "frame": FRAME, "stock_execution_verified": True,
               "runtime": stock.RUNTIME, "runtime_revision": stock.REVISION, "gpu": hits.GPU,
               "prism_libraries": library_pins, "transport_sha256": executable_pin, "context": capacity,
@@ -407,6 +415,8 @@ def main():
     parser.add_argument("--prior-ticker-chain", type=Path, help="Bind the verified physical windup carry after the run")
     parser.add_argument("--stock-sight", action="store_true", help="Run admitted sight decisions on stock")
     parser.add_argument("--stock-collision", action="store_true", help="Run admitted collision and barrel decisions on stock")
+    parser.add_argument("--stock-chase", action="store_true", help="Run admitted chase entry decisions on stock")
+    parser.add_argument("--stock-replan", action="store_true", help="Also run admitted chase direction selection on stock")
     parser.add_argument("--linked-shots", type=Path, help="Bind the fresh physical weapon and discharge cuts")
     args = parser.parse_args()
     if args.mode != "check" and args.output is None:
@@ -427,12 +437,14 @@ def main():
         ports = read(args.output / "ticker.verified.json")["stock_ports"]
         require("collision_box" in ports, "Retained ticker did not invoke the stock collision ports")
         program, kernels = compile_ticker(closure, next(iter(cases.values()))["inputs"][0],
-                                          stock_sight="sight_gate" in ports, stock_collision=True)
+                                          stock_sight="sight_gate" in ports, stock_collision=True,
+                                          stock_chase="chase_entry" in ports, stock_replan="chase_replan" in ports)
         report = replay_collision(closure, program, kernels, cases, args.study, args.output, args.detailed_native_root)
         print(f"Verified {sum(case['ordered_trials'] for case in report['cases'].values())} ordered physical collision trials")
         return
     program, kernels = compile_ticker(closure, next(iter(cases.values()))["inputs"][0], stock_sight=args.stock_sight,
-                                      stock_collision=args.stock_collision)
+                                      stock_collision=args.stock_collision, stock_chase=args.stock_chase,
+                                      stock_replan=args.stock_replan)
     qualify(closure, program, kernels, cases)
     if args.mode == "run":
         report, publications = physical_run(closure, program, kernels, cases, args.output.resolve())

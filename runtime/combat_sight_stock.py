@@ -1,6 +1,9 @@
 """Stock sight decisions and aperture slope for the terminal thinker callbacks."""
 
+from contextlib import contextmanager
 from importlib import import_module
+import sys
+from unittest.mock import patch
 
 from runtime.stock_session import require
 
@@ -24,6 +27,17 @@ SLOPE_STAGES = (*[f"{phase}_{i}" for i in range(len(DIVISION)) for phase in ("te
 SLOPE_INPUT = ("divisor", "remainder", *DIGITS, "top_high", "top_low")
 SLOPE_OUTPUT = ("clipped", "slope0", "slope1", "slope2", "slope3")
 PORTS = ("sight_gate", "sight_slope")
+
+
+@contextmanager
+def eight_apertures():
+    """Scope the sight layout to an eight-aperture route qualification."""
+    require(APERTURES == 7, "Eight-aperture sight scope must start from the default layout")
+    bottom, top = (*BOTTOM, "bottom_7"), (*TOP, "top_7")
+    with patch.multiple(sys.modules[__name__], APERTURES=8, BOTTOM=bottom, TOP=top,
+                        GATE_INPUT=("reject_bit", "two_sided", "gap", *bottom, *top),
+                        GATE_OUTPUT=("reject", "blocked", *bottom, *top)):
+        yield
 
 
 def route(stock, stages):
