@@ -70,6 +70,8 @@ NORTH_ROUTE = range(combat_route_east_player.NORTH_APPROACH.start, combat_route_
 EAST_ROUTE = range(combat_route_east_player.TURN, NORTH_ROUTE.stop)
 CAPPED_ROUTE = range(CAPPED, combat_route_landing_player.DISPLAYS.stop)
 SLIDE_DISPLAYS = (*combat_route_wall_slide.DISPLAYS, *combat_route_late_slide.DISPLAYS)
+SOURCE_TAIL_FIRST = 1149
+SOURCE_TAIL_TRACE_SHA = "e5e34af64dd70647f8583fb455a5dfdea1ef7e25540c4582c8c6ec99c0915044"
 
 
 def flight_display(display):
@@ -338,7 +340,10 @@ def player_inputs(legacy, cpu, ingress, plan_path, artifact_path, artifact_sha, 
           patch.dict(combat_discharge_player_stock.GRAPH_PINS, {display: graph})):
         data = combat_discharge_player_stock.prepare(legacy, plan_path, display)
     wire, tables, plan = (data[k] for k in ("wire", "tables", "plan"))
-    require(display in combat_route_late_shot_transport.FRAMES or combat_discharge_player_stock.motion_state(ingress, plan) == ingress,
+    if display >= combat_route_east_player.NORTH_FALL.start:
+        tables.states.update(cpu.port.source_program()[1])
+    require(display in combat_route_landing_player.WEAPON_DISPLAYS
+            or combat_discharge_player_stock.motion_state(ingress, plan) == ingress,
             "Route player no longer starts in the ready weapon state")
     with player_scope(legacy, cpu, display):
         if command.hex() == ingress["demo"]["bytes"]:
@@ -873,13 +878,25 @@ def launch_headless_player(legacy, closure, ingress, expected_pre, data, image, 
 def compare_headless(study, reference, ingress, post, status, *, use=None, north=None, lift=None, landing=None, aliases=None,
                      late_player=None):
     display = ingress["epoch"]
-    trace_pin = read(combat_route_carry.FIXTURE)["continuous_capture"]["logs"]["trace"]["sha256"]
+    trace_pin = (read(combat_route_carry.FIXTURE)["continuous_capture"]["logs"]["trace"]["sha256"]
+                 if display < SOURCE_TAIL_FIRST else SOURCE_TAIL_TRACE_SHA)
     pinned(reference, trace_pin)
     rows = next(rows for frame, rows in combat_route_ancestry.trace_blocks(reference, display) if frame == display)
     weapon = status.get("late_weapon")
     psprite_comparison = None
     if weapon is not None:
-        psprite_comparison = combat_weapon.compare_native(combat_weapon.WeaponGraph(study), rows, weapon["input"], display)
+        if weapon.get("source_cooldown"):
+            native_pre, actor_pre = combat_weapon.native_observation(rows, "before")
+            native_post, actor_post = combat_weapon.native_observation(rows, "after")
+            events = [[row[0], *map(int, row[1:])] for row in rows if row[0].startswith("B4_PSPRITE_")]
+            before = native_pre | {key: actor_pre[key] for key in ("shells", "extralight")}
+            after = native_post | {key: actor_post[key] for key in ("shells", "extralight")}
+            require(all(before[key] == value for key, value in weapon["input"].items())
+                    and all(after[key] == value for key, value in weapon["terminal"].items()),
+                    "Source shotgun cooldown differs from the observed PSprite or inventory")
+            psprite_comparison = {"scope": "source shotgun cooldown", "output": weapon["terminal"], "ordered_events": events}
+        else:
+            psprite_comparison = combat_weapon.compare_native(combat_weapon.WeaponGraph(study), rows, weapon["input"], display)
         require(weapon["terminal"] == psprite_comparison["output"] and weapon["events"] == psprite_comparison["ordered_events"],
                 "Physical late weapon PSprite entry or action differs from PrBoom+")
         noise_rows = [[row[0], *map(int, row[1:])] for row in rows if row[0] == "M3_NOISE"]
@@ -1540,6 +1557,8 @@ def capped_ticker(closure, ingress, cut, row_pin, kernels, backend, *, door=None
             require(journal["trace"]["state_entries"][0] == [1, 157], "Impact recovery lost the player's pain state entry")
             journal["callbacks"].insert(0, {"actor": 1, "epoch": ingress["epoch"], "action": "A_Pain",
                                             "source_state": 157, "prior_state": 156})
+        if ingress["epoch"] == combat_route_landing_player.STAND:
+            require(journal["trace"]["state_entries"][0] == [1, 149], "Impact recovery lost the standing state entry")
     return post, journal
 
 
@@ -1601,7 +1620,7 @@ def recovery_publication(lift, ingress, cut, effects, plan):
 
 def bind_weapon_inventory(parent, ingress):
     display = ingress["epoch"]
-    if display not in combat_route_late_shot_transport.FRAMES:
+    if display not in combat_route_landing_player.WEAPON_DISPLAYS:
         return ingress
     if display == combat_route_late_shot_transport.FRAMES.start:
         from runtime.combat_attack_tic import INITIAL_WEAPON
@@ -1639,6 +1658,20 @@ def late_weapon_publication(ingress, stationary, command, linked, invoke):
                  "input": combat_weapon.carried_operands(ingress, command, **carried),
                  "noise_validcount": cut["validcount"] if noise else None,
                  "psprite_entries": [row[1:] for row in events if row[0] == "B4_PSPRITE_ENTRY"]}
+
+
+def cooldown_publication(closure, stationary, command):
+    require(command == bytes(4), "Shotgun cooldown needs an unmodified neutral input")
+    source, _, _ = closure.source_inputs()
+    cut = stationary | {"player": stationary["player"].copy()}
+    inventory = combat_route_late_shot.weapon_inventory(cut)
+    fields = (*combat_discharge_player_stock.PSPRITE_FIELDS, "shells", "extralight")
+    pre = {name: cut["player"][name] for name in fields}
+    events = combat_route_late_shot.neutral_cooldown(cut["player"], source, inventory)
+    terminal = {name: cut["player"][name] for name in fields}
+    cut = combat_route_landing_player.complete_weapon_player(cut)
+    return cut, {"source_cooldown": True, "input": pre, "terminal": terminal, "events": events, "noise": [],
+                 "discharge": None, "psprite_entries": [row[1:] for row in events if row[0] == "B4_PSPRITE_ENTRY"]}
 
 
 def door_pose(ingress, command):
@@ -1692,9 +1725,11 @@ def prepare_capped(legacy, closure, anchor, parent, assets, reference, study, ou
     ingress, _, basis_files = headless_parent(closure, anchor, parent, study=study)
     ingress = bind_weapon_inventory(parent, ingress)
     display = ingress["epoch"]
+    require(display in CAPPED_ROUTE, "Physical parent left the capped route")
     command = capped_command(display)
     source_demo = read(combat_route_carry.FIXTURE)["demo1"]
-    require(display in CAPPED_ROUTE and source_demo["command_packets_hex"][display - DISPLAY] == command.hex(),
+    source_command = (source_demo["command_packets_hex"][display - DISPLAY] if display < SOURCE_TAIL_FIRST else "00000000")
+    require(source_command == command.hex(),
             "Physical parent does not lead to an admitted capped route command")
     output.mkdir(parents=True, exist_ok=False)
     assets.mkdir(parents=True, exist_ok=True)
@@ -1715,6 +1750,7 @@ def prepare_capped(legacy, closure, anchor, parent, assets, reference, study, ou
     cpu = closure.player
     is_landing = display in combat_route_landing_player.DISPLAYS
     is_late_shot = display in combat_route_late_shot_transport.FRAMES
+    is_cooldown = display in combat_route_landing_player.WEAPON_DISPLAYS and not is_late_shot
     east = display in EAST_ROUTE or display == combat_route_late_slide.DISPLAY or is_landing
     lift_profile = lift_player_profile(display)
     flight = flight_display(display)
@@ -1860,6 +1896,8 @@ def prepare_capped(legacy, closure, anchor, parent, assets, reference, study, ou
             linked, assets / "late-shot", shared_language=shared_language)
         late_binding = combat_route_late_shot_transport.export(
             closure, linked, ingress, late_calls, output, shared_language=shared_language, shared_model=shared_model)
+    elif is_cooldown:
+        ticker_cut, late_weapon = cooldown_publication(closure, cut, command)
     cell = interactive_ticker.player_cell(ticker_cut)
     ticker_manifest = assets / f"ticker/ticker-{display}.manifest.json"
     pin = ingress["provenance"]["source_sha256"]["ticker_publication"]
@@ -1907,7 +1945,7 @@ def prepare_capped(legacy, closure, anchor, parent, assets, reference, study, ou
     expected = {"pre.json": closure.continuation.encode(ingress), "player.cpu.json": closure.continuation.encode(cut),
                 "ticker-post.cpu.json": closure.continuation.encode(post), "ticker.cpu.json": journal_raw, "ticker-ports.cpu.json": encode(calls),
                 **slide_artifacts}
-    if late_binding is not None:
+    if late_weapon is not None:
         expected["late-player.cpu.json"] = closure.continuation.encode(ticker_cut)
     for name, data in expected.items():
         save_exact(output / name, data)
@@ -2033,6 +2071,9 @@ def run_capped(legacy, closure, anchor, manifest_path, reference, study, output,
                     linked = combat_route_late_shot_transport.build(study)
                     with combat_route_late_shot_transport.physical_bus(closure, linked, ingress, late_binding, output) as (invoke, late_receipt):
                         ticker_cut, late_weapon = late_weapon_publication(ingress, cut, command, linked, invoke)
+                elif display in combat_route_landing_player.WEAPON_DISPLAYS:
+                    ticker_cut, late_weapon = cooldown_publication(closure, cut, command)
+                if late_weapon is not None:
                     late_cut = closure.continuation.encode(ticker_cut)
                     require(late_cut == artifacts["late-player.cpu.json"], "Physical late weapon changed the qualified live player cut")
                     save_exact(output / "post-weapon.stock.json", late_cut)
@@ -2093,6 +2134,7 @@ def run_capped(legacy, closure, anchor, manifest_path, reference, study, output,
         receipt["spos_receipt_sha256"] = digest((output / "spos.stock.json").read_bytes())
     if late_receipt:
         receipt["late_shot_receipt_sha256"] = digest((output / combat_route_late_shot_transport.RECEIPT).read_bytes())
+    if late_cut is not None:
         receipt["post_weapon_sha256"] = digest(late_cut)
     save_exact(output / "stock.verified.json", encode(receipt))
     return receipt

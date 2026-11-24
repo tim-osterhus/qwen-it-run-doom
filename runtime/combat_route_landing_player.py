@@ -20,11 +20,13 @@ IMPACT_SLIDE = 1145
 IMPACT_MOVE = 1146
 IMPACT_STOP = 1147
 PAIN = 1148
+STAND = 1152
+TAIL = range(PAIN + 1, 1173)
 IMPACT_MOMENTUM = ((7366, 73357), (4485, 0), (4064, 0), (0, 0))
 IMPACT_DISPLAYS = range(IMPACT_SLIDE, PAIN + 1)
-WEAPON_DISPLAYS = range(FIRE, PAIN + 1)
-STATIONARY = (*range(STILL, IMPACT_SLIDE), PAIN)
-DISPLAYS = range(LAND, PAIN + 1)
+WEAPON_DISPLAYS = range(FIRE, TAIL.stop)
+STATIONARY = (*range(STILL, IMPACT_SLIDE), PAIN, *TAIL)
+DISPLAYS = range(LAND, TAIL.stop)
 COMMAND = bytes(4)
 FIRE_COMMAND = bytes((0, 0, 0, 1))
 BOX = (-800, -798, -497, -496)
@@ -33,9 +35,11 @@ LINES = BLOCKS[1:]
 LAYOUT = departure.FlightLayout(DISPLAYS, BOX, BOX, BLOCKS, LINES, (537,), 29, -256)
 HEIGHT, DELTA, JUMPS = ("recovery_height", "recovery_delta", "recovery_jump_tics")
 DAMAGE = "recovery_damagecount"
+CLAMP = "recovery_upper_clamp"
 EIGHTH = 8192
 HEIGHT_BIAS = 160
 DELTA_BIAS = 32
+STANDING_HEIGHT = 41 * 8 - HEIGHT_BIAS
 
 
 def command_for(display):
@@ -45,7 +49,13 @@ def command_for(display):
 
 def donor_for(display):
     require(display in DISPLAYS, "Player donor is outside the hard landing and recovery route")
+    if display in TAIL:
+        return TAIL.start
     return display if display in IMPACT_DISPLAYS else min(display, FIRE + 1)
+
+
+def tail_actor_clock(display):
+    return (157, STAND + 1 - display) if display <= STAND else (149, -1)
 
 
 @contextmanager
@@ -60,7 +70,7 @@ def fire_plan(cpu):
         yield
 
 
-def recovery_rows(cpu, program, wire, plan, *, clock, bob, landing, damage=False):
+def recovery_rows(cpu, program, wire, plan, *, clock, bob, landing, damage=False, stationary_tail=False):
     """Pack exact eighth-unit camera height, kick and cooldown in the live row."""
     bind, movement = cpu.bind, cpu.port.movement
     packed = copy(program)
@@ -76,6 +86,8 @@ def recovery_rows(cpu, program, wire, plan, *, clock, bob, landing, damage=False
         bind.name_pair(program, name, pair)
         program.relink_lanes += (pair[0],)
         program.linear("entry", {name: 1}, {name: 1})
+    if stationary_tail:
+        bind.name_pair(program, CLAMP, next(free))
     bob_bytes = bind.lanes("camera", "bob", 2 if damage else 1)
     for byte in bob_bytes:
         raw, work = next(free)
@@ -84,7 +96,13 @@ def recovery_rows(cpu, program, wire, plan, *, clock, bob, landing, damage=False
         program.relink_lanes += (raw,)
     boot = tuple(phase for phase in program.routes if phase.startswith(bind.EARLY)
                  and phase != "entry" and not phase.startswith("mv_"))
-    bind.copy_many(program, fields, (*boot, "mv_read", *bind.S_OK[2:]))
+    copies = (*boot, "mv_read", *bind.S_OK[2:])
+    if stationary_tail:
+        carry_fields = (HEIGHT, DELTA)
+        bind.copy_many(program, carry_fields, tuple(phase for phase in copies if phase != "mv_move0"))
+        bind.copy_many(program, (JUMPS, DAMAGE), copies)
+    else:
+        bind.copy_many(program, fields, copies)
     plan["recovery_raw_lanes"] = {name: program.raw[name] for name in fields}
     packet = plan["effects"]["packet"]
     group = wire["movement_commit_physical_group"]
@@ -110,6 +128,26 @@ def recovery_rows(cpu, program, wire, plan, *, clock, bob, landing, damage=False
         program.linear(guard, {momentum: 1}, {DELTA: 1}, DELTA_BIAS - 256)
         program.linear(guard, {HEIGHT: 1}, {HEIGHT: 1})
         program.linear(guard, {}, {JUMPS: 1}, 7)
+    elif stationary_tail:
+        # Grounded, stationary P_CalcHeight. The upper clamp replaces the
+        # candidate height and clears the kick before forming the view word.
+        total = {HEIGHT: 1, DELTA: 1}
+        program.linear(guard, total, {HEIGHT: 1}, -DELTA_BIAS)
+        program.step(guard, total, DELTA_BIAS + STANDING_HEIGHT + 1, {CLAMP: 1})
+        program.linear(guard, {DELTA: 1}, {DELTA: 1})
+        program.step(guard, {DELTA: 1}, DELTA_BIAS + 1, {DELTA: 2})
+        for counter in (JUMPS, DAMAGE):
+            program.linear(guard, {counter: 1}, {counter: 1})
+            program.step(guard, {counter: 1}, 1, {counter: -1})
+        for field, value in ((HEIGHT, STANDING_HEIGHT), (DELTA, DELTA_BIAS)):
+            bind.tail.emit_if(program, "mv_move0", CLAMP, False, {field: 1}, {field: 1})
+            program.step("mv_move0", {CLAMP: 1}, 1, {field: value})
+        phase = "mv_move1"
+        cpu.uncapped.remove_destinations(program, phase, (low, mid, high))
+        program.linear(phase, {HEIGHT: 32}, {mid: 1})
+        program.linear(phase, {}, {high: 1}, HEIGHT_BIAS // 8 - 256)
+        for boundary in range(8, STANDING_HEIGHT + 1, 8):
+            program.step(phase, {HEIGHT: 1}, boundary, {mid: -256, high: 1})
     else:
         total = {HEIGHT: 1, DELTA: 1}
         bob_z = (bob // 2 * cpu.trig(tables.rom, 409 * clock & 8191)[1]) >> 16
@@ -145,10 +183,13 @@ def profile(cpu, ingress):
     require(display in DISPLAYS, "Player is outside the hard landing profile")
     landing, stationary = display == LAND, display in STATIONARY
     impact = display in IMPACT_DISPLAYS
+    tail = display in TAIL
     retains_actor_timer = display > FIRE
     deferred = display in WEAPON_DISPLAYS
     clock = display - 1
     clocks = range(FIRE, IMPACT_SLIDE - 1) if FIRE < display < IMPACT_SLIDE else range(clock, clock + 1)
+    if tail:
+        clocks = range(TAIL.start - 1, TAIL.stop - 1)
     command = command_for(display)
     tables = cpu.port.base.source_tables()
     box = tuple(value * cpu.UNIT for value in (BOX if display != IMPACT_SLIDE else (*BOX[:3], -495)))
@@ -196,7 +237,8 @@ def profile(cpu, ingress):
 
         def recovery(cpu, program, wire, plan):
             original_fall(cpu, program, airborne=True)
-            recovery_rows(cpu, program, wire, plan, clock=clock, bob=bob, landing=landing, damage=impact)
+            recovery_rows(cpu, program, wire, plan, clock=clock, bob=bob, landing=landing, damage=impact or tail,
+                          stationary_tail=tail)
             if impact:
                 for axis, value in zip("xy", motion_input, strict=True):
                     for index in range(4):
@@ -209,6 +251,8 @@ def profile(cpu, ingress):
                 source = import_module("admit_1003").source_inputs()[0]
                 names = ("S_PLAY_PAIN", "S_PLAY_PAIN2") if impact else (
                     ("S_PLAY", "S_PLAY_ATK1", "S_PLAY_ATK2") if deferred else ("S_PLAY",))
+                if tail:
+                    names = ("S_PLAY_PAIN2", "S_PLAY")
                 for name in names:
                     state = source.state_ids[name]
                     sprite, frame, *_ = source.state(state)
@@ -243,7 +287,10 @@ def profile(cpu, ingress):
                         for lane, word in zip(limbs, cpu.port.thrust.word_limbs(value), strict=True):
                             if word:
                                 program.linear(phase, {}, {lane: 1}, word)
-                    if field == "tics" and not retains_actor_timer:
+                    if field == "tics" and (not retains_actor_timer or tail):
+                        if tail:
+                            clock_byte = movement.word("move_in", "tics")[0]
+                            program.step(phase, {clock_byte: 1}, 255, dict.fromkeys(limbs[1:], 255))
                         cpu.bind.copy_many(program, limbs[1:], ("mv_snap", "mv_snap_mid", "mv_snap_next"))
                         for lane in limbs[1:]:
                             program.linear("mv_publish", {lane: 1}, {"pub_" + lane: 1})
@@ -253,10 +300,17 @@ def profile(cpu, ingress):
                 for stage in ("mv_path", "mv_finish"):
                     cpu.uncapped.remove_destinations(program, stage, (valid,))
                     program.linear(stage, {valid: 1}, {valid: 1})
-            if display == PAIN:
+            if tail:
+                # Static actor tics use the inherited packed -1. Only the
+                # finite pain timer has an ordinary countdown downstream.
+                scan_tics = movement.word("scan", "tics")
+                bad_clock = {program.work[name]: 1 for name in scan_tics[1:]}
+                require(cpu.bind.a.clear_rows(program, lambda label, row: label == "mv_guard" and row[1] == bad_clock
+                                             and program.raw["mv_bad"] in row[2]) == 1, "Inherited finite actor timer changed")
+            if display == PAIN or tail:
                 tics, state = (movement.word("move_in", field)[0] for field in ("tics", "state"))
                 cpu.port.base.replace_step(program, "mv_path", {tics: -512, state: 1},
-                                           -512 + 154, -512 + 157, "mv_bad")
+                                           -512 + 154, -512 + (158 if tail else 157), "mv_bad")
 
         momentum = ((0, 0), (0, 0)) if stationary else ((-1, -1), (0, 0))
         if impact:
@@ -285,6 +339,10 @@ def ingress_scope(cpu, legacy=None):
         player, actor = raw["player"], raw["thinkers"]["1"]["state"]
         checked = raw | {"player": player | {"jump_tics": 0, "deltaviewheight": 0},
                          "thinkers": raw["thinkers"] | {"1": raw["thinkers"]["1"] | {"state": actor | {"floorz": actor["z"]}}}}
+        if raw["epoch"] in TAIL:
+            # The legacy helper checks the original DEMO1 button byte. Keep
+            # its WAD check and validate the separately packed neutral input.
+            command = command | {"command": dict.fromkeys(("forwardmove", "sidemove", "angleturn", "buttons"), 0)}
         inputs(checked, command)
         return player, actor
 
@@ -296,11 +354,12 @@ def ingress_scope(cpu, legacy=None):
         z, momz = actor["z"], actor["momz"]
         floor = -256 * unit
         impact = display in IMPACT_DISPLAYS
+        tail = display in TAIL
         momentum = IMPACT_MOMENTUM[display - IMPACT_SLIDE] if impact else (0 if display in STATIONARY else -1985, 0)
         require(display in DISPLAYS and actor["sector"] == 34 and actor["subsector"] == 537
                 and actor["angle"] == 0xc0000000 and actor["floorz"] == floor
                 and not (player["bonuscount"] or player["usedown"])
-                and (0 < player["damagecount"] <= 100 if impact else player["damagecount"] == 0)
+                and (0 < player["damagecount"] <= 100 if impact else 0 <= player["damagecount"] <= (100 if tail else 0))
                 and (actor["momx"], actor["momy"]) == momentum
                 and (not impact or actor["friction"] == collision.FRICTION)
                 and not (height % EIGHTH or delta % EIGHTH or z % unit or momz % unit),
@@ -313,6 +372,10 @@ def ingress_scope(cpu, legacy=None):
                     and -24 <= delta // EIGHTH <= 24 and delta // EIGHTH not in (-2, 0)
                     and 21 * unit <= height <= 41 * unit and 21 * unit < height + delta < 41 * unit,
                     "Player left the unclipped impact camera recovery branch")
+        elif tail:
+            require(z == floor and momz == 0 and player["jump_tics"] == 0
+                    and 21 * unit <= height <= 41 * unit and 0 <= delta <= 24 * EIGHTH,
+                    "Player left the grounded stationary camera recovery branch")
         else:
             require(z == floor and momz == 0 and 0 < player["jump_tics"] <= 7
                     and -24 * EIGHTH <= delta < -2 * EIGHTH and 21 * unit <= height + delta <= height <= 41 * unit,
@@ -333,6 +396,9 @@ def ingress_scope(cpu, legacy=None):
         elif impact:
             require((actor["state"], actor["tics"]) == (156, PAIN + 1 - display),
                     "Impact recovery requires the live pain state and clock")
+        elif tail:
+            require((actor["state"], actor["tics"]) == tail_actor_clock(display),
+                    "Stationary recovery requires the carried pain or standing clock")
         elif display > FIRE:
             require(actor["state"] in (154, 155) and 2 <= actor["tics"] <= 12,
                     "Stationary weapon phase needs the ordinary attack actor state")
@@ -343,7 +409,7 @@ def ingress_scope(cpu, legacy=None):
             ready = plan["effects"]["weapon_ready"]
             projected["player"] = player | {"weapon_state": ready["state"], "weapon_tics": ready["tics"],
                                              "flash_state": -1, "flash_tics": 0}
-            if impact:
+            if impact or tail:
                 projected["player"]["damagecount"] = 0
         flags = dict.fromkeys(("MF_SPECIAL", "MF_SOLID", "MF_SHOOTABLE", "MF_TOUCHY"), 0)
         with (patch.multiple(base, SECTOR=34, COLLIDER=LAYOUT.witness), patch.multiple(base.probe, **flags),
@@ -352,7 +418,7 @@ def ingress_scope(cpu, legacy=None):
         lanes = plan["recovery_raw_lanes"]
         entry.update({lanes[HEIGHT]: height // EIGHTH - HEIGHT_BIAS, lanes[DELTA]: delta // EIGHTH + DELTA_BIAS,
                       lanes[JUMPS]: player["jump_tics"]})
-        if impact:
+        if impact or tail:
             entry[lanes[DAMAGE]] = player["damagecount"]
         actual = [raw["block_heads"].get(str(cell), 0) for cell in plan["block_cells"]]
         entry.update({plan["block_ingress_lanes"][lane]: value for lane, value in zip(relink.HEADS[:2], actual, strict=True)})
@@ -389,18 +455,25 @@ def handoff(service, ingress, cut, effects, plan):
     old = ingress["thinkers"]["1"]["state"]
     landing = display == LAND
     impact = display in IMPACT_DISPLAYS
+    tail = display in TAIL
     height = (effects[HEIGHT] + HEIGHT_BIAS) * EIGHTH
     delta = (effects[DELTA] - DELTA_BIAS) * EIGHTH
     jumps = effects[JUMPS]
+    source_height = prior["viewheight"] + prior["deltaviewheight"]
+    source_delta = prior["deltaviewheight"] + carry.UNIT // 4
+    if tail:
+        if source_height > 41 * carry.UNIT:
+            source_height, source_delta = 41 * carry.UNIT, 0
+        elif prior["deltaviewheight"] == 0:
+            source_delta = 0
     require((height, delta, jumps) == ((prior["viewheight"], old["momz"] >> 3, 7) if landing else
-            (prior["viewheight"] + prior["deltaviewheight"], prior["deltaviewheight"] + carry.UNIT // 4,
-             max(0, prior["jump_tics"] - 1))),
+            (source_height, source_delta, max(0, prior["jump_tics"] - 1))),
             "Stock recovery counters differ from their source branch")
     player = cut["player"] | {"viewheight": height, "deltaviewheight": delta, "jump_tics": jumps}
     output = cut | {"player": player, "demo": {key: cut["demo"][key] for key in ("lump", "offset", "command")}}
     actor = cut["thinkers"]["1"]["state"].copy()
-    if impact:
-        require(effects[DAMAGE] == prior["damagecount"] - 1 and player["health"] == prior["health"]
+    if impact or tail:
+        require(effects[DAMAGE] == max(0, prior["damagecount"] - 1) and player["health"] == prior["health"]
                 and not effects["clear_attackdown"] and (actor["state"], actor["tics"]) == (old["state"], old["tics"]),
                 "Impact player terminal changed the carried damage, health, or actor clock")
         player.update({key: prior[key] for key in combat_discharge_player_stock.PSPRITE_FIELDS})
@@ -459,17 +532,19 @@ def complete_weapon_player(cut):
     tics = actor["tics"]
     display = cut["epoch"]
     impact = display in IMPACT_DISPLAYS
+    expected_clock = (156, PAIN + 1 - display) if impact else tail_actor_clock(display)
     require(display in WEAPON_DISPLAYS and cut["state_version"] == "frame-post-player-v1"
             and actor["z"] == actor["floorz"] and not actor["momz"]
             and (impact or not (actor["momx"] or actor["momy"]))
-            and ((actor["state"], tics) == (156, PAIN + 1 - display) if impact else (tics == -1 or tics > 1)),
+            and ((actor["state"], tics) == expected_clock if impact or display in TAIL else (tics == -1 or tics > 1)),
             "Deferred weapon phase left the admitted actor timer")
     after = actor.copy() if impact and display != PAIN else actor | {"prev_" + axis: actor[axis] for axis in "xyz"}
-    if display == PAIN:
+    if display in (PAIN, STAND):
         tables = import_module("admit_1003").source_inputs()[0]
         state = tables.state(actor["state"])[4]
         sprite, frame, count, action, _ = tables.state(state)
-        require(state == 157 and action == "A_Pain" and count == 4, "Impact recovery needs a new actor state action")
+        expected = (157, "A_Pain", 4) if display == PAIN else (149, "NULL", -1)
+        require((state, action, count) == expected, "Impact recovery needs a new actor state action")
         after.update(state=state, sprite=sprite, frame=frame, tics=count)
     elif tics > 0:
         after["tics"] = tics - 1

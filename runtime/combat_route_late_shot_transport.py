@@ -11,7 +11,7 @@ from runtime import combat_discharge_stock, combat_linked_shot_stock, interactiv
 from runtime.stock_session import digest, encode, event, feedback_complete, require, save_exact
 
 
-FRAMES = range(1140, 1149)
+FRAMES = range(1140, 1150)
 DISCHARGE = 1143
 SCHEMA = "e1m4-late-player-shot-stock-v1"
 CIRCUIT_SHA256 = "f8df4e19ba4bcf3610d8294240621b77e40c3562f56fac7654d59d57a4b6df54"

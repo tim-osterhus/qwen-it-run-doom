@@ -29,7 +29,7 @@ def weapon_inventory(state, *, initial=None):
 
 def carry_inventory(state, inventory):
     """Preserve the stock weapon scalars in a typed player publication."""
-    return state | {"player": state["player"] | weapon_inventory(state | {"player": inventory})}
+    return state | {"player": state["player"] | weapon_inventory({"player": inventory})}
 
 
 def weapon_cut(pre, command, source, lines, invoke, *, shells=None, extralight=None):
@@ -136,6 +136,11 @@ def compare_discharge(rows, weapon_cut, discharge_cut, journal, *, prior_aliases
     verify_seed_journal(weapon_cut["rng"], discharge_cut["rng"], draws)
     require(tuple([discharge_cut["validcount"], *discharge_cut["line_stamps"]]) == carry.one(rows, "LF_STAMPS", "actor1-after"),
             "Native line stamp publication differs during the discharge")
+    map_fields = ("actor", "x", "y", "flags", "top", "bottom", "left", "right", "floorz", "ceilingz", "dropoffz",
+                  "floatok", "felldown", "floorline", "ceilingline", "blockline", "numspechit", "sector_list_active")
+    scratch = discharge_cut["scratch"]["map"]
+    require(tuple(scratch[key] for key in map_fields) == carry.one(rows, "LF_MAP", "actor1-after"),
+            "Native discharge map scratch differs")
     aliases = native_birth_aliases(weapon_cut, rows, journal["blood_ids"], prior_aliases)
 
     def translate(identity):
