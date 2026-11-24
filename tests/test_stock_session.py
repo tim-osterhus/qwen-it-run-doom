@@ -6,6 +6,7 @@ from unittest.mock import Mock
 
 from runtime import stock_launcher as plan
 from runtime import stock_session as stock
+from runtime.interactive_run import performance_target
 
 
 def worker_plan(head, frame, command):
@@ -25,6 +26,11 @@ class StockSessionTest(unittest.TestCase):
         for positions, seconds in ((20_001, 90), (20_000, 90.001)):
             with self.subTest(positions=positions, seconds=seconds), self.assertRaisesRegex(ValueError, "20,000-position"):
                 stock.check_frame_budget({"charged_positions": positions, "wall_seconds": seconds})
+
+    def test_measured_supervisor_requires_both_performance_targets(self):
+        self.assertTrue(performance_target({"charged_positions": 17_000, "wall_seconds": 60}))
+        self.assertFalse(performance_target({"charged_positions": 17_001, "wall_seconds": 59}))
+        self.assertFalse(performance_target({"charged_positions": 16_999, "wall_seconds": 60.001}))
 
     def setUp(self):
         self.db = Mock()

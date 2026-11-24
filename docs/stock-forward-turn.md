@@ -56,6 +56,14 @@ The stock session launcher reuses the research SQLite journal and independent Pr
 
 Run `accept $runDirectory $acceptanceOutput` with the same journal after the worker returns. Acceptance checks the exact attempt, command, cursor, worker identities, and complete prior display history. It links the retained BSP, clip, plane, and silhouette publications to the sampler input and compares the player and sampler language handoffs with matched-history base controls. It then compares the publication against the pinned PrBoom+ trace and derives the next ingress from the stock artifacts. It enforces both ceilings of 20,000 positions and 90 seconds per frame. A rejected attempt keeps the previous accepted state. Run `fail $id $attempt` and then `issue` with a fresh command artifact path to get a new ticket. The archived frame 1020 carry, duplicate release, retry, and both native comparison inputs were checked on CPU. Physical acceptance at tics 1021 and 1022 awaits the workers.
 
-The current launcher hands off command artifacts and verifies returned publications. The legacy frozen-window wrapper covers tics 1003–1014 and requires an interactive adapter for 1021–1022. Physical qualification requires exporting and binding the updated workers, then measuring the complete hardware trace, indexed output, language handoffs, and end-to-end time.
+The interactive supervisor binds one player, ticker, and renderer manifest per tic under the study's model-storage directory. The component adapters export stock split checkpoints on CPU and share the language shard. `check` verifies the manifest bindings and the archived display history on CPU. The supervisor derives the turn's plan from the accepted physical forward carry.
+
+```powershell
+$exports = Join-Path $env:USERPROFILE '.codex/qwenpu-step4b-evidence/model-storage/forward-turn-stock-b12128'
+python -B -m runtime.interactive_run --study $study --archive $archive --exports $exports --workspace $run check
+python -B -m runtime.interactive_run --study $study --archive $archive --exports $exports --workspace $run run
+```
+
+Set `$archive` to the parent of `frame-1020-integrated-reciprocal` and `$run` to a directory for the journal and physical receipts. The `run` action starts the stopwatch after the workers report READY and before the journal releases each command. It checks the 17,000-position and 60-second target before advancing the route. A timing study can use `--measure-through-ceiling` in a separate workspace to collect both exact frames within the original 20,000-position and 90-second acceptance ceiling. The supervisor reports a target failure if either frame exceeds the preferred limits. A resumed turn automatically locates its journaled forward run or takes `--prior-run` pointing to that publication.
 
 [Combined draw receipt](../evidence/stock-cpu/draws.json) · [Geometry receipt](../evidence/stock-cpu/geometry.json) · [Projection receipt](../evidence/stock-cpu/projection.json) · [BSP and clip receipt](../evidence/stock-cpu/topology.json) · [Plane receipt](../evidence/stock-cpu/planes.json) · [Overlay controls](../evidence/stock-cpu/overlay-controls.json)
