@@ -1,11 +1,14 @@
 """Run an admitted range from its last accepted physical E1M4 release."""
 
 import argparse
+from contextlib import nullcontext
 from pathlib import Path
 import subprocess
 import sys
 
 from runtime.combat_route_segment import load_research, measure, physical_release
+from runtime.combat_discharge_stock import stock_checkpoint
+from runtime.combat_palette_stock import PageLookup
 from runtime.stock_session import digest, encode, read, require, save_exact
 
 
@@ -16,8 +19,15 @@ def resume(args):
     require(first <= args.through, "The named range must end after its accepted parent")
     physical_release(parent / "simulation", first - 1)
     output.mkdir(parents=True, exist_ok=False)
-    accepted = []
     research = load_research(args.study, args.archive)
+    palette = stock_checkpoint(PageLookup(args.study)) if args.translucency else nullcontext()
+    with palette as checkpoint:
+        lookup = (checkpoint[0], checkpoint) if checkpoint is not None else None
+        return run_range(args, parent, output, first, research, lookup)
+
+
+def run_range(args, parent, output, first, research, palette_lookup):
+    accepted = []
     snapshot_cache = {}
     common = ["--study", str(args.study), "--archive", str(args.archive)]
     for display in range(first, args.through + 1):
@@ -33,7 +43,7 @@ def resume(args):
         measure(args.study, args.archive, prepared / "prepared.json", args.state_reference, args.draw_reference,
                 work.with_name(f"{display}-transport"), work, render_history=parent / "history.verified.json",
                 south_planes_manifest=args.south_planes_manifest, extended_text=True, research=research,
-                snapshot_cache=snapshot_cache)
+                snapshot_cache=snapshot_cache, palette_lookup=palette_lookup)
         result = physical_release(work / "simulation", display)
         accepted.append({"frame": display, "positions": result["charged_positions"],
                          "seconds_to_indexed": result["release_to_indexed_seconds"],
@@ -54,6 +64,7 @@ def main():
         parser.add_argument(f"--{name}", type=Path, required=True)
     parser.add_argument("--through", type=int, required=True)
     parser.add_argument("--shared-ticker", type=Path)
+    parser.add_argument("--translucency", action="store_true", help="Reuse one prepared palette service across the range")
     args = parser.parse_args()
     result = resume(args)
     print(f"Accepted displays {result['first']}–{result['last']} at {result['accepted_head']}")

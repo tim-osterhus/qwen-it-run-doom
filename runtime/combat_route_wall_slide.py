@@ -270,7 +270,7 @@ def build(study, closure):
     return SlideProgram(), fraction
 
 
-def calls_for(study, ingress, prefix_cut, emitted, program, fraction, backend):
+def calls_for(study, ingress, prefix_cut, emitted, program, fraction, backend, *, evaluate_step=evaluate):
     calls = []
 
     def invoke(role, operands):
@@ -280,7 +280,7 @@ def calls_for(study, ingress, prefix_cut, emitted, program, fraction, backend):
                       "positions": len(program.ports[role].stages)})
         return terminal
 
-    cut, journal = evaluate(ingress, prefix_cut, emitted, study, invoke)
+    cut, journal = evaluate_step(ingress, prefix_cut, emitted, study, invoke)
     return cut, journal, calls
 
 
@@ -296,7 +296,7 @@ def export_model(program, path, shared_language):
     return digest(manifest.read_bytes())
 
 
-def physical(closure, study, ingress, prefix_cut, emitted, prefix_row, output, binding, expected):
+def physical(closure, study, ingress, prefix_cut, emitted, prefix_row, output, binding, expected, *, evaluate_step=evaluate):
     program, fraction = build(study, closure)
     model_path = Path(binding["model"])
     shards_path = model_path.with_suffix(".shards.json")
@@ -321,7 +321,8 @@ def physical(closure, study, ingress, prefix_cut, emitted, prefix_row, output, b
             packet, = program.physical(role, [words], engine)
             return packet
 
-        cut, journal, calls = calls_for(study, ingress, prefix_cut, emitted, program, fraction, backend)
+        cut, journal, calls = calls_for(study, ingress, prefix_cut, emitted, program, fraction, backend,
+                                        evaluate_step=evaluate_step)
         snapshot, charge = engine.snapshot(), engine.positions
     meta, keys, values = dispatch.physical.read_snapshot(snapshot)
     positions, terminal_actions = [], []

@@ -1,6 +1,8 @@
 """Compile the stock player through the east corridor and west return."""
 
 from contextlib import contextmanager, nullcontext
+from copy import deepcopy
+from importlib import import_module
 from itertools import product
 from unittest.mock import patch
 
@@ -20,6 +22,9 @@ WEST_ACCELERATION = range(1079, 1085)
 WEST_SATURATED = range(1085, 1095)
 WEST_EXIT = range(1095, 1100)
 NORTH_TURN = 1100
+NORTH_APPROACH = range(1101, 1103)
+NORTH_DROP = 1103
+NORTH_FALL = range(NORTH_DROP, 1107)
 EXTRA_ITEM_DISPLAY = 1057
 TURN_COMMAND = bytes.fromhex("00004000")
 FORWARD_COMMAND = bytes.fromhex("32000000")
@@ -30,6 +35,13 @@ EXTRA_CELLS = ((15, 10), (15, 11))
 LAST_CELLS = ((16, 10), (16, 11))
 RELINK_CELLS = (CELLS[0], EXTRA_CELLS[0])
 WEST_RELINK_CELLS = (EXTRA_CELLS[0], LAST_CELLS[0])
+NORTH_CELLS = ((13, 10), (13, 11))
+NORTH_RELINK_CELLS = (NORTH_CELLS[0], CELLS[0])
+NORTH_UPPER_RELINK = (NORTH_CELLS[1], CELLS[1])
+NORTH_ITEMS = (60, 59, 57, 55)
+NORTH_LEAF = 572
+LIFT_LINE = 307
+NORTH_CONTACT = "lift_line_contact"
 EXTRA_ITEM = 329
 EXTRA_ITEM_OVERLAP = "East item overlaps the certified player movement box"
 BOUNDS = (-554, -544, -816, -815)
@@ -37,10 +49,12 @@ LEAF = 562
 LATE_LEAVES = ((563, -400, 569), (567, -384, 558))
 EAST_MOMENTUM = ((8, 14), (0, 0))
 WEST_MOMENTUM = ((-15, -9), (-1, -1))
+NORTH_MOMENTUM = ((-13, -10), (1, 3))
+FALL_MOMENTUM = ((-10, -10), (4, 4))
 
 
 def command_for(display):
-    require(TURN <= display <= NORTH_TURN, "Display is outside the east player profile")
+    require(TURN <= display < NORTH_FALL.stop, "Display is outside the east player profile")
     if display == USE_DISPLAY:
         return USE_COMMAND
     if display in (RETURN_TURN, WEST_TURN, NORTH_TURN):
@@ -54,6 +68,29 @@ def release_use_latch(ingress, command):
     require(ingress["epoch"] == WEST_TURN and command == RETURN_COMMAND and player["usedown"] == 1,
             "The west turn requires the latched Use state and released button")
     return ingress | {"player": player | {"usedown": 0}}
+
+
+def fall_reference(cpu, ingress, command, tables):
+    """Source arithmetic for the lift drop and subsequent free fall."""
+    actor = ingress["thinkers"]["1"]["state"]
+    airborne = ingress["epoch"] != NORTH_DROP
+    source = cpu.source_move(ingress, bytes(4) if airborne else command, tables)
+    momentum = source["thrusts"][-1]
+    source["command"] = cpu.command_fields(command)
+    source["friction_momentum"] = momentum
+    if airborne:
+        source["camera"]["viewz"] = actor["z"] + ingress["player"]["viewheight"]
+    return source
+
+
+def verify_fall(cpu, player, ingress, movement, command):
+    reference = fall_reference(cpu, ingress, command, player.tables)
+    cpu.exact(movement["emitted"], reference)
+    actor = ingress["thinkers"]["1"]["state"]
+    z, momz = actor["z"], actor["momz"]
+    output = movement["emitted"]["packets"]["movement"]
+    require((output["z"], output["momz"]) == (z + momz, momz - cpu.UNIT if momz else -2 * cpu.UNIT),
+            "Stock player free-fall packet differs from source gravity")
 
 
 def calculate_bob(cpu, program, tables, clock, anchors):
@@ -146,7 +183,7 @@ def uncapped_bob(cpu, clock, anchors, line_cells=None):
         yield
 
 
-def certificate(cpu, tables, box, center_cells, line_cells, thing_cells, *, leaf_edges=()):
+def certificate(cpu, tables, box, center_cells, line_cells, thing_cells, *, leaf_edges=(), admit_lift=False):
     world, unit = tables.world, cpu.UNIT
     west, east, south, north = box
     corners = tuple(product((west, east), (south, north)))
@@ -155,7 +192,7 @@ def certificate(cpu, tables, box, center_cells, line_cells, thing_cells, *, leaf
             and {cell for x, y in corners for cell in world.cells(x, y, 48 * unit)} == set(thing_cells),
             "East corridor blockmap footprint changed")
     regions = []
-    left, leaf = west, LEAF
+    left, leaf = west, NORTH_LEAF if admit_lift else LEAF
     for index, edge, following in leaf_edges:
         x, _, dx, dy, *_ = world.nodes[index]
         require(x == edge * unit and dx == 0 and dy, "East corridor BSP divider changed")
@@ -165,7 +202,8 @@ def certificate(cpu, tables, box, center_cells, line_cells, thing_cells, *, leaf
     if left <= east:
         regions.append((left, east, leaf))
     for left, right, leaf in regions:
-        require(world.leaf_sectors[leaf] == cpu.port.base.SECTOR, "East corridor sector changed")
+        require(world.leaf_sectors[leaf] == (33 if leaf == NORTH_LEAF else cpu.port.base.SECTOR),
+                "East corridor sector changed")
         for index, side in cpu.port.base.leaf_path(world, leaf):
             x, y, dx, dy, *_ = world.nodes[index]
             require(not (dx and dy and (left <= x <= right or south <= y <= north))
@@ -174,11 +212,85 @@ def certificate(cpu, tables, box, center_cells, line_cells, thing_cells, *, leaf
                     "East corridor crosses a BSP partition")
     radius = 16 * unit
     for line in {identity for cell in line_cells for identity in cpu.extended.cell_lines(world, cell)}:
-        x, y, end_x, end_y, *_ = world.lines[line]
+        x, y, end_x, end_y, flags, special, front, back = world.lines[line]
+        if admit_lift and line == LIFT_LINE:
+            require((x, y, end_x, end_y, flags, special, front, back) ==
+                    (-576 * unit, -832 * unit, -576 * unit, -576 * unit, 20, 88, 31, 33),
+                    "North corridor lift geometry changed")
+            continue
         require(west - radius >= max(x, end_x) or east + radius <= min(x, end_x)
                 or south - radius >= max(y, end_y) or north + radius <= min(y, end_y),
                 "East corridor contacts a map line")
     return thing_cells
+
+
+@contextmanager
+def north_thing_ingress(cpu, legacy=None):
+    """Check the full pickup chain while using the stock one-witness input ABI."""
+    inherited = cpu.relink.operand
+
+    def operand(wire, raw, tables, plan, frozen=None):
+        display = raw["epoch"]
+        falling = display in NORTH_FALL
+        require(display in NORTH_APPROACH or falling, "North thing scan is outside the admitted lift approach")
+        mover = raw["thinkers"]["1"]["state"]
+        radius = mover["radius"]
+        _, _, _, north = plan["corridor_fx16"]
+        if falling:
+            tables.states.update(cpu.port.source_program()[1])
+            unit = cpu.UNIT
+            floor = raw["sectors"]["33"]["floorheight"]
+            z, momz = mover["z"], mover["momz"]
+            require(mover["sector"] == 33 and mover["subsector"] == NORTH_LEAF and -16 * unit <= floor <= -4 * unit
+                    and floor < z + momz <= z <= 0 and -5 * unit <= z and -4 * unit <= momz
+                    and not (z % unit or momz % unit or floor % unit) and raw["player"]["viewheight"] == 41 * unit
+                    and (mover["z"] > mover["floorz"]) == (display != NORTH_DROP), "North player left the admitted free fall")
+            trial_xy = fall_reference(cpu, raw, command_for(display), tables)["trial"]
+        heads = raw["block_heads"].copy()
+        checked = []
+        for cell in NORTH_CELLS:
+            block = str(cell[0] + cell[1] * tables.world.width)
+            who = heads.pop(block, 0)
+            while who:
+                row = raw["thinkers"][str(who)]
+                actor = row["state"]
+                require(who in NORTH_ITEMS and who not in checked and row["kind"] == "mobj"
+                        and actor["flags"] & cpu.port.base.probe.MF_SPECIAL and tables.world.cell(actor) == cell
+                        and (radius, actor["radius"]) == (16 * cpu.UNIT, 20 * cpu.UNIT), "North pickup is inside the movement extent")
+                reach = radius + actor["radius"]
+                if falling:
+                    separated = (max(abs(actor[axis] - target) for axis, target in zip("xy", trial_xy, strict=True)) >= reach
+                                 or not -8 * unit <= actor["z"] - z <= mover["height"])
+                else:
+                    separated = actor["y"] - north >= reach
+                require(separated, "North pickup is inside the movement extent")
+                checked.append(who)
+                who = actor["bnext"]
+        require(tuple(checked) == NORTH_ITEMS, "North pickup blockmap order changed")
+        packed = raw | {"block_heads": heads}
+        if not falling:
+            return inherited(wire, packed, tables, plan, frozen)
+
+        demo = cpu.bind.player_demo
+        player_inputs = demo.player_inputs
+
+        def checked_inputs(state, command):
+            actor = state["thinkers"]["1"]["state"]
+            record = state["thinkers"]["1"] | {"state": actor | {"floorz": actor["z"]}}
+            validated, _ = player_inputs(state | {"thinkers": state["thinkers"] | {"1": record}}, command)
+            return validated, actor
+
+        with (patch.object(cpu.port.base, "SECTOR", 33), patch.object(demo, "player_inputs", checked_inputs)):
+            entry = inherited(wire, packed, tables, plan, frozen)
+        for name, cell in zip(cpu.relink.HEADS[:2], plan["block_cells"], strict=True):
+            value = raw["block_heads"].get(str(cell), 0)
+            require(value in (0, 1, cpu.port.base.COLLIDER, *NORTH_ITEMS), "Unqualified north relink head")
+            entry[plan["block_ingress_lanes"][name]] = value
+        return entry
+
+    with (patch.object(cpu.relink, "operand", operand),
+          patch.object(legacy, "operand", operand) if legacy is not None else nullcontext()):
+        yield
 
 
 def extra_item_clearance(cpu, raw, tables, plan):
@@ -304,7 +416,7 @@ def scan_east(cpu, inherited, program, tables, line_cells, *, block_cells=RELINK
         program.step(phase, {"unit_trial_x": 1}, origin + 128 * LAST_CELLS[0][0] - 16, {scan: 48})
         return
     program.linear(phase, {}, {scan: 1}, 3)
-    if line_cells[0] == block_cells[0]:
+    if line_cells[0][0] == block_cells[0][0]:
         program.step(phase, {"unit_trial_x": 1}, divider - 16, {scan: 12})
         program.step(phase, {"unit_trial_x": 1}, divider + 16, {scan: -3})
     elif line_cells[-1] == LAST_CELLS[-1]:
@@ -316,19 +428,167 @@ def with_line_effects(cpu, tables, plan, line_cells):
                    "line_addresses": [cpu.extended.cell_lines(tables.world, cell) for cell in line_cells]}}
 
 
+def north_contact_port(cpu, program, wire, plan):
+    bind, stock = cpu.bind, cpu.port.stock
+    matrices = bind.weights(program)
+    attention = tuple(matrices["attn_" + name] for name in ("q", "k", "v", "output"))
+    pair = next(pair for pair in bind.quiet_pairs(program, attention, bind.EARLY)
+                if pair[0] not in program.relink_lanes)
+    bind.name_pair(program, NORTH_CONTACT, pair)
+    program.relink_lanes += (pair[0],)
+    group = wire["movement_commit_physical_group"]
+    reserved = set(program.b4_outputs.values())
+    reserved.update(channel for spec in wire["live_frame_state"].values()
+                    if isinstance(spec, dict) and spec.get("group") == group for channel in spec["channels"])
+    channel = next(i for i in range(135, 224) if i not in reserved and not attention[2][group * stock.HEAD + i].any())
+    program.b4_outputs[NORTH_CONTACT] = channel
+    phase = "mv_clearance"
+    program.step(phase, {"unit_trial_x": 1, "fraction_x": 1}, -591, {NORTH_CONTACT: 1})
+    program.step(phase, {"unit_trial_x": 1}, -560, {NORTH_CONTACT: -1})
+    bind.copy_many(program, (NORTH_CONTACT,), ("mv_decide", "mv_finish", "mv_snap", "mv_snap_mid", "mv_snap_next", "mv_publish"))
+    packet = plan["effects"]["packet"]
+    packet["fields"].append((NORTH_CONTACT, 1))
+    packet["channels"].append(channel)
+    plan["effects"]["thing_columns"] = (13, 14)
+
+
+def north_handoff(study, ingress, cut, effects, plan):
+    """Consume the stock terminal's lift contact and relink the live player."""
+    from runtime import combat_route_carry as carry
+
+    require((ingress["epoch"] in NORTH_APPROACH or ingress["epoch"] in NORTH_FALL) and cut["epoch"] == ingress["epoch"]
+            and effects[NORTH_CONTACT] in (0, 1), "Stale or malformed north player terminal")
+    _, _, _, lumps = carry.source_inputs(study)
+    chase = import_module("chase_callback")
+    raw = deepcopy(ingress)
+    actors = chase.actors_from(raw)
+    terrain = chase.read_world(raw, lumps, actors)
+    before = actors[1]
+    actor = cut["thinkers"]["1"]["state"].copy()
+    x, y, radius = (actor[key] for key in ("x", "y", "radius"))
+    line_mask = effects["line_cell_mask"]
+    line_cells = [tuple(cell) for bit, cell in enumerate(plan["effects"]["line_cells"]) if line_mask & (1 << bit)]
+    columns = plan["effects"]["thing_columns"]
+    thing_mask, row_mask = effects["thing_x_mask"], effects["thing_y_mask"]
+    thing_cells = [(column, row) for bit, column in enumerate(columns) if thing_mask & (1 << bit) for row in (10, 11)]
+    require(row_mask == 24 and line_cells == list(terrain.cells(x, y, radius))
+            and thing_cells == list(terrain.cells(x, y, radius + 32 * 65536)), "North stock scan mask differs from its trial")
+    leaf = terrain.locate(x, y)
+    sector = terrain.leaf_sectors[leaf]
+    require(leaf == actor["subsector"] and terrain.sectors[sector] == (actor["floorz"], actor["ceilingz"]),
+            "North stock movement did not publish the matching leaf and sector aperture")
+    line = terrain.lines[LIFT_LINE]
+    touches = x - radius < line[0] < x + radius and y + radius > line[1] and y - radius < line[3]
+    require(bool(effects[NORTH_CONTACT]) == touches, "North stock lift contact does not match the trial box")
+    lines = list(dict.fromkeys(identity for cells, addresses in zip(plan["effects"]["line_cells"],
+        plan["effects"]["line_addresses"], strict=True) if tuple(cells) in line_cells for identity in addresses))
+    trial = {"reason": "accepted", "x": x, "y": y, "subsector": leaf, "sector": sector, "line_cells": line_cells,
+             "thing_cells": thing_cells, "things": [item["id"] for cell in thing_cells for item in terrain.blocks[cell]],
+             "lines": lines, "contacts": [LIFT_LINE] if effects[NORTH_CONTACT] else [], "floatok": True,
+             **{key: actor[key] for key in carry.HEIGHTS}}
+    chase.stamp_attempts(raw, actor, [trial], terrain)
+    chase.relink(raw, actors, actor, before, terrain, trial)
+    require(all(raw[key] == cut[key] for key in ("validcount", "line_stamps", "scratch", "block_heads")),
+            "North stock cut differs from the ordered world relink")
+    record = cut["thinkers"]["1"] | {"state": actor}
+    return cut | {"thinkers": raw["thinkers"] | {"1": record}}, trial
+
+
 @contextmanager
-def saturated_bob(cpu, clocks, line_cells, *, use=False, momentum=EAST_MOMENTUM):
+def fall_sector_guard(cpu):
+    movement = cpu.port.movement
+    original = movement.exact_word_guard
+
+    def guard(program, phase, source, name, expected, bad):
+        if phase == "mv_path" and name == "sector_floor":
+            return
+        if phase == "mv_path" and name == "sector":
+            expected = 33
+        return original(program, phase, source, name, expected, bad)
+
+    with patch.object(movement, "exact_word_guard", guard):
+        yield
+
+
+@contextmanager
+def fall_projection(cpu):
+    """Restore signed momentum bytes to the established movement packet."""
+    bind, movement, stock = cpu.bind, cpu.port.movement, cpu.port.stock
+    inherited = bind.weights
+
+    def weights(program):
+        result = inherited(program)
+        values = result["attn_v"]
+        for limb in movement.word("out", "momz")[2:]:
+            row = 3 * stock.HEAD + movement.OUT.index(limb)
+            lane = program.work["pub_" + limb]
+            require(values[row, lane] == 0, "Stock momentum Z already has a projection edge")
+            values[row, lane] = 1 / 256
+        return result
+
+    with patch.object(bind, "weights", weights):
+        yield
+
+
+def fall_arithmetic(cpu, program, *, airborne):
+    """Keep the original command packet while selecting the free-fall move."""
+    bind, movement = cpu.bind, cpu.port.movement
+    scan_z = movement.word("scan", "z")
+    scan_momz = movement.word("scan", "momz")
+    z_guard = {program.work[name]: 1 for name in (*scan_z, *scan_momz)}
+    require(bind.a.clear_rows(program, lambda label, row: label == "mv_guard" and row[1] == z_guard
+                             and program.raw["mv_bad"] in row[2]) == 1, "Inherited grounded player guard changed")
+    for words in (scan_z, scan_momz):
+        program.linear("mv_guard", dict.fromkeys(words[:2], 1), {"mv_bad": 1})
+    if airborne:
+        products = {program.raw[f"w{axis}{digit}"] for axis in "xy" for digit in (1, 2, 3)}
+        require(bind.a.clear_rows(program, lambda label, row: label == "fixed_mul"
+                                 and set(row[2]) <= products and row[2]) == 24,
+                "Stock thrust product layout changed")
+        view = cpu.uncapped.VIEW
+        cpu.uncapped.remove_destinations(program, "mv_guard", view)
+        program.linear("mv_guard", {scan_z[2]: 1}, {view[2]: 1}, 41)
+        program.step("mv_guard", {scan_z[3]: 1}, 128, {view[2]: -256})
+
+    for current, output in zip(cpu.port.thrust.MOM, movement.FRICTION_MOM, strict=True):
+        program.linear("mv_move3", {current: 1}, {output: 1})
+    bind.a.reroute(program, "mv_move3", lambda: program.route("mv_move3", "mv_path"))
+
+    phase = "mv_finish"
+    z, momz = (movement.word("move_in", field)[2] for field in ("z", "momz"))
+    out_z, out_momz = (movement.word("out", field) for field in ("z", "momz"))
+    cpu.uncapped.remove_destinations(program, phase, (*out_z, *out_momz))
+    step = {z: 1, momz: 1}
+    program.digit(phase, step, out_z[2], None, 0, 510)
+    program.step(phase, step, 1, {out_z[3]: 255})
+    program.linear(phase, {momz: 1}, {out_momz[2]: 1}, -1)
+    program.step(phase, {momz: -1}, 0, {out_momz[2]: 255})
+    program.linear(phase, {}, {out_momz[3]: 255}, 1)
+    for field in ("z", "momz", "floorz", "dropoffz"):
+        signed_limbs = movement.word("out", field)[2:]
+        bind.copy_many(program, signed_limbs, ("mv_snap", "mv_snap_mid", "mv_snap_next"))
+        for limb in signed_limbs:
+            program.linear("mv_publish", {limb: 1}, {"pub_" + limb: 1})
+    cpu.extended.release_suffix(program)
+
+
+@contextmanager
+def saturated_bob(cpu, clocks, line_cells, *, use=False, momentum=EAST_MOMENTUM, north=False, falling=False, airborne=False):
     inherited = cpu.compile_player
 
     def compile_player(clock, anchors=None, *, coasting=True):
         require(clock in clocks and anchors is None and coasting, "East saturated camera requires its admitted clock and packet layout")
-        with patch.object(cpu, "restrict_clock", lambda *_: None):
+        with patch.object(cpu, "restrict_clock", lambda *_: None), fall_sector_guard(cpu) if falling else nullcontext():
             program, wire, tables, plan = inherited(clocks.start)
         with patch.object(cpu.bind, "guard_outside", lambda *_: None):
             cpu.uncapped.admit(program)
         allow_uncapped_momentum(cpu, program)
         if use:
             admit_use_buttons(cpu, program)
+        if north:
+            north_contact_port(cpu, program, wire, plan)
+        if falling:
+            fall_arithmetic(cpu, program, airborne=airborne)
         for axis, (low, high) in zip("xy", momentum, strict=True):
             cpu.bind.guard_outside(program, "mv_guard", {f"m{axis}2": 1, f"m{axis}3": 256},
                                   low & 65535, high & 65535, "mv_bad")
@@ -350,11 +610,14 @@ def profile(cpu, ingress):
     clock = display - 1
     tables = cpu.port.base.source_tables()
     tables.states.update(cpu.port.source_program()[1])
-    source = cpu.source_move(ingress, command, tables)
+    falling = display in NORTH_FALL
+    airborne = falling and display != NORTH_DROP
+    source = fall_reference(cpu, ingress, command, tables) if falling else cpu.source_move(ingress, command, tables)
     anchors = tuple(value & ~255 for value in source["thrusts"][-1])
     horizontal = display >= SATURATED_DISPLAYS.start
     east_saturated = horizontal and display <= WEST_TURN
     west_saturated = display in WEST_SATURATED or display in WEST_EXIT or display == NORTH_TURN
+    north = display in NORTH_APPROACH or falling
     use = display == USE_DISPLAY
     leaf_edges = ()
     bounds = BOUNDS
@@ -402,6 +665,26 @@ def profile(cpu, ingress):
             center_cells = (CELLS[0],)
             line_cells = thing_cells = CELLS
             leaf_edges = ()
+    if display in NORTH_APPROACH:
+        require(all((ingress["sectors"][str(sector)]["floorheight"], ingress["sectors"][str(sector)]["ceilingheight"])
+                    == (0, 160 * cpu.UNIT) for sector in (31, 33)), "North corridor lift floor already moved")
+        bounds = (-583, -559, -816, -811)
+        center_cells, block_cells = (CELLS[0],), NORTH_RELINK_CELLS
+        line_cells, thing_cells = CELLS, (*NORTH_CELLS, *CELLS)
+        leaf_edges = ((566, -576, LEAF),)
+        clocks = range(NORTH_APPROACH.start - 1, NORTH_APPROACH.stop - 1)
+    if falling:
+        thing_cells = (*NORTH_CELLS, *CELLS)
+        leaf_edges = ((566, -576, LEAF),)
+        if display == NORTH_DROP:
+            bounds = (-593, -582, -812, -807)
+            center_cells = block_cells = CELLS
+            line_cells = CELLS
+        else:
+            bounds = (-622, -592, -808, -794)
+            center_cells = block_cells = NORTH_UPPER_RELINK
+            line_cells = (*NORTH_CELLS, *CELLS)
+            clocks = range(NORTH_DROP, NORTH_FALL.stop - 1)
     box = tuple(value * cpu.UNIT for value in bounds)
     with south.capped_movement(cpu, south.FAR_ITEM_RELINK_DISPLAY):
         select = cpu.leaf_selection
@@ -423,26 +706,45 @@ def profile(cpu, ingress):
             with patch.object(base, "replace_step", extend_lower_edge):
                 select(program)
             leaf = LEAF
-            for _, edge, following in leaf_edges:
-                program.step("mv_clearance", {"unit_trial_x": 1, "fraction_x": 1}, edge + 1,
-                             {cpu.SOUTH_LEAF: leaf - following})
-                leaf = following
+            if north:
+                phase = "mv_clearance"
+                base.replace_step(program, phase, {"unit_trial_x": -1, "unit_radius": 1}, 585, 713, "mv_bad")
+                program.step(phase, {"unit_trial_x": -1, "fraction_x": -1}, 576, {cpu.SOUTH_LEAF: LEAF - NORTH_LEAF})
+                scan_x = cpu.relink.THING_X
+                cpu.uncapped.remove_destinations(program, phase, (scan_x,))
+                program.linear(phase, {}, {scan_x: 1}, 2)
+                program.step(phase, {"unit_trial_x": -1}, 569, {scan_x: 1})
+                if falling:
+                    program.step(phase, {"unit_trial_x": 1, "fraction_x": 1}, -591, {"mv_bad": 1})
+                if airborne:
+                    base.replace_step(program, phase, {"unit_trial_x": -1, "unit_radius": 1}, 617, 745, "mv_bad")
+            else:
+                for _, edge, following in leaf_edges:
+                    program.step("mv_clearance", {"unit_trial_x": 1, "fraction_x": 1}, edge + 1,
+                                 {cpu.SOUTH_LEAF: leaf - following})
+                    leaf = following
             for index, expected in enumerate(command):
                 cpu.bind.guard_outside(program, "entry", {f"in_demo{index}": 1}, expected, expected, "bad")
 
         def scan(program, tables):
-            return scan_east(cpu, inherited_scan, program, tables, line_cells, block_cells=block_cells)
+            if display != NORTH_DROP:
+                return scan_east(cpu, inherited_scan, program, tables, line_cells, block_cells=block_cells)
+            inherited_scan(program, tables)
+            scan_mask = cpu.extended.SCAN
+            cpu.uncapped.remove_destinations(program, "mv_clearance", (scan_mask,))
+            program.linear("mv_clearance", {}, {scan_mask: 1}, 3)
 
         with (patch.multiple(cpu, BOX=box, leaf_selection=east_leaf,
                              certificate=lambda tables: certificate(cpu, tables, box, center_cells, line_cells, thing_cells,
-                                                                    leaf_edges=leaf_edges)),
+                                                                    leaf_edges=leaf_edges, admit_lift=north)),
               south.capped_camera(cpu, ingress, tables, clocks)):
             proof = {"momentum_cell_anchors": anchors, "source_trial": source["trial"], "clock": clock}
             with (patch.multiple(cpu, CELLS=block_cells, scan=scan) if horizontal else nullcontext(),
-                  use_plan(cpu) if use else nullcontext()):
-                if east_saturated or west_saturated:
-                    momentum = WEST_MOMENTUM if west_saturated else EAST_MOMENTUM
-                    with saturated_bob(cpu, clocks, line_cells, use=use, momentum=momentum):
+                  use_plan(cpu) if use else nullcontext(), fall_projection(cpu) if falling else nullcontext()):
+                if east_saturated or west_saturated or north:
+                    momentum = FALL_MOMENTUM if falling else NORTH_MOMENTUM if north else WEST_MOMENTUM if west_saturated else EAST_MOMENTUM
+                    with saturated_bob(cpu, clocks, line_cells, use=use, momentum=momentum, north=north,
+                                       falling=falling, airborne=airborne):
                         yield proof | {"compiler_anchors": None, "bob_clock_range": [clocks.start, clocks.stop - 1]}
                 else:
                     with uncapped_bob(cpu, clock, anchors, line_cells if horizontal else None):

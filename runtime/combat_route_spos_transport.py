@@ -11,6 +11,7 @@ from runtime.stock_session import digest, encode, event, feedback_complete, read
 
 
 DISPLAY = 1078
+DISPLAYS = (DISPLAY, 1144)
 SCHEMA = "e1m4-live-spos-stock-v1"
 DONOR_SHA256 = "0139e03b58ba751c3065b68f91d5c8866c93eb2b97a560c17fd111001fcf4ad5"
 DONOR_CIRCUIT_SHA256 = "b96abc9738499ff89495b1e79146b2359b3771e1df904af8f31a11a6d30e8f5e"
@@ -76,9 +77,10 @@ def load_model(closure, binding, program):
     return primary, {path: models.identity(path) for path in assets}
 
 
-def export(closure, program, ingress, calls, directory, *, shared_language=None, donor=None):
+def export(closure, program, ingress, calls, directory, *, shared_language=None, donor=None, model_directory=None):
     """Bind the carried CPU trace and a content-pinned stock checkpoint."""
-    require(ingress["epoch"] == DISPLAY, "SPos transport is scoped to display 1078")
+    display = ingress["epoch"]
+    require(display in DISPLAYS, "SPos transport is outside the admitted attack displays")
     charged, _ = call_ledger(program, calls)
     interactive_ticker.compact_transport(closure, charged)
     directory = directory.resolve()
@@ -92,11 +94,13 @@ def export(closure, program, ingress, calls, directory, *, shared_language=None,
         model_binding = {"model": model["logical"], "shards_sha256": model["shards_sha256"],
                          "virtual_sha256": model["virtual_sha256"], "circuit_sha256": circuit}
     else:
-        manifest_path = directory / "spos-model.json"
+        model_dir = directory if model_directory is None else model_directory.resolve()
+        model_dir.mkdir(parents=True, exist_ok=True)
+        manifest_path = model_dir / "spos-model.json"
         if manifest_path.is_file():
             model_binding = read(manifest_path)
         else:
-            logical = directory / "spos.gguf"
+            logical = model_dir / "spos.gguf"
             shards_sha256 = combat_route_wall_slide.export_model(program, logical, shared_language)
             shards = read(logical.with_suffix(".shards.json"))
             model_binding = {"model": str(logical), "shards_sha256": shards_sha256,
@@ -106,7 +110,7 @@ def export(closure, program, ingress, calls, directory, *, shared_language=None,
     raw = encode(calls)
     cpu_ports = directory / "spos-ports.cpu.json"
     save_exact(cpu_ports, raw)
-    return model_binding | {"schema": SCHEMA, "runtime_revision": stock_launcher.REVISION, "display": DISPLAY,
+    return model_binding | {"schema": SCHEMA, "runtime_revision": stock_launcher.REVISION, "display": display,
                             "input_state_sha256": digest(closure.continuation.encode(ingress)),
                             "cpu_ports": str(cpu_ports), "cpu_ports_sha256": digest(raw), "charged_positions": charged}
 
@@ -116,7 +120,8 @@ def physical_bus(closure, program, ingress, binding, output):
     """Use the parent-held device lock and verify this companion's distinct stock context."""
     expected_path = Path(binding["cpu_ports"])
     cpu_bytes = expected_path.read_bytes()
-    require(ingress["epoch"] == binding["display"] == DISPLAY and binding["schema"] == SCHEMA
+    display = ingress["epoch"]
+    require(display in DISPLAYS and display == binding["display"] and binding["schema"] == SCHEMA
             and binding["runtime_revision"] == stock_launcher.REVISION
             and digest(closure.continuation.encode(ingress)) == binding["input_state_sha256"]
             and digest(cpu_bytes) == binding["cpu_ports_sha256"], "SPos carried input or qualified calls changed")
@@ -169,7 +174,7 @@ def physical_bus(closure, program, ingress, binding, output):
     require(calls_bytes == cpu_bytes, "SPos physical call publication differs from the CPU trace")
     save_exact(calls_path, calls_bytes)
     save_exact(snapshot_path, snapshot)
-    receipt.update(schema=SCHEMA, runtime_revision=stock_launcher.REVISION, display=DISPLAY, stock_execution_verified=True,
+    receipt.update(schema=SCHEMA, runtime_revision=stock_launcher.REVISION, display=display, stock_execution_verified=True,
                    charged_positions=charge, input_state_sha256=binding["input_state_sha256"],
                    circuit_sha256=binding["circuit_sha256"], shards_sha256=binding["shards_sha256"],
                    transport_sha256=executable_pin, bus=bus_path.name, snapshot=snapshot_path.name, calls=calls_path.name,
@@ -184,13 +189,13 @@ def physical_bus(closure, program, ingress, binding, output):
 def audited_charge(output, display, tick_receipt):
     """Reconstruct the companion charge from its retained raw feedback receipt."""
     field = "spos_receipt_sha256"
-    require((field in tick_receipt) == (display == DISPLAY), "Missing or misplaced SPos companion receipt")
-    if display != DISPLAY:
+    require((field in tick_receipt) == (display in DISPLAYS), "Missing or misplaced SPos companion receipt")
+    if display not in DISPLAYS:
         return 0
     receipt_raw = (output / "spos.stock.json").read_bytes()
     require(digest(receipt_raw) == tick_receipt[field], "SPos companion receipt changed")
     receipt = json.loads(receipt_raw)
-    require(receipt["schema"] == SCHEMA and receipt["display"] == DISPLAY and receipt["stock_execution_verified"] is True
+    require(receipt["schema"] == SCHEMA and receipt["display"] == display and receipt["stock_execution_verified"] is True
             and receipt["runtime_revision"] == stock_launcher.REVISION
             and receipt["transport_sha256"] == interactive_ticker.COMPACT_BUS_SHA256
             and receipt["input_state_sha256"] == digest((output / "pre.json").read_bytes())

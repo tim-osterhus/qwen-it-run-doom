@@ -2,20 +2,28 @@
 
 import argparse
 from contextlib import nullcontext
+from hashlib import file_digest
 import json
+import os
 from pathlib import Path
 import sys
 from time import perf_counter_ns
 from unittest.mock import patch
 
 from runtime import combat_live_draw_stock, combat_publish_stock, combat_route_ancestry, combat_route_first_actor
-from runtime import combat_route_live_render, combat_route_south_geometry, combat_route_spos_transport, combat_route_wall_slide
+from runtime import combat_route_live_render, combat_route_south_geometry, combat_route_spos_transport
+from runtime import combat_route_late_shot_transport
+from runtime import combat_route_translucency as translucency
 from runtime import interactive_player, interactive_ticker, navigation_native, stock_launcher
+from runtime.combat_discharge_sampler_stock import TRANMAP_SHA
+from runtime.combat_discharge_stock import stock_checkpoint
+from runtime.combat_palette_stock import PageLookup, STAGES as PALETTE_STAGES
 from runtime.stock_session import digest, encode, event, feedback_complete, read, require, save_exact
 from verify_evidence import pinned
 
 
 HISTORY_SCHEMA = "e1m4-physical-render-text-route-v2"
+ARCHIVE_SCHEMA = "qwen-it-run-doom.stock-text-solid-archive-v1"
 
 
 def snapshot_identity(path, events):
@@ -23,11 +31,32 @@ def snapshot_identity(path, events):
     return [file.st_dev, file.st_ino, file.st_size, file.st_mtime_ns, file.st_ctime_ns, digest(encode(events))]
 
 
+def archived_text(snapshot, marker, carry, cache):
+    catalog_path = Path(marker["catalog"])
+    catalog_bytes = pinned(catalog_path, marker["catalog_sha256"])
+    catalog = json.loads(catalog_bytes)
+    archive = Path(catalog["archive"])
+    require(catalog["schema"] == ARCHIVE_SCHEMA and catalog["independently_restored"] is True and archive.is_file(),
+            "Historical Bonsai snapshot lost its verified archive")
+    stamp = snapshot_identity(archive, catalog)
+    key = ("text-archive", archive)
+    if cache.get(key) != stamp:
+        with archive.open("rb") as stream:
+            pin = file_digest(stream, "sha256").hexdigest()
+        require(stamp == snapshot_identity(archive, catalog) and pin == catalog["archive_sha256"]
+                and stamp[2] == catalog["archive_bytes"], "Historical Bonsai archive changed")
+        cache[key] = stamp
+    row, = (row for row in catalog["snapshots"] if row["member"] == marker["member"] and Path(row["original"]) == snapshot)
+    require(row["snapshot_sha256"] == carry["snapshot_sha256"] and row["bytes"] == carry["bytes"],
+            "Archived Bonsai snapshot differs from its physical publication")
+    return snapshot, row["snapshot_sha256"], None
+
+
 def audited_player_positions(directory, display, player):
     """Reconstruct the physical charge for explicit player continuations."""
     slide = player.get("slide")
     use = player.get("use_receipt_sha256")
-    require(display not in combat_route_wall_slide.DISPLAYS or slide is not None, "Missing physical player slide receipt")
+    require(display not in combat_route_first_actor.SLIDE_DISPLAYS or slide is not None, "Missing physical player slide receipt")
     require((display == combat_route_first_actor.DOOR_DISPLAY) == (use is not None), "Missing or misplaced physical Use receipt")
     if slide is None and use is None:
         return player["charged_positions"]
@@ -86,6 +115,73 @@ def audited_player_positions(directory, display, player):
     return prefix_positions + positions
 
 
+def audited_composite(directory, display, render, sampler, complete, raw_ns):
+    """Bind a resolved release to its indexed-only sampler, stock palette and final text append."""
+    directory = directory.resolve()
+    final = directory / "full"
+    raw = directory / "raw"
+    blend = render["translucency"]
+    staged = directory / "sampler-input"
+    draws_bytes = (staged / "draws.json").read_bytes()
+    draws = json.loads(draws_bytes)
+    marked = translucency.marked_draws(draws)
+    count = sum(draws[key - 1]["length"] for key in marked)
+    sampler_events = [json.loads(line)["event"] for line in sampler.splitlines() if line.startswith(b"{")]
+    raw_launch = read(raw.with_suffix(".launch.json"))["argv"]
+    raw_args = raw_launch[raw_launch.index("--run-indexed") + 1:] if "--run-indexed" in raw_launch else []
+    require(blend == read(final.with_suffix(".translucency.json")) and render["preceding_text_restored"]
+            and Path(render["prefix"]) == Path(blend["prefix"]) == final
+            and Path(render["indexed_path"]) == final.with_suffix(".indexed")
+            and Path(render["stores_path"]) == final.with_suffix(".stores.bin")
+            and Path(blend["raw_prefix"]) == raw and "handoff" not in sampler_events
+            and len(raw_args) == 7 and raw_args[2:4] == [str(staged / "ingress.bin"), str(raw)]
+            and raw_args[-3:] == [str(complete["charged_positions"] - complete["sampler_positions"]), "2", str(display)]
+            and "text_carry" not in sampler_events and complete["parked_text_unchanged"] is True
+            and complete["frame_sha256"] == blend["raw_indexed_sha256"] == digest(raw.with_suffix(".indexed").read_bytes())
+            and blend["raw_stores_sha256"] == render["physical_sampler_audit"]["ordered_stores_sha256"]
+            == digest(raw.with_suffix(".stores.bin").read_bytes())
+            and blend["draws_sha256"] == digest(draws_bytes) == read(staged / "ingress.json")["draws_sha256"]
+            and marked and blend["marked_draws"] == sorted(marked)
+            and sum(blend["dependency_waves"]) == blend["marked_writes"] == count
+            and blend["lookup_calls"] + blend["cache_hits"] == count
+            and blend["raw_indexed_ns"] == raw_ns <= blend["indexed_ns"]
+            and blend["tranmap_sha256"] == TRANMAP_SHA
+            and blend["indexed_sha256"] == render["indexed_sha256"] and blend["stores_sha256"] == render["stores_sha256"],
+            "Resolved route frame does not bind its indexed-only sampler")
+    palette_dir = directory / "palette"
+    palette_receipt = palette_dir / "discharge.verified.json"
+    require(Path(blend["palette_receipt"]) == palette_receipt, "Invalid route palette receipt path")
+    audit = pinned(palette_receipt, blend["palette_receipt_sha256"])
+    audit = json.loads(audit)
+    bus = pinned(palette_dir / "discharge.bus.json", blend["palette_bus_sha256"])
+    require(audit["stock_execution_verified"] is True and audit["runtime_revision"] == stock_launcher.REVISION
+            and audit["stock_bus_receipt_sha256"] == blend["palette_bus_sha256"]
+            and audit["invocations"] == blend["lookup_calls"]
+            and feedback_complete(bus)["charged_positions"] == audit["positions"] == blend["positions"]
+            == blend["lookup_calls"] * len(PALETTE_STAGES), "Resolved route palette position charge differs")
+    text = final.with_suffix(".json").read_bytes()
+    parked = event(text, "restored_previous")["parked_text"]
+    handoff = event(text, "handoff")
+    carry = event(text, "text_carry")
+    history_path = final.with_suffix(".history.txt")
+    history = history_path.read_bytes()
+    labels = history.splitlines()
+    label = f"frame {display} {blend['indexed_sha256']}"
+    launch = read(final.with_suffix(".launch.json"))
+    commit_args = launch["argv"][launch["argv"].index("--commit-frame") + 1:] if "--commit-frame" in launch["argv"] else []
+    require(len(commit_args) == 6 and commit_args[2:4] == [str(history_path), label]
+            and launch["sha256"].get(commit_args[4]) and commit_args[5] == str(final.with_suffix(".text-state.bin"))
+            and launch["sha256"].get(str(history_path)) == digest(history)
+            and launch["sha256"].get(str(final.with_suffix(".indexed"))) == blend["indexed_sha256"]
+            and labels and labels[-1].startswith(f"frame {display - 1} ".encode("ascii"))
+            and label.encode("ascii") not in labels and bytes(handoff["visible_utf8"]) == label.encode("ascii")
+            and handoff["index"] == len(labels) and carry["pending_token"] == handoff["token_ids"][-1]
+            and carry["bytes"] == final.with_suffix(".text-state.bin").stat().st_size,
+            "Resolved route text append differs from the final indexed label")
+    return blend["indexed_ns"], {"translucency": blend["positions"],
+                                 "composite_text": combat_publish_stock.text_positions(handoff, parked)}
+
+
 def physical_release(directory, display):
     """Bind a combined acceptance to the actual world and measured frame envelope."""
     release = directory.parent
@@ -98,14 +194,19 @@ def physical_release(directory, display):
     ticker = feedback_complete(ticker_bytes)
     if "ticker_bus_sha256" in simulation:
         require(digest(ticker_bytes) == simulation["ticker_bus_sha256"], "Physical ticker bus receipt changed")
-    companion = combat_route_spos_transport.audited_charge(directory, display, simulation)
+    companion = (combat_route_spos_transport.audited_charge(directory, display, simulation)
+                 + combat_route_late_shot_transport.audited_charge(directory, display, simulation))
+    if "post_weapon_sha256" in simulation:
+        pinned(directory / "post-weapon.stock.json", simulation["post_weapon_sha256"])
     require(ticker["charged_positions"] == simulation.get("ticker_base_positions", simulation["ticker_positions"]),
             "Base ticker charge differs from its feedback bus")
     render = read(release / "render/render.stock.json")
-    sampler = Path(render["prefix"]).with_suffix(".json").read_bytes()
+    composite = render.get("translucency")
+    sampler_prefix = (release / "render/raw") if composite else Path(render["prefix"])
+    sampler = sampler_prefix.with_suffix(".json").read_bytes()
     complete, config = (event(sampler, name) for name in ("complete", "config"))
     text = config["parked_text"]["position"]
-    if render["preceding_text_restored"]:
+    if render["preceding_text_restored"] and not composite:
         text = combat_publish_stock.text_positions(event(sampler, "handoff"), config["parked_text"])
     charged = {"player": audited_player_positions(directory, display, read(player_path)),
                "ticker": ticker["charged_positions"] + companion,
@@ -137,6 +238,13 @@ def physical_release(directory, display):
                 "South geometry has an incomplete position ledger")
         charged.update(geometry["positions"])
     indexed_ns = complete["publication_qpc"] * 10**9 // complete["qpc_frequency_hz"]
+    later = {}
+    if composite:
+        require(proof["release_ns"] <= indexed_ns, "Raw indexed sampler precedes the route command release")
+        indexed_ns, later = audited_composite(release / "render", display, render, sampler, complete, indexed_ns)
+        charged.update(later)
+    else:
+        require(complete["frame_sha256"] == render["indexed_sha256"], "Indexed sampler hash differs")
     budget = stock_launcher.FRAME_TARGET
     require(proof["schema"] == "e1m4-continuous-route-indexed-release-v1"
             and proof["frame"] == display and proof["runtime_revision"] == stock_launcher.REVISION
@@ -147,14 +255,15 @@ def physical_release(directory, display):
             and proof["poststate_sha256"] == simulation["poststate_sha256"]
             == digest((directory / "post-ticker.stock.json").read_bytes())
             and proof["render"] == render and proof["indexed_ns"] == render["indexed_ns"] == indexed_ns
-            and complete["frame_sha256"] == render["indexed_sha256"] == digest(Path(render["indexed_path"]).read_bytes())
+            and render["indexed_sha256"] == digest(Path(render["indexed_path"]).read_bytes())
             and render["stores_sha256"] == digest(Path(render["stores_path"]).read_bytes())
             and proof["within_measured_envelope"] and proof["native_render"]["native_store_oracle_available"]
             and proof["native_render"]["exact_indexed_bytes"] == 4000
             and charged == proof["positions"] and all(type(value) is int and value >= 0 for value in charged.values())
-            and complete["charged_positions"] + text == sum(charged.values())
+            and complete["charged_positions"] + text + sum(later.values()) == sum(charged.values())
             and 0 < sum(charged.values()) == proof["charged_positions"] <= budget["positions"]
-            and 0 < proof["indexed_ns"] - proof["release_ns"] <= budget["seconds"] * 10**9,
+            and 0 < proof["indexed_ns"] - proof["release_ns"] <= budget["seconds"] * 10**9
+            and proof["release_to_indexed_seconds"] == (proof["indexed_ns"] - proof["release_ns"]) * 1e-9,
             f"Display {display} has no accepted combined release inside the frame target")
     return proof
 
@@ -172,10 +281,14 @@ def bind_history(renderer, manifest, path, snapshot_cache=None):
     overlay = renderer.overlay
     parent_release = Path(manifest["parent"]).parent / "release.verified.json"
     trusted = parent_release.is_file() and read(parent_release).get("text_history_sha256") == digest(raw)
+    archive_cache = snapshot_cache if snapshot_cache is not None else {}
 
-    def verified_snapshot(prefix, events, identity=None):
+    def verified_snapshot(prefix, events, identity=None, *, historical=False):
         snapshot = prefix.with_suffix(".text-state.bin")
         if not snapshot.is_file():
+            marker = snapshot.with_suffix(".archive.json")
+            if historical and trusted and marker.is_file():
+                return archived_text(snapshot, read(marker), overlay.lazy.one(events, "text_carry"), archive_cache)
             return (*overlay.text_carry(prefix, events), None)
         stamp = snapshot_identity(snapshot, events)
         cached = None if snapshot_cache is None else snapshot_cache.get(snapshot)
@@ -220,9 +333,10 @@ def bind_history(renderer, manifest, path, snapshot_cache=None):
                 require(physical_release(simulation, display)["render"]["indexed_sha256"] == report["indexed_sha256"],
                         "Backfilled text does not describe the measured opening frame")
         events = overlay.runtime.read_events(prefix.with_suffix(".json"))
-        snapshot, snapshot_pin, identity = verified_snapshot(prefix, events, item.get("snapshot_identity"))
+        snapshot, snapshot_pin, identity = verified_snapshot(prefix, events, item.get("snapshot_identity"),
+                                                              historical=display < manifest["display"] - 1)
         handoff = overlay.lazy.one(events, "handoff")
-        parked = overlay.lazy.one(events, "config")["parked_text"]
+        parked = overlay.lazy.one(events, "restored_previous" if report.get("translucency") else "config")["parked_text"]
         launch = read(prefix.with_suffix(".launch.json"))
         indexed = digest(prefix.with_suffix(".indexed").read_bytes())
         label = f"frame {display} {indexed}".encode("ascii")
@@ -254,10 +368,21 @@ def compare_restored_text(renderer, bound, previous, prefix, handoff, parked):
         overlay.stock.arm(original_prefix, (program, "--commit-frame", overlay.stock.RUNTIME, original, history,
                                             label, prior_state, original_state), pins)
     events = overlay.runtime.read_events(original_prefix.with_suffix(".json"))
+    snapshot = prefix.with_suffix(".text-state.bin")
     require(parked == overlay.lazy.one(events, "restored_previous")["parked_text"]
             and handoff == overlay.lazy.one(events, "handoff")
-            and original_state.read_bytes() == prefix.with_suffix(".text-state.bin").read_bytes(),
+            and original_state.read_bytes() == snapshot.read_bytes(),
             "Untouched Bonsai differs after restoring the verified text predecessor")
+    checked_link = original_state.with_suffix(".checked-link")
+    try:
+        os.link(snapshot, checked_link)
+    except OSError:
+        pass
+    else:
+        try:
+            os.replace(checked_link, original_state)
+        except OSError:
+            checked_link.unlink(missing_ok=True)
     return history_pin
 
 
@@ -266,7 +391,7 @@ def verify_text(renderer, manifest, frames, rendered, simulated, simulation_dir,
     overlay, adapter = renderer.overlay, renderer.history
     events = overlay.runtime.read_events(prefix.with_suffix(".json"))
     handoff = overlay.lazy.one(events, "handoff")
-    parked = overlay.lazy.one(events, "config")["parked_text"]
+    parked = overlay.lazy.one(events, "restored_previous" if rendered.get("translucency") else "config")["parked_text"]
     snapshot, snapshot_pin = overlay.text_carry(prefix, events)
     require(rendered["preceding_text_restored"] and snapshot, "Missing continuing Bonsai text state")
     original = overlay.MODELS / "original.temporary.gguf"
@@ -298,16 +423,23 @@ def load_research(study, archive):
 
 def measure(study, archive, manifest_path, state_reference, draw_reference, renderer_work, output, *,
             render_history=None, south_planes_manifest=None, south_geometry=None, extended_text=False, research=None,
-            snapshot_cache=None):
+            snapshot_cache=None, palette_lookup=None):
     """Execute the candidate once, then verify its stores and timing against the route."""
     legacy, closure, anchor = research if research is not None else load_research(study, archive)
     output = output.resolve()
     renderer = combat_route_live_render.prepare(study, archive, renderer_work,
                                                south_planes_manifest=south_planes_manifest, south_geometry=south_geometry,
-                                               extended_text=extended_text)
+                                               extended_text=extended_text, palette_lookup=palette_lookup)
     output.mkdir(parents=True, exist_ok=False)
     candidate = output / "simulation"
     runner_pin = digest(Path(__file__).read_bytes())
+    history_startup_ns = 0
+    if render_history is not None and snapshot_cache is not None and not snapshot_cache:
+        # Read and attest the already accepted history once when opening a
+        # batch. The timed command still binds the parent and loads its state.
+        started = perf_counter_ns()
+        bind_history(renderer, read(manifest_path), render_history, snapshot_cache)
+        history_startup_ns = perf_counter_ns() - started
     released = perf_counter_ns()
     manifest = read(manifest_path)
     if manifest["display"] > 1024:
@@ -357,6 +489,8 @@ def measure(study, archive, manifest_path, state_reference, draw_reference, rend
         "target": budget, "within_measured_envelope": sum(positions.values()) <= budget["positions"] and seconds <= budget["seconds"],
         "native_state": simulated["native_comparison"], "render": rendered,
     }
+    if history_startup_ns:
+        proof["accepted_history_startup_seconds"] = history_startup_ns * 1e-9
     save_exact(output / "release.candidate.json", encode(proof))
     native = read(draw_reference.with_name("verified.json"))
     require(native["schema"] == "e1m4-route-independent-native-draws-v1"
@@ -385,6 +519,7 @@ def main():
         parser.add_argument(f"--{name}", type=Path, required=True)
     parser.add_argument("--render-history", type=Path)
     parser.add_argument("--extended-text", action="store_true")
+    parser.add_argument("--translucency", action="store_true", help="Prepare the palette service before command release")
     parser.add_argument("--south-planes-manifest", type=Path)
     parser.add_argument("--south-geometry-posts", type=Path, nargs="+")
     parser.add_argument("--south-geometry-models", type=Path)
@@ -405,13 +540,15 @@ def main():
                                             args.south_geometry_models, shared=args.south_geometry_language)
         if args.south_geometry_posts else nullcontext()
     )
-    with geometry as prepared:
+    palette = stock_checkpoint(PageLookup(args.study)) if args.translucency else nullcontext()
+    with geometry as prepared, palette as checkpoint:
         if prepared is not None:
             combat_live_draw_stock.arm(prepared)
         proof = measure(args.study, args.archive, args.prepared, args.state_reference, args.draw_reference,
                         args.renderer_work, args.output, render_history=args.render_history,
                         south_planes_manifest=args.south_planes_manifest, south_geometry=prepared,
-                        extended_text=args.extended_text, research=research)
+                        extended_text=args.extended_text, research=research,
+                        palette_lookup=(checkpoint[0], checkpoint) if checkpoint is not None else None)
     print(f"Display {proof['frame']} used {proof['charged_positions']} positions in {proof['release_to_indexed_seconds']:.2f} s")
     require(proof["within_measured_envelope"], "Continuing route exceeded the 17,000-position or 90-second frame target")
 

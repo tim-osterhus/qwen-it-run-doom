@@ -105,8 +105,12 @@ def slope_words(numerator, denominator, top):
 
 
 def slope(invoke, numerator, denominator, top):
-    require(0 < denominator < UNIT and 0 < numerator < (1 << 14) * denominator and 0 < top < 1 << 31,
-            "Live sight slope needs a positive, unsaturated FixedDiv")
+    require(0 < denominator < UNIT and abs(numerator) < (1 << 14) * denominator and -(1 << 31) <= top < 1 << 31,
+            "Live sight slope needs an unsaturated FixedDiv")
+    if numerator < 0:
+        _, magnitude = slope(invoke, -numerator, denominator, 1)
+        result = -magnitude
+        return result >= top, result
     # P_InterceptVector can produce a small denominator. Carry exact whole
     # multiples of the four-octal-digit window outside the stock divider.
     carry, remainder = divmod(numerator, WHOLE_LIMIT * denominator)
@@ -150,13 +154,20 @@ def bottom_comparison(numerator, fraction, bottom):
     return (product - bottom * fraction - 1 if bottom < 0 else product - (bottom + 1) * fraction) >> 25
 
 
+def top_comparison(numerator, fraction, top):
+    # A negative quotient truncates upward. Tightening a nonpositive upper
+    # bound requires reaching the next lower integer before truncation.
+    threshold = top * fraction - 1 if top > 0 else (top - 1) * fraction
+    return (threshold - numerator * UNIT) >> 25
+
+
 def gate_words(control, openings, bottom, top):
     words = dict.fromkeys((*BOTTOM, *TOP), -1) | control
     for slot, (_, floor, ceiling, fraction) in enumerate(openings):
         if floor is not None:
             words[BOTTOM[slot]] = bottom_comparison(floor, fraction, bottom)
         if ceiling is not None:
-            words[TOP[slot]] = (top * fraction - 1 - ceiling * UNIT) >> 25
+            words[TOP[slot]] = top_comparison(ceiling, fraction, top)
     return words
 
 
@@ -190,7 +201,7 @@ def prepare(actor, target, ray, look, los):
             control["gap"] = (floor - ceiling) >> 16
             break
         fraction = look.intercept(trace, line)
-        require(0 < fraction <= UNIT and -(1 << 31) <= bottom < top and 0 < top < 1 << 31,
+        require(0 < fraction <= UNIT and -(1 << 31) <= bottom < top < 1 << 31,
                 "Live sight left the admitted aperture comparison domain")
         openings.append((len(stamps), floor - eye if front_floor != back_floor else None,
                          ceiling - eye if front_ceiling != back_ceiling else None, fraction))
@@ -221,7 +232,7 @@ def check(world, actor, target, ray, look, invoke):
             if packet[BOTTOM[i]]:
                 clipped, los["bottom_slope"] = slope(invoke, floor, fraction, los["top_slope"])
             if packet[TOP[i]]:
-                above, los["top_slope"] = slope(invoke, ceiling, fraction, max(1, los["bottom_slope"] + 1))
+                above, los["top_slope"] = slope(invoke, ceiling, fraction, los["bottom_slope"] + 1)
                 clipped = not above
             if clipped:
                 stamps = stamps[:end]

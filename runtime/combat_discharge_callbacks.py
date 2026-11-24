@@ -212,24 +212,28 @@ def run_chase(raw, actor, target, source, lumps, chase, check_sight, invoke, *, 
     after_attack = bool(live_actor["flags"] & probe.MF_JUSTATTACKED)
     no_melee = not params["meleestate"] or params["meleestate"] in chase.NULL
     shotgun_guy = actor["type"] == 2 and no_melee and params["missilestate"] == "S_SPOS_ATK1"
+    possessed = actor["type"] == 1 and no_melee and params["missilestate"] == "S_POSS_ATK1"
+    imp = actor["type"] == source.troop_type and params["meleestate"] == params["missilestate"] == "S_TROO_ATK1"
     if after_attack:
-        require(shotgun_guy, "Chase needs a separate post-attack replan for this actor type")
+        require(shotgun_guy or imp, "Chase needs a separate post-attack replan for this actor type")
         live_actor["flags"] &= ~probe.MF_JUSTATTACKED
     else:
         if not no_melee:
             distance = probe.approx_distance(target["x"] - actor["x"], target["y"] - actor["y"])
             require(distance >= probe.MELEE_RANGE - 20 * probe.UNIT + source.player_info_radius, "Live melee attack branch")
         if entry["missile_sight"] and check_sight(raw, live_actor, target):
-            # Sight precedes the retaliation and reaction gates. This
-            # grounded, non-friendly shotgun guy never runs P_HitFriend.
+            # Sight precedes retaliation and reaction checks. P_HitFriend
+            # returns false for the admitted non-friendly actors.
             require(not live_actor["flags"] & MF_JUSTHIT, "Chase needs the live retaliation branch")
             if not live_actor["reactiontime"]:
-                require(shotgun_guy, "Chase needs the live missile attack branch for this actor type")
+                require(shotgun_guy or possessed or imp, "Chase needs the live missile attack branch for this actor type")
                 distance = probe.approx_distance(target["x"] - actor["x"], target["y"] - actor["y"])
-                threshold = min(200, (distance - 192 * probe.UNIT) >> 16)
+                base_range = 64 if imp else 192
+                threshold = min(200, (distance - base_range * probe.UNIT) >> 16)
                 if rng.request("pr_missrange") >= threshold:
+                    require(shotgun_guy or imp, "Chase needs the live possessed attack branch")
                     state = source.state_ids[params["missilestate"]]
-                    require(source.state(state)[3] == "A_FaceTarget", "Shotgun guy has a different missile entry action")
+                    require(source.state(state)[3] == "A_FaceTarget", "Monster has a different missile entry action")
                     # A_FaceTarget reads the target and shadow flag, then
                     # updates angle and ambush during the typed state entry.
                     live_actor["flags"] |= probe.MF_JUSTATTACKED

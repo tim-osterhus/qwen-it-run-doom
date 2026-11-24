@@ -11,7 +11,8 @@ import struct
 from unittest.mock import patch
 
 from runtime import combat_attack_tic, combat_discharge_callbacks as callbacks, combat_weapon, navigation_native
-from runtime import combat_collision_stock, combat_route_east_actor, combat_route_hud
+from runtime import combat_collision_stock, combat_route_east_actor, combat_route_hud, combat_route_lift_live, combat_route_puffs
+from runtime import combat_route_late_effects, combat_route_late_shot, combat_route_projectile_live
 from runtime import combat_sight_stock
 from runtime.stock_session import require
 
@@ -308,7 +309,7 @@ def ticker_kernels(closure, pre, *, stock_callbacks=False, stock_sight=False, st
 
 
 def ticker_cut(closure, pre, cut, movement_evidence, discharge_evidence, *, kernels=None, backend=None,
-               collision_journal=None, door_binding=None, spos=None):
+               collision_journal=None, door_binding=None, lift=None, crossings=(), xy_pickups=(), spos=None, projectile=None):
     """Retire the ordered thinker chain and publish gameplay and clocks from kernel packets."""
     base, continuation = closure.base, closure.continuation
     chase = import_module("admit_1003").chase
@@ -333,8 +334,17 @@ def ticker_cut(closure, pre, cut, movement_evidence, discharge_evidence, *, kern
         draws = [event[1:] for event in discharge_evidence["events"] if event[0] == "FS_RAND"]
         callback_positions = Counter(strobe=0)
         door_movers = []
+        lift_movers = []
+        pickup_retirements = []
+        projectiles = {"attacks": [], "xy": [], "z": []}
         attacks = []
+        puff_lifecycle = []
+        late_effects = []
         puff_ids = set(discharge_evidence["puff_ids"])
+        blood_ids = set(discharge_evidence.get("blood_ids", ()))
+        if projectile is not None:
+            blood_ids.update(row["id"] for row in world["thinkers"].values()
+                             if row["kind"] == "mobj" and row["state"]["type"] == 38)
         if door_binding is not None:
             puff_ids.update(row["id"] for row in world["thinkers"].values()
                             if row["kind"] == "mobj" and row["state"]["type"] == 37)
@@ -346,7 +356,7 @@ def ticker_cut(closure, pre, cut, movement_evidence, discharge_evidence, *, kern
             return thinker.cpu_packet(kernel, stages, fields, words, reverse)
 
         def values(name, words):
-            if name in ("strobe", "door_ticker") or name in callbacks.PORTS:
+            if name in ("strobe", "door_ticker", combat_route_lift_live.PORT, combat_route_projectile_live.PORT) or name in callbacks.PORTS:
                 callback_positions[name] += len(ports[name][1])
             if name in combat_sight_stock.PORTS or name in combat_collision_stock.PORTS:
                 callback_positions[name] += len(ports[name][1])
@@ -371,6 +381,41 @@ def ticker_cut(closure, pre, cut, movement_evidence, discharge_evidence, *, kern
         def callback(request, live):
             actor = live["thinkers"][str(request.actor)]["state"]
             player = live["thinkers"]["1"]["state"]
+            if request.action == "P_ZMovement" and request.actor in blood_ids:
+                return thinker.CallbackResult({request.actor: combat_route_late_shot.blood_z(actor, door_invoke)})
+            if (projectile is not None and request.action == "P_XYMovement"
+                    and actor.get("type") == source.troop_type and actor["health"] <= 0):
+                combat_route_late_shot.corpse_xy(live, actor, source, lumps, chase, values)
+                return thinker.CallbackResult()
+            if (projectile is not None and actor.get("type") == source.troop_type and actor["health"] <= 0
+                    and request.action in ("A_Scream", "A_Fall")):
+                with callback_rng:
+                    rng = chase.LoggedRNG(source, live, [])
+                    combat_route_late_shot.corpse_action(actor, request.action, source, rng)
+                draws.extend(rng.requests)
+                live["rng"].update(rndindex=rng.state["rndindex"], prndindex=rng.state["prndindex"], seeds=rng.state["seed"])
+                return thinker.CallbackResult()
+            if projectile is not None and actor.get("type") == projectile.info["type"]:
+                if request.action == "P_XYMovement":
+                    trial = projectile.xy(live, actor, door_invoke)
+                    projectiles["xy"].append(trial)
+                    if not trial["accepted"]:
+                        require(pre["epoch"] == combat_route_projectile_live.IMPACT and "impact" not in projectiles,
+                                "Imp fireball reached an unbound impact callback")
+                        with callback_rng:
+                            rng = chase.LoggedRNG(source, live, [])
+                            effect = projectile.impact(live, actor, trial, rng)
+                        draws.extend(rng.requests)
+                        live["rng"].update(rndindex=rng.state["rndindex"], prndindex=rng.state["prndindex"], seeds=rng.state["seed"])
+                        origin = live["thinkers"][str(effect["originator"])]["state"]
+                        direction = [player["angle"], angles.point(origin["x"] - player["x"], origin["y"] - player["y"])]
+                        projectiles["impact"] = {"effect": effect, "direction": direction,
+                                                  "rng_events": [[*draw[:3], draw[-1]] for draw in rng.requests]}
+                    return thinker.CallbackResult()
+                if request.action == "P_ZMovement":
+                    vertical = projectile.z(actor, door_invoke)
+                    projectiles["z"].append({"id": request.actor, **vertical})
+                    return thinker.CallbackResult({request.actor: vertical})
             if request.action == "P_ZMovement" and request.actor in puff_ids:
                 return thinker.CallbackResult({request.actor: puff_z(actor, values if "puff_z" in ports else None)})
             if request.action == "P_XYMovement" and request.actor in discharge_evidence["hit_ids"]:
@@ -414,6 +459,14 @@ def ticker_cut(closure, pre, cut, movement_evidence, discharge_evidence, *, kern
                 draws.extend(rng.requests)
                 live["rng"].update(rndindex=rng.state["rndindex"], prndindex=rng.state["prndindex"],
                                    seeds=rng.state["seed"])
+            elif request.action == "A_TroopAttack" and projectile is not None:
+                with callback_rng:
+                    rng = chase.LoggedRNG(source, live, [])
+                    launch = projectile.attack(live, actor, rng, door_invoke)
+                require(launch is not None, "Imp projectile needs its carried target")
+                draws.extend(rng.requests)
+                live["rng"].update(rndindex=rng.state["rndindex"], prndindex=rng.state["prndindex"], seeds=rng.state["seed"])
+                projectiles["attacks"].append(launch | {"rng_events": [[*draw[:3], draw[-1]] for draw in rng.requests]})
             elif request.action == "A_SPosAttack" and spos is not None:
                 producer, invoke = spos
                 rng = producer.rng(live, invoke)
@@ -438,9 +491,18 @@ def ticker_cut(closure, pre, cut, movement_evidence, discharge_evidence, *, kern
             return dict(zip(ports[name][2], values(name, words), strict=True))
 
         scheduler = nullcontext() if door_binding is None else door_binding.scheduler(thinker, door_invoke, door_movers)
-        with collision, scheduler, patch.object(program, "backend", thinker_packet):
+        puffs = nullcontext()
+        if projectile is not None and pre["epoch"] > combat_route_projectile_live.IMPACT:
+            puffs = combat_route_late_effects.scheduler(thinker, late_effects)
+        elif door_binding is not None and any(combat_route_puffs.is_puff(row) for row in world["thinkers"].values()):
+            puffs = combat_route_puffs.scheduler(thinker, puff_lifecycle)
+        lifts = nullcontext() if lift is None else lift.scheduler(thinker, door_invoke, lift_movers, pickup_retirements)
+        with collision, scheduler, puffs, lifts, patch.object(program, "backend", thinker_packet):
             trace = thinker.run_thinkers(world, callback, program=program, reverse=reverse, completed_player=completed)
-        clock_input = combat_route_hud.clock_ingress(clock_words) if door_binding is not None else clock_words
+        pickup_sprite = None if lift is None else combat_route_lift_live.pickup_sprite(xy_pickups, lift_movers)
+        clock_input = clock_words | {"health": world["player"]["health"]}
+        if door_binding is not None:
+            clock_input = combat_route_hud.clock_ingress(clock_input, pickup_sprite=pickup_sprite)
         tail = clock.decode(values("clock", clock_input), definitions)
         banks = base.rng.input_state(world["rng"])
         requests = [tail["face"]["rng_request"]]
@@ -450,19 +512,46 @@ def ticker_cut(closure, pre, cut, movement_evidence, discharge_evidence, *, kern
         draws.append([status_rng[key] for key in ("requested", "effective", "index")]
                      + [world["rng"]["seeds"][bank], status_rng["seed"], status_rng["value"]])
         entry = world["tail_entry"]
-        face_words = base.status_face.operands(entry["status"], entry["face"], world["player"], status_rng["value"])
+        face_player = world["player"] if lift is None else combat_route_lift_live.face_player(world["player"])
+        impact = projectiles.get("impact")
+        direction = None
+        if impact is not None:
+            direction = impact["direction"]
+        elif projectile is not None and face_player["damagecount"]:
+            fireballs = [actor for row in world["thinkers"].values() if row["kind"] == "mobj"
+                         and (actor := row["state"])["type"] == projectile.info["type"]]
+            require(len(fireballs) == 1 and not fireballs[0]["flags"] & projectile.flags["MF_MISSILE"],
+                    "Carried damage requires the exploded live fireball")
+            origin = world["thinkers"][str(fireballs[0]["target"])]["state"]
+            direction = [face_player["angle"],
+                         angles.point(origin["x"] - face_player["x"], origin["y"] - face_player["y"])]
+        if direction is not None:
+            expected_face = combat_route_late_shot.damage_face(entry["status"], entry["face"], face_player, direction)
+            face_words = base.status_face.operands(entry["status"], entry["face"], face_player | {"damagecount": 0}, status_rng["value"])
+            face_words |= {key: expected_face[key] for key in ("priority", "index")}
+            face_words["count"] = expected_face["count"] + 1
+        else:
+            face_words = base.status_face.operands(entry["status"], entry["face"], face_player, status_rng["value"])
+            expected_face = base.status_face.reference(face_words)
         face = dict(zip(base.status_face.OUTPUT, values("status_face", face_words), strict=True))
-        require(face == base.status_face.reference(face_words), "Status face terminal differs")
+        require(face == expected_face, "Status face terminal differs")
         tail["face"].update(priority=face["priority"], last_attackdown=face["last"] - 1,
                             facecount=face["count"], faceindex=face["index"])
         clock.commit(world, tail, status_rng)
         if door_binding is not None:
-            combat_route_hud.commit_clock(pre["tail_entry"], world["tail_entry"])
+            combat_route_hud.commit_clock(pre["tail_entry"], world["tail_entry"], pickup_sprite=pickup_sprite)
         world["scratch"]["line_stamps_sha256_i32le"] = stamp_hash(world["line_stamps"])
         world["state_version"] = continuation.POST_VERSION
         entries = [list(event) for event in trace.state_entries]
         require(entries and entries[0][0] == 1, "Discharge lost the player actor state entry")
-        entries[1:1] = discharge_evidence["death_entries"]
+        boundary = int(bool(entries and entries[0][0] == 1))
+        entries[boundary:boundary] = discharge_evidence["death_entries"]
+        if impact is not None:
+            dispatch_order = {who: index for index, (who, _) in enumerate(trace.dispatch)}
+            _, impact_actor = impact["effect"]["state_entries"]
+            insertion = next((index for index, (who, _) in enumerate(entries)
+                              if dispatch_order[who] >= dispatch_order[impact_actor[0]]), len(entries))
+            entries[insertion:insertion] = impact["effect"]["state_entries"]
         positions = (dict(trace.positions) | dict(callback_positions) |
                      {"clock": len(clock.STAGES), "status_face": len(base.status_face.STAGES),
                       "status_rng": len(base.rng.STAGES)})
@@ -475,26 +564,59 @@ def ticker_cut(closure, pre, cut, movement_evidence, discharge_evidence, *, kern
             "ffn_rows": sum(len(circuit.rows) for _, circuit, _ in parts)}
         if door_binding is not None:
             report["door_movers"] = door_movers
+        if lift is not None:
+            report["lift"] = {"crossings": list(crossings), "xy_pickups": list(xy_pickups), "movers": lift_movers,
+                              "retirements": pickup_retirements}
         if spos is not None:
             report["spos_attacks"] = attacks
+        if puff_lifecycle:
+            report["puff_lifecycle"] = puff_lifecycle
+        if late_effects:
+            report["late_effects"] = late_effects
+        if direction is not None:
+            report["damage_face_direction"] = direction
+        if projectile is not None:
+            report["projectile"] = projectiles
         return world, report
 
     post, report = evaluate(False)
     if backend is None:
         require((post, report) == evaluate(True), "Ticker differs by CPU accumulation order")
     report["total_positions"] = sum(report["positions"].values())
-    new = {str(identity): cut["thinkers"][str(identity)] for identity in discharge_evidence["puff_ids"]}
+    pre_allocations = (*discharge_evidence["puff_ids"], *discharge_evidence.get("blood_ids", ()))
+    new = {str(identity): cut["thinkers"][str(identity)] for identity in pre_allocations}
+    require(len(new) == len(pre_allocations), "Discharge reused a spawned actor ID")
     if spos is not None:
         new.update(spos_births(pre, post, report["spos_attacks"]))
-    require(pre["thinkers"].keys().isdisjoint(new) and pre["thinkers"].keys() | new.keys() == post["thinkers"].keys(),
-            "Ticker allocations differ from the ordered discharge")
+    projectile_births = {} if projectile is None else combat_route_projectile_live.births(cut, post, report["projectile"])
+    new.update(projectile_births)
     # The shared continuation validator checks fixed record schemas. Supply
     # the admitted spawn records for shape checking across this allocation.
     shape = pre | {"thinkers": pre["thinkers"] | new}
+    if events := report.get("puff_lifecycle"):
+        shape = combat_route_puffs.ticker_shape(shape, post, events)
+    if events := report.get("late_effects"):
+        shape = combat_route_late_effects.ticker_shape(shape, post, events)
+    require(pre["thinkers"].keys().isdisjoint(new), "Ticker birth reused a live thinker ID")
+    pickup_sprite = None
+    verified_post = post
+    if lift is None:
+        require(shape["thinkers"].keys() == post["thinkers"].keys(), "Ticker allocations differ from the ordered callbacks")
+    else:
+        moves = report["lift"]
+        shape, verified_post = lift.verify_after(pre, cut, post, crossings, xy_pickups, moves["movers"],
+                                                 moves["retirements"], shape=shape, extra_allocations=len(new),
+                                                 player_allocations=tuple(discharge_evidence.get("blood_ids", ())),
+                                                 impact=report.get("projectile", {}).get("impact"))
+        pickup_sprite = combat_route_lift_live.pickup_sprite(xy_pickups, moves["movers"])
+    if "damage_face_direction" in report:
+        # The impact callback and lift ledger above check the actual damage.
+        # The inherited validator still requires the static cosmetic face branch.
+        verified_post = verified_post | {"player": verified_post["player"] | {"damagecount": 0}}
     with patch.object(continuation, "FRAMES", (pre["epoch"],)):
         options = {"effective_command": cut["demo"]["command"], "physical_face": report["status_face"]}
         if door_binding is not None:
-            combat_route_hud.verify_ticker(continuation.verify_ticker, shape, post, **options)
+            combat_route_hud.verify_ticker(continuation.verify_ticker, shape, verified_post, pickup_sprite=pickup_sprite, **options)
         else:
             continuation.verify_ticker(shape, post, **options)
     return post, report

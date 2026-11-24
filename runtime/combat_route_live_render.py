@@ -16,15 +16,17 @@ from unittest.mock import patch
 from runtime import combat_discharge_sampler_stock as sampler, combat_frame_handoff, combat_publish_stock
 from runtime import combat_discharge_render as renderer, combat_route_ancestry as ancestry
 from runtime import combat_route_hud
+from runtime import combat_route_translucency as translucency
 from runtime import combat_route_carry as route, combat_route_south_geometry, combat_route_south_planes, stock_launcher
 from runtime.combat_discharge_stock import GPU
+from runtime.combat_palette_stock import PageLookup
 from runtime.stock_session import digest, encode, read, require, save_exact
 from stock_draw.qualify import cpu_only, sample
 from verify_evidence import store_order
 
 
 FIRST = 1021
-LAST = 1089
+LAST = 1148
 SCHEMA = "e1m4-route-render-cpu-v1"
 
 
@@ -65,8 +67,8 @@ def draw_inputs(draw, post, *, include_planes=True, hud_messages=None):
     phases = draw.adapter.PHASES
     opaque = [row for row in result.runs if row["path"] not in phases]
     overlays = [row for row in result.runs if row["path"] in phases]
-    require(result.runs == opaque + overlays and not any(row.get("translucent") for row in result.runs),
-            "Opening route draw order or blend mode changed")
+    require(result.runs == opaque + overlays, "Route draw phase order changed")
+    translucency.marked_draws(result.runs)
     return state, opaque, overlays
 
 
@@ -78,6 +80,7 @@ def cpu_candidates(study, tickers, output):
     catalog, atlas = draw.adapter.bind_ingress()
     hud_messages = combat_route_hud.pickup_messages(catalog)
     source_sampler = import_module("qualify_overlay_lazy")
+    palette = None
     for frame, directory in enumerate(tickers, FIRST):
         post, proof, pin = published_ticker(directory, frame, prior)
         started = perf_counter()
@@ -85,6 +88,26 @@ def cpu_candidates(study, tickers, output):
         candidate.mkdir()
         state, opaque, overlays = draw_inputs(draw, post, hud_messages=hud_messages)
         report = sample(draw.adapter, source_sampler, draw, catalog, atlas, opaque, overlays, state, candidate)
+        draws = read(candidate / "sampler-input/draws.json")
+        if translucency.marked_draws(draws):
+            if palette is None:
+                palette = PageLookup(study), translucency.palette_table(catalog)
+            graph, table = palette
+
+            def lookup(words):
+                forward, reverse = (graph.packet(words, reverse=flag) for flag in (False, True))
+                require(forward.tobytes() == reverse.tobytes(), "Route palette packet differs by accumulation order")
+                return graph.decode(forward)
+
+            indexed_path, stores_path = candidate / "full.indexed", candidate / "full.stores.bin"
+            raw = stores_path.rename(candidate / "raw.stores.bin").read_bytes()
+            indexed_path.rename(candidate / "raw.indexed")
+            indexed, stores, blend = translucency.compose(lookup, table, raw, draws)
+            save_exact(indexed_path, indexed)
+            save_exact(stores_path, stores)
+            report["sampler_positions"] = report["positions"]
+            report["positions"] += blend["positions"]
+            report["translucency"] = blend
         report |= {"frame": frame, "poststate_sha256": pin, "ticker_directory": str(directory),
                    "ticker_sha256": proof["ticker_sha256"],
                    "indexed_sha256": digest((candidate / "full.indexed").read_bytes()),
@@ -151,7 +174,8 @@ def comparison(output, trace, detailed, detail_pin, store):
     return result
 
 
-def prepare(study, archive, work, *, south_planes_manifest=None, south_geometry=None, extended_text=False):
+def prepare(study, archive, work, *, south_planes_manifest=None, south_geometry=None, extended_text=False,
+            palette_lookup=None):
     """Pin the stock sampler and build its indexed-only wrapper before command release."""
     draw = renderer.load_draw(study)
     overlay, history, _, prior = sampler.bind(study, archive)
@@ -163,10 +187,12 @@ def prepare(study, archive, work, *, south_planes_manifest=None, south_geometry=
     south_planes = None if south_planes_manifest is None else combat_route_south_planes.prepare(study, south_planes_manifest)
     assets = draw.adapter.bind_ingress()
     hud_messages = combat_route_hud.pickup_messages(assets[0])
+    table = None if palette_lookup is None else translucency.palette_table(assets[0])
     return SimpleNamespace(draw=draw, adapter=draw.adapter, assets=assets, hud_messages=hud_messages, overlay=overlay,
                            history=history, prior=prior, binding=binding, program=program,
                            program_sha256=digest(program.read_bytes()), south_planes=south_planes,
-                           south_geometry=south_geometry, text_probe=text_probe, text_limit=text_limit)
+                           south_geometry=south_geometry, text_probe=text_probe, text_limit=text_limit,
+                           palette_lookup=palette_lookup, palette_table=table)
 
 
 def indexed_sample(prepared, staged, prefix, frame, opening_charge):
@@ -228,6 +254,33 @@ def geometry_draw_inputs(prepared, post, pin, output):
     return state, opaque, overlays, plane_scene, report
 
 
+def publish_composite(prepared, staged, prefix, frame, opening_charge, previous_frames):
+    """Resolve the indexed-only sampler before appending one frame label to carried text."""
+    require(prepared.palette_lookup is not None and prepared.palette_table is not None,
+            "Prepare a route translucency palette before releasing a marked frame")
+    require(previous_frames, "A translucent route frame needs accepted preceding text")
+    overlay = prepared.overlay
+    previous = Path(previous_frames[-1][1]).resolve()
+    require(previous.with_suffix(".text-state.bin").is_file(), "A translucent route frame needs its predecessor snapshot")
+    history, _ = combat_publish_stock.bind_route_history(overlay, prepared.text_limit, previous_frames, frame, prefix)
+    raw_prefix = prefix.with_name("raw")
+    raw, parked_positions = indexed_sample(prepared, staged, raw_prefix, frame, opening_charge)
+    remaining = stock_launcher.FRAME_TARGET["positions"] - opening_charge - raw["sampler_positions"] - parked_positions
+    blend = translucency.publish(prepared.palette_lookup, prepared.palette_table, staged, raw_prefix, prefix, raw,
+                                 position_cap=remaining)
+    events, parked = combat_publish_stock.append_composite(
+        overlay, prepared.binding, prepared.program, prefix, previous, prefix.with_suffix(".indexed"),
+        frame=frame, history=history)
+    _, snapshot = overlay.text_carry(prefix, events)
+    require(snapshot, "The resolved route frame has no carried text snapshot")
+    handoff = overlay.lazy.one(events, "handoff")
+    positions = {"sampling": raw["sampler_positions"], "sampler_text": parked_positions,
+                 "translucency": blend["positions"], "composite_text": combat_publish_stock.text_positions(handoff, parked)}
+    require(opening_charge + sum(positions.values()) <= stock_launcher.FRAME_TARGET["positions"],
+            "The resolved route frame exceeds its position target")
+    return raw, blend, positions
+
+
 def publish(prepared, post, output, previous_frames=None, *, opening_charge=0, poststate_path=None):
     """Publish the current typed ticker state through the live stock sampler."""
     output = Path(output).resolve()
@@ -258,26 +311,35 @@ def publish(prepared, post, output, previous_frames=None, *, opening_charge=0, p
     atlas = prepared.draw.mount(catalog, atlas, opaque)
     staged, prefix = output / "sampler-input", output / "full"
     ingress = prepared.adapter.prepare(opaque, overlays, state, staged, bound_ingress=(catalog, atlas))
-    overlay, history = prepared.overlay, prepared.history
-    if previous_frames is None:
+    overlay = prepared.overlay
+    composite = None
+    if translucency.marked_draws(ingress.draws):
+        result, composite, charge = publish_composite(prepared, staged, prefix, frame, opening_charge, previous_frames)
+        positions.update(charge)
+    elif previous_frames is None:
         result, text = indexed_sample(prepared, staged, prefix, frame, opening_charge)
     else:
-        with (patch.multiple(overlay, PROBE=prepared.text_probe, bind_history=history.bind_history),
-              patch.object(history, "history_limit", prepared.text_limit)):
+        def bind_history(*args):
+            return combat_publish_stock.bind_route_history(overlay, prepared.text_limit, *args)
+
+        with patch.multiple(overlay, PROBE=prepared.text_probe, bind_history=bind_history):
             result = overlay.run(staged, prefix, opening_charge, bound_launch=prepared.binding,
                                  frame_epoch=frame, previous_frames=previous_frames, persist_text=True)
         events = overlay.runtime.read_events(prefix.with_suffix(".json"))
         text = combat_publish_stock.text_positions(overlay.lazy.one(events, "handoff"),
                                                    overlay.lazy.one(events, "config")["parked_text"])
         require(result["prior_text_restored"], "Route publication did not restore the preceding text state")
-    positions.update(sampling=result["sampler_positions"], sampler_text=text)
+    if composite is None:
+        positions.update(sampling=result["sampler_positions"], sampler_text=text)
+    indexed_ns = result["publication_ns"] if composite is None else composite["indexed_ns"]
     stock_planes_used = plane_report and not plane_report.get("no_plane_spans")
     indexed_path, stores_path = (prefix.with_suffix(ext) for ext in (".indexed", ".stores.bin"))
-    report = {"frame": frame, "poststate_sha256": pin, "indexed_ns": result["publication_ns"],
+    report = {"frame": frame, "poststate_sha256": pin, "indexed_ns": indexed_ns,
               "positions": positions, "prefix": str(prefix), "indexed_path": str(indexed_path),
-              "stores_path": str(stores_path), "indexed_sha256": result["frame_sha256"],
-              "stores_sha256": result["ordered_stores_sha256"], "ingress_sha256": ingress.receipt["ingress_sha256"],
-              "render_seconds": (result["publication_ns"] - started) * 1e-9,
+              "stores_path": str(stores_path),
+              "indexed_sha256": result["frame_sha256"] if composite is None else composite["indexed_sha256"],
+              "stores_sha256": result["ordered_stores_sha256"] if composite is None else composite["stores_sha256"],
+              "ingress_sha256": ingress.receipt["ingress_sha256"], "render_seconds": (indexed_ns - started) * 1e-9,
               "physical_sampler_audit": result, "preceding_text_restored": previous_frames is not None,
               "scope": ("Live host geometry and draw generation with physical stock planes and indexed sampling"
                         if stock_planes_used else "Live host geometry and draw generation followed by physical stock indexed sampling")}
@@ -288,6 +350,9 @@ def publish(prepared, post, output, previous_frames=None, *, opening_charge=0, p
                                   " followed by stock indexed sampling")
     if plane_report is not None:
         report["stock_planes"] = plane_report
+    if composite is not None:
+        report["translucency"] = composite
+        report["scope"] += " followed by stock palette resolution"
     save_exact(output / "render.stock.json", encode(report))
     return report
 

@@ -4,6 +4,7 @@ import argparse
 from collections import defaultdict
 from contextlib import nullcontext
 from importlib import import_module
+import json
 from pathlib import Path
 from time import perf_counter_ns
 from unittest.mock import patch
@@ -69,13 +70,14 @@ def compare_native(native, frame, indexed, stores, store):
             "dependent_writes": reads}
 
 
-def append_composite(overlay, bound, program, prefix, preceding, indexed):
+def append_composite(overlay, bound, program, prefix, preceding, indexed, *, frame=sampler.LAST_TIC, history=None):
     events = overlay.runtime.read_events(preceding.with_suffix(".json"))
     snapshot, snapshot_pin = overlay.text_carry(preceding, events)
     require(snapshot is not None, "Missing previous stock text state")
     model, immutable, _, _ = bound
-    history = prefix.with_name("full.history.txt")
-    label = f"frame {sampler.LAST_TIC} {digest(indexed.read_bytes())}"
+    predecessor_only = history is not None
+    history = history if predecessor_only else prefix.with_name("full.history.txt")
+    label = f"frame {frame} {digest(indexed.read_bytes())}"
     pins = immutable | {str(path): overlay.stock.digest(path) for path in (program, history, indexed)}
     pins[str(snapshot)] = snapshot_pin
     with overlay.runtime.hardware_lock():
@@ -83,9 +85,47 @@ def append_composite(overlay, bound, program, prefix, preceding, indexed):
                                    snapshot, prefix.with_suffix(".text-state.bin")), pins)
     rows = overlay.runtime.read_events(prefix.with_suffix(".json"))
     parked = overlay.lazy.one(rows, "restored_previous")["parked_text"]
-    require(parked == overlay.lazy.one(events, "handoff")["text_after_result"], "Composite lost the preceding carry")
-    save_exact(prefix.with_suffix(".history.txt"), history.read_bytes() + (label + "\n").encode("ascii"))
+    handoff = overlay.lazy.one(rows, "handoff")
+    require(parked == overlay.lazy.one(events, "handoff")["text_after_result"]
+            and bytes(handoff["visible_utf8"]) == label.encode("ascii"), "Composite lost the preceding carry or final label")
+    if not predecessor_only:
+        save_exact(prefix.with_suffix(".history.txt"), history.read_bytes() + (label + "\n").encode("ascii"))
     return rows, parked
+
+
+def bind_route_history(overlay, text_limit, previous_frames, frame_epoch, output):
+    """Bind consecutive physical text labels from indexed samplers or resolved composites."""
+    if not previous_frames:
+        return None, {}
+    epochs, prefixes = zip(*previous_frames, strict=True)
+    require(list(epochs) == list(range(frame_epoch - len(epochs), frame_epoch))
+            and epochs[0] > 0 and len(epochs) <= text_limit, "Preceding route labels must be consecutive and fit the text context")
+    labels, pins = [], {}
+    for epoch, previous in zip(epochs, prefixes, strict=True):
+        prefix = Path(previous).resolve()
+        pixels, events_path, composite = (prefix.with_suffix(ext) for ext in (".indexed", ".json", ".translucency.json"))
+        indexed = pixels.read_bytes()
+        events = overlay.runtime.read_events(events_path)
+        image_pin = digest(indexed)
+        label = f"frame {epoch} {image_pin}"
+        if composite.is_file():
+            raw = composite.read_bytes()
+            report = json.loads(raw)
+            frame_pin = report["indexed_sha256"]
+            require(Path(report["prefix"]).resolve() == prefix, "Composite history has a different publication path")
+            overlay.lazy.one(events, "restored_previous")
+            pins[str(composite)] = digest(raw)
+        else:
+            frame_pin = overlay.lazy.one(events, "complete")["frame_sha256"]
+        require(len(indexed) == overlay.q.FRAME_SIZE and frame_pin == image_pin
+                and bytes(overlay.lazy.one(events, "handoff")["visible_utf8"]) == label.encode("ascii"),
+                f"Preceding result does not bind frame {epoch}")
+        labels.append(label)
+        pins.update({str(pixels): image_pin, str(events_path): overlay.stock.digest(events_path)})
+    history = output.with_suffix(".history.txt")
+    raw = ("\n".join(labels) + "\n").encode("ascii")
+    save_exact(history, raw)
+    return history, pins | {str(history): digest(raw)}
 
 
 def check_text_control(overlay, history, bound, prefix, output, handoff, parked):

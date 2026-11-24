@@ -136,7 +136,7 @@ def diagonal_contact(invoke, x, y, radius, line):
     px, py, qx, qy = line[:4]
     dx, dy = qx - px, qy - py
     magnitude = abs(dx)
-    require(magnitude == abs(dy) and magnitude in (48 * UNIT, 64 * UNIT), "Collision needs another diagonal slope")
+    require(magnitude == abs(dy) and magnitude in (16 * UNIT, 48 * UNIT, 64 * UNIT), "Collision needs another diagonal slope")
     corner = -radius if (dx < 0) == (dy < 0) else radius
     data = {}
     for index, sign in enumerate((1, -1)):
@@ -145,11 +145,12 @@ def diagonal_contact(invoke, x, y, radius, line):
             if magnitude == 48 * UNIT:
                 high, low = rel >> 12, rel & 4095
             else:
-                # For 64 units the fixed multiply is an arithmetic shift.
+                # For a power of two the fixed multiply is an arithmetic shift.
                 # Put that word in the high limb with a zero low limb.
                 # The existing stock comparison applies the same factor of
                 # three to each side, preserving both order and equality.
-                high, low = rel >> 10, 0
+                shift = 16 - ((magnitude // UNIT).bit_length() - 1)
+                high, low = rel >> shift, 0
             data[f"{axis}{index}hi"] = high
             data[f"{axis}{index}lo"] = low
     contact, = invoke("collision_diagonal", data)
@@ -223,6 +224,8 @@ def position(invoke, probe, journal=None, *, grounded_player=False):
         terrain.touched_block_cells.update(thing_cells)
 
         line_cells = list(terrain.cells(x, y, radius))
+        nonactivating_contact = False
+        crossable_contact = False
         for cell, identity, overlap in scan(invoke, lines()):
             attempt["lines"].append(identity)
             terrain.metrics["line_candidates"] += 1
@@ -236,11 +239,20 @@ def position(invoke, probe, journal=None, *, grounded_player=False):
             attempt["contacts"].append(identity)
             blocking = probe.ML_BLOCKING | (0 if player else probe.ML_BLOCKMONSTERS)
             if back is None or flags & blocking:
+                require(not nonactivating_contact, "Earlier special contact needs the blocked-trial branch")
                 attempt["line_cells"] = line_cells[:line_cells.index(cell) + 1]
                 terrain.touched_line_cells.update(attempt["line_cells"])
                 attempt.update(reason="blocking line", blocker=identity)
                 return False
-            require(not special, "Contacted special needs line activation")
+            if special:
+                require(not player and actor["type"] != 0 and actor["z"] == actor["floorz"] and not actor["momz"]
+                        and special in (62, 103, 109, 126),
+                        "Contacted special needs line activation")
+                nonactivating_contact |= special == 109
+                if special == 126:
+                    old_side = probe.point_side(actor["x"], actor["y"], px, py, qx - px, qy - py)
+                    new_side = probe.point_side(x, y, px, py, qx - px, qy - py)
+                    crossable_contact |= new_side != old_side
             floor1, ceil1 = terrain.heights(front)
             floor2, ceil2 = terrain.heights(back)
             floor, ceiling, dropoff = max(floor, floor1, floor2), min(ceiling, ceil1, ceil2), min(dropoff, floor1, floor2)
@@ -256,9 +268,11 @@ def position(invoke, probe, journal=None, *, grounded_player=False):
             mask |= 8
         for bit, reason in enumerate(("clearance", "headroom", "step up", "dropoff")):
             if not mask & (1 << bit):
+                require(not nonactivating_contact, "Earlier special contact needs the blocked-trial branch")
                 attempt.update(reason=reason)
                 return False
         attempt.update(reason="accepted")
+        require(not crossable_contact, "Monster crossed a teleport line")
         actor.update(x=x, y=y, floorz=floor, ceilingz=ceiling, dropoffz=dropoff, subsector=leaf)
         if not player:
             actor.update(z=floor, flags=actor["flags"] & ~probe.MF_INFLOAT)
