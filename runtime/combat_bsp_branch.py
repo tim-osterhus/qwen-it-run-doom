@@ -98,13 +98,15 @@ def check_boundaries(admit, frontend, code, nodes, graph):
 
 
 def replay_case(admit, frontend, angles, domain, root, code, points, options, circuit, state, controls, *,
-                reverse=False, sink=None):
+                reverse=False, sink=None, windows=None):
     camera = camera_from(state)
     world = frontend.Map(admit.cert.WAD, state, angles)
-    bams = [angles.point(px - camera["x"], py - camera["y"]) for px, py in points]
     selected = option_rows(options, controls)
-    pairs = admit.screen_pairs(selected, bams)
-    windows = dict(zip(selected, admit.normalize_windows(admit.source_windows(angles, camera, pairs)), strict=True))
+    if windows is None:
+        bams = [angles.point(px - camera["x"], py - camera["y"]) for px, py in points]
+        pairs = admit.screen_pairs(selected, bams)
+        windows = dict(zip(selected, admit.normalize_windows(admit.source_windows(angles, camera, pairs)), strict=True))
+    require(windows.keys() == selected.keys(), "Projection terminals have different WAD program PCs")
 
     class Reference(admit.PackedPlanes):
         def __init__(self):

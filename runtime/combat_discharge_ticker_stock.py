@@ -14,19 +14,20 @@ from unittest.mock import patch
 
 import numpy as np
 
-from runtime import combat_carry as carry, combat_discharge_chain as chain, combat_discharge_world as world
+from runtime import combat_carry as carry, combat_discharge_callbacks as callbacks, combat_discharge_chain as chain
+from runtime import combat_discharge_world as world
 from runtime import combat_discharge_stock as hits, combat_windup_ticker_stock as windup
 from runtime import interactive_player, interactive_ticker as ticker, stock_launcher as stock
 from runtime.stock_session import digest, encode, read, require, save_exact
 
 
 FRAME = carry.DISCHARGE_FRAME
-SCHEMA = "e1m4-discharge-ticker-stock-v1"
-SOURCE_CALLBACKS = ("A_Look", "A_Chase", "P_XYMovement", "P_ZMovement")
+SCHEMA = "e1m4-discharge-ticker-stock-v2"
+SOURCE_CALLBACKS = ("A_Look", "A_Chase", "P_XYMovement")
 
 
 def compile_ticker(closure, pre):
-    kernels = world.ticker_kernels(closure, pre)
+    kernels = world.ticker_kernels(closure, pre, stock_callbacks=True)
     bundle, packing = (import_module(name) for name in ("chase_bundle", "ticker_bundle"))
 
     class TerminalTicker(bundle.ChaseBundle):
@@ -79,7 +80,7 @@ def load_cases(closure, carry_root, inputs, proof):
                 and receipt["post_player_sha256"] == candidate["outputs_sha256"]["player-cut"]
                 and candidate["outputs_sha256"]["post"] == sealed[label]["render"]["poststate_sha256"],
                 f"The {label} ticker inputs do not match the pinned physical shot and movement")
-        cases[label] = {"inputs": (pre, cut, evidence, events), "expected": (encode(post), encode(trace)),
+        cases[label] = {"inputs": (pre, cut, evidence, events), "expected": (post, trace),
                         "pins": {"prestate_sha256": candidate["pre_sha256"],
                                  "post_player_sha256": receipt["post_player_sha256"],
                                  "physical_player_row_sha256": receipt["physical_kv_row_sha256"],
@@ -98,7 +99,14 @@ def packet(width, fields, decoded):
 
 def evaluate(closure, kernels, case, backend):
     post, trace = world.ticker_cut(closure, *case["inputs"], kernels=kernels, backend=backend)
-    require((encode(post), encode(trace)) == case["expected"], "Terminal ticker differs from the sealed CPU publication")
+    expected_post, expected_trace = case["expected"]
+    telemetry = {"positions", "total_positions", "ffn_rows"}
+    semantics, reference = ({key: value for key, value in report.items() if key not in telemetry}
+                            for report in (trace, expected_trace))
+    unchanged_positions = {name: charged for name, charged in trace["positions"].items() if name not in callbacks.PORTS}
+    require(encode(post) == encode(expected_post) and encode(semantics) == encode(reference)
+            and unchanged_positions == expected_trace["positions"],
+            "Terminal ticker differs from the sealed CPU world or event order")
     return post, trace
 
 
@@ -123,6 +131,8 @@ def qualify(closure, program, kernels, cases):
         case["cpu"] = evaluate(closure, kernels, case, backend)
         case["calls"] = calls
         case["positions"] = sum(len(program.ports[name].stages) for name, _, _ in calls)
+        require(case["positions"] == case["cpu"][1]["total_positions"] + len(calls),
+                f"The {label} ticker ledger omits a source or marshal position")
 
 
 def native_checks(study, native_root, cases, publications, sealed):
@@ -196,6 +206,7 @@ def run_case(closure, program, kernels, case, engine):
     publication = evaluate(closure, kernels, case, backend)
     require(next(calls, None) is None and engine.positions == opening + case["positions"],
             "Stock ticker omitted a terminal or exceeded its sealed charge")
+    require(publication == case["cpu"], "Stock ticker publication differs from the relocated CPU program")
     return publication, terminals
 
 
@@ -274,6 +285,12 @@ def physical_run(closure, program, kernels, cases, output):
               "stock_bus_sha256": digest(observed_path.read_bytes()), "untouched_bus_sha256": digest(control.read_bytes()),
               "parked_text_unchanged": True, "untouched_bonsai_same_history": True,
               "stock_ports": list(program.ports), "host_source_callbacks": SOURCE_CALLBACKS,
+              "stock_callback_work": {"puff_z": "fixed-point Z integration",
+                                      "idle_look": "actor reset, sound target and sight request policy",
+                                      "chase_rng": "ordered RNG draws and carried seed updates"},
+              "host_callback_work": {"A_Look": "bearing, approximate distance, BSP sight and reference links",
+                                     "A_Chase": "sight, movement decisions, collision and reference links",
+                                     "P_XYMovement": "barrel trial, friction and link updates"},
               "whole_frame_stock_verified": False, "model_export_seconds": exported - started,
               "bus_ready_seconds": ready - opened, "bus_wall_seconds": finished - opened, "cases": branch_reports}
     return report, publications

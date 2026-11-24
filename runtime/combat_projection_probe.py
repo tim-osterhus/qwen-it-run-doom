@@ -2,6 +2,7 @@
 
 import argparse
 from collections import Counter
+from contextlib import contextmanager, nullcontext
 import json
 from pathlib import Path
 import struct
@@ -13,7 +14,7 @@ from runtime.build_forward_turn import digest, require, save_json
 from runtime.build_projection import (MAX_EXACT_SLOPE_DENOMINATOR, batches, build_tic, linked_packets,
                                       require_slope_domain, slope_denominator, slope_inputs)
 from runtime.clip_feedback_transport import STUDY
-from runtime.interactive_projection import check_pin, compile_linked, export, renderer
+from runtime.interactive_projection import bind, check_pin, compile_linked, export, renderer
 
 
 BRANCHES = {"straight": "00000001", "yaw-minus-19": "0000ed01"}
@@ -52,6 +53,75 @@ def camera_hull(cameras, fine, unit):
 
 def exact_pose(camera):
     return {key: [camera[key], camera[key]] for key in ("x", "y", "angle")}
+
+
+def combat_domain(plan, camera):
+    tiles = [tile for tile in plan["domains"] if all(lo <= camera[key] <= hi for key, (lo, hi) in tile.items())]
+    require(len(tiles) == 1 and camera["pitch"] == 0, "Camera is outside its combat projection tile")
+    return tiles[0]
+
+
+@contextmanager
+def stock_windows(study, manifest, angles):
+    serial = renderer(study)
+    worker = serial.projection
+    stage = worker.stage
+    with bind(study, manifest) as plan:
+        prepared = worker.prepare(manifest.parent, angles)
+
+        def project(camera, prefix, points, selected):
+            domain = combat_domain(plan, camera)
+            # The enclosing dispatcher owns the hardware lock. Preserve the
+            # serial worker's three measured model loads on the same device.
+            with patch.object(stage.dispatch.range_run, "hardware_lock", nullcontext):
+                result = worker.produce(camera, domain, manifest.parent, prefix, points, selected, angles,
+                                        prepared=prepared)
+            return result | {"manifest_sha256": digest(manifest.read_bytes())}
+
+        yield project
+
+
+def cpu_windows(study, manifest, angles):
+    serial = renderer(study)
+    stage, admit = serial.projection.stage, serial.admit
+    from feedback import evaluate
+
+    plan = json.loads(manifest.read_bytes())
+    linked = compile_linked(stage, plan["domains"])
+    require(linked.fit["row_sha256"] == plan["slope_screen"]["row_sha256"], "Combat projection circuit pin changed")
+    atan = stage.atan_snap.build()
+    seeds = stage.atan.seeds(atan, stage.atan.pages(angles.arctangent))
+    cache = stage.atan.Cache(atan, stage.atan_snap.weights(atan), seeds)
+
+    def project(camera, points, selected, *, reverse):
+        domain = combat_domain(plan, camera)
+        require_slope_domain(domain, points)
+        rows = [slope_inputs(stage.slope, camera, group, domain) for group in batches(points, stage.slope.LANES)]
+        slope_positions = len(rows) * len(linked.stages("slope"))
+        packed, slope = linked_packets(stage, evaluate, linked, "slope", rows, reverse=reverse)
+        slopes = [(row[i], row[i + 1]) for row in packed for i in range(0, len(row), 2)][:len(points)]
+        atan_rows = [stage.atan_snap.run(atan, cache, stage.atan.inputs(group), reverse=reverse)
+                     for group in batches(slopes, stage.atan.LANES)]
+        require(all(row is not None for row in atan_rows), "Combat atan rejected a live slope terminal")
+        bams = [word for row in atan_rows for word in row][:len(points)]
+        pairs = admit.screen_pairs(selected, bams)
+        rows = [stage.screen.inputs(camera["angle"], group) for group in batches(pairs, stage.screen.LANES)]
+        packed, screen = linked_packets(stage, evaluate, linked, "screen", rows, reverse=reverse)
+        windows = [row[i:i + 3] for row in packed for i in range(0, len(row), 3)][:len(pairs)]
+        source_bams = [angles.point(x - camera["x"], y - camera["y"]) for x, y in points]
+        require(slopes == [admit.slope_probe.source_slope(camera, point) for point in points]
+                and bams == source_bams and admit.normalize_windows(windows) == admit.normalize_windows(
+                    admit.source_windows(angles, camera, admit.screen_pairs(selected, source_bams))),
+                "Combat stock-layout projection differs from the exact source")
+        positions = {"slope": slope_positions,
+                     "atan": len(seeds) + len(atan_rows) * len(stage.atan_snap.STAGES),
+                     "screen": len(rows) * len(linked.stages("screen"))}
+        return {"screen_by_pc": dict(zip(selected, windows, strict=True)), "positions": positions,
+                "charged_positions": sum(positions.values()),
+                "terminals": {"slope": digest(slope), "screen": digest(screen),
+                              "atan": digest(b"".join(stage.atan.packet(row).tobytes() for row in atan_rows))}}
+
+    return project
 
 
 def arithmetic_edges(stage, admit, evaluate, linked, camera):

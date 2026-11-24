@@ -45,3 +45,19 @@ The turned frame's raw and composited images have different hashes. The text reb
 The discharge still calls host ray intersection and actor movement and AI routines. The renderer needs a live connection from its projection, planes, texture, and overlay producers to the sampler. The integrated command-release clock and position ledger remain open, so the individual stage measurements do not establish the 17,000-position and 90-second target. [Continuation receipts](../evidence/stock-hardware/e1m4-discharge-continuation.json)
 
 The door, pickup, and enemy route starts separately from the accepted display 1020 anchor. Crossing line 307 on display 1102 activates sector 33's lift. On display 1106, the lift's height check collects armor after that actor has dispatched, and the pending thinker retires on display 1107. The current stock anchor omits the six historical respawn queue records. A continuing route needs their provenance, lift-driven contact, queue updates, and ordered deferred removal. [Native command sequence](../evidence/stock-cpu/e1m4-combat-native.json)
+
+## Discharge draw producers and release budget
+
+Both display 1024 stock ray runs matched every candidate segment in order, including all 160 crossings. Physical determinant and signed quotient packets determine the fractions. A fresh stock hitscan run consumed those packets and matched the typed cuts and journals. The host supplies the blockmap walk, stamp writes, ordering, and slope operands. The expanded physical ticker now computes puff height integration, idle Look policy, and the ordered Chase RNG draws. Sight, collision, and remaining actor effects still run through host callbacks.
+
+Physical screen projection and retained endpoint scales feed the recurrent BSP and clip. The stock wall distance and scale workers matched all 194 used native endpoints. The stock wall, plane, world overlay, and screen producers emit draw descriptors for both branches. Demand seeding reduced wall charges to 1,193 straight and 1,234 turned by loading 73 and 74 reciprocal pages.
+
+Fresh stock sampling of the retained draw streams matched the full indexed image and per-destination write order. The straight frame matched 5,103 writes and the turned frame matched 4,986, including eight dependent palette writes. The timed draw-packet release through indexed publication took 41.82 and 59.33 seconds, including diagnostic controls. The stock text append from the prior snapshot reproduced the turned composited handoff in 5.74 seconds.
+
+The measured stage positions sum to 14,776 straight and 16,637 turned. These are separate invocations. The remaining host operations and the requirement for one sustained command-release clock leave the 17,000-position and 90-second whole-frame gate open. [Stock producer receipts](../evidence/stock-hardware/e1m4-discharge-stock-producers.json)
+
+## Continuous route after queue recovery
+
+The stock anchor omits both the six historical respawn entries and the initial shell count. The original DEMO1 prefix was independently replayed to derive these supplements. The pinned spawn records and removal journal recover the six queue entries, and the pinned command stream and weapon timings recover 10 shells and zero extra light.
+
+The CPU route carries player, door, lift, pickup, and queue state from display 1020 through 1135. The lift window uses supplied state for surrounding actors. The armor remains linked through its pickup on display 1106, and it retires at its next dispatch on 1107. Suppressing the lift contact or retiring the thinker immediately fails the comparison. Display 1136 matches the player slide. The next world transition is imp 29's attack and allocation of projectile thinker 334, which still needs the continuing actor and RNG scheduler.

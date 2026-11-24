@@ -151,9 +151,9 @@ def prepare(graph, archive, native, diagnostic=None):
                                "cpu_evaluations": ["dense forward", "dense reverse", "sparse"]}
 
 
-def prepare_attack_fork(graph, carry):
+def prepare_attack_fork(graph, carry, prefix_path=None):
     """Bind device weapon decisions to the two already-carried windup worlds."""
-    from runtime import combat_attack_tic, combat_carry
+    from runtime import combat_attack_tic, combat_carry, combat_weapon_carry
 
     wire = graph.abi()
     cases, packets, state_pins = [], [], {}
@@ -162,6 +162,17 @@ def prepare_attack_fork(graph, carry):
     seal = read(carry / "comparison.json")
     require(seal["schema"] == "doom-first-shot-carry-cpu-v1" and seal["anchor_sha256"] == sha256(anchor).hexdigest(),
             "Weapon fork requires a sealed carry from the accepted anchor")
+    ammo_seed = combat_attack_tic.INITIAL_WEAPON
+    provenance = {}
+    if prefix_path is not None:
+        raw_prefix = prefix_path.read_bytes()
+        prefix = json.loads(raw_prefix)
+        require(prefix["schema"] == combat_weapon_carry.SCHEMA and prefix["ingress_display"] == frames[0]
+                and prefix["source_sha256"]["stock_carry"] == seal["anchor_sha256"]
+                and prefix["weapon"] == seal["initial_weapon_operands"],
+                "Derived prefix weapon does not bind the carried fork")
+        ammo_seed = prefix["weapon"]
+        provenance = {"weapon_prefix_sha256": sha256(raw_prefix).hexdigest(), "weapon_prefix_authority": prefix["authority"]}
     for label, trigger in combat_carry.ROUTES.items():
         previous = initial = None
         state_pins[label] = {}
@@ -176,7 +187,7 @@ def prepare_attack_fork(graph, carry):
                     and (not first or raw == anchor),
                     f"Wrong {label} weapon ingress at tic {frame}")
             command = bytes.fromhex(trigger) if first else combat_carry.COAST
-            ammo = (combat_attack_tic.INITIAL_WEAPON if first else
+            ammo = (ammo_seed if first else
                     {key: state["player"][key] for key in ("shells", "extralight")})
             operands = weapon.carried_operands(state, command, **ammo)
             actor = {key: operands[key] for key in ("actor_state", "actor_tics")}
@@ -201,7 +212,7 @@ def prepare_attack_fork(graph, carry):
             packets.append(packet)
             state_pins[label][str(frame)] = pin
     return np.stack(packets), {"abi": wire, "cases": cases, "cpu_prestate_sha256": state_pins,
-                               "scope": "Live weapon packet carry with actor inputs from the CPU-qualified ticker"}
+                               "scope": "Live weapon packet carry with actor inputs from the CPU-qualified ticker"} | provenance
 
 
 def compare_attack_fork(graph, proof, native_root):
@@ -337,12 +348,15 @@ def main():
     native.add_argument("--native", type=Path, help="Native replay of 00000001 at tic 1021")
     native.add_argument("--native-fork", type=Path, help="Parent of the native attack and turn-attack captures")
     parser.add_argument("--carry", type=Path, help="Generated two-branch carry for --native-fork")
+    parser.add_argument("--prefix-weapon", type=Path, help="Derived weapon ingress for --native-fork")
     parser.add_argument("--diagnostic", type=Path, help="Typed imp-route anchor and external actor inputs")
     parser.add_argument("--output", type=Path, required=True)
     parser.add_argument("--physical", action="store_true")
     args = parser.parse_args()
     if bool(args.native_fork) != bool(args.carry) or (args.native_fork and args.diagnostic):
         parser.error("--native-fork and --carry are used together without --diagnostic")
+    if args.prefix_weapon and not args.native_fork:
+        parser.error("--prefix-weapon requires --native-fork")
     if not args.physical:
         sys.addaudithook(cpu_only)
     out = args.output.resolve()
@@ -350,7 +364,7 @@ def main():
     graph = weapon.WeaponGraph(args.study)
     diagnostic = args.diagnostic.resolve(strict=True) if args.diagnostic is not None else None
     if args.native_fork:
-        packets, proof = prepare_attack_fork(graph, args.carry.resolve(strict=True))
+        packets, proof = prepare_attack_fork(graph, args.carry.resolve(strict=True), args.prefix_weapon)
     else:
         packets, proof = prepare(graph, args.archive.resolve(strict=True), args.native, diagnostic)
     (out / "weapon.expected.f16.bin").write_bytes(packets.tobytes())

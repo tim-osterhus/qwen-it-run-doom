@@ -263,7 +263,7 @@ def rng_carry(initial, events):
     return state
 
 
-def isolated(study, carry, output, *, position_cap, native_root=None):
+def isolated(study, carry, output, *, position_cap, native_root=None, ray_receipts=None):
     from runtime import combat_discharge_world as world, combat_weapon
     from runtime.combat_carry import COAST, NATIVE_DIRECTORIES, ROUTES, weapon_phase
     from runtime.combat_hitscan import HitscanGraph
@@ -271,6 +271,12 @@ def isolated(study, carry, output, *, position_cap, native_root=None):
     graph = HitscanGraph(study)
     weapon = combat_weapon.WeaponGraph(study)
     combat = graph.combat | {"source": graph.source}
+    retained = None
+    if ray_receipts is not None:
+        from runtime.combat_ray_fraction_stock import retained_intersector
+        from runtime.combat_ray_stock import trace_world
+
+        retained = retained_intersector(study, *ray_receipts)
     cases = {command: load_carry(carry / label, command) for label, command in ROUTES.items()}
     require(len({pin for _, pin in cases.values()}) == len(cases), "Expected distinct live discharge carries")
     weapon_packets = {}
@@ -281,11 +287,17 @@ def isolated(study, carry, output, *, position_cap, native_root=None):
     candidates = {}
     with stock_runs(graph, output, position_cap=position_cap) as run_case:
         for label, command in ROUTES.items():
-            pre, _ = cases[command]
+            pre, pin = cases[command]
 
             def candidate(invoke):
-                return world.apply_discharge(pre, combat, evaluate=lambda live, factory: graph.discharge(
-                    live, invoke, world_factory=factory))
+                if retained is None:
+                    return world.apply_discharge(pre, combat, evaluate=lambda live, factory: graph.discharge(
+                        live, invoke, world_factory=factory))
+                intersect, finish = retained(label, pin)
+                result = world.apply_discharge(pre, combat, evaluate=lambda live, factory: graph.discharge(
+                    live, invoke, world_factory=trace_world(factory, intersect)))
+                finish()
+                return result
 
             post, evidence = run_case(command, candidate)
             directory = output / label
@@ -311,6 +323,12 @@ def isolated(study, carry, output, *, position_cap, native_root=None):
               "carry_origin": "Stock-layout CPU carry from the accepted tic 1020",
               "anchor_sha256": launcher.ANCHOR_PINS[launcher.CARRY], "cases": comparisons,
               "physical_receipt_sha256": digest((output / "discharge.verified.json").read_bytes())}
+    if ray_receipts is not None:
+        report["stock_ray_receipts_sha256"] = {
+            key: digest((path / filename).read_bytes()) for key, path, filename in zip(
+                ("geometry_preflight", "geometry_stock", "fraction_stock"), ray_receipts,
+                ("ray.preflight.json", "ray.verified.json", "fraction.verified.json"), strict=True)
+        }
     save_json(output / "isolation.json", report)
     return report
 
@@ -321,9 +339,11 @@ def main():
         parser.add_argument(f"--{name}", type=Path, required=True)
     parser.add_argument("--position-cap", type=int, default=launcher.FRAME_TARGET["positions"])
     parser.add_argument("--native-root", type=Path, help="Compare pinned PrBoom+ discharge events after stock publication")
+    parser.add_argument("--ray-receipts", type=Path, nargs=3, metavar=("GEOMETRY_CPU", "GEOMETRY_STOCK", "FRACTION_STOCK"),
+                        help="Use stock determinants and fractions for the live ordered intercept walk")
     args = parser.parse_args()
     report = isolated(args.study, args.carry, args.output.resolve(), position_cap=args.position_cap,
-                      native_root=args.native_root)
+                      native_root=args.native_root, ray_receipts=args.ray_receipts)
     print(f"Verified {len(report['cases'])} isolated stock discharge cases at {args.output}")
 
 

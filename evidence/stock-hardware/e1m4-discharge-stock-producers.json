@@ -1,0 +1,131 @@
+{
+  "cases": {
+    "attack": {
+      "compact_wall_pages": 73,
+      "draw_release_to_indexed_publication_seconds": 41.822897000000005,
+      "indexed_sha256": "e0cdeac87d4e25f04fcfc57815eefc0aa39a2faa9bfd0ed86a5ea1c83a839240",
+      "known_positions_subtotal": 14776,
+      "measured_positions_by_role": {
+        "actor_projection": 716,
+        "bsp_dispatch": 859,
+        "bsp_selector": 3,
+        "clip": 1326,
+        "hitscan": 1536,
+        "opaque_wall": 1193,
+        "plane_layers": 2192,
+        "player_movement": 302,
+        "ray_determinants": 1027,
+        "ray_fixeddiv": 390,
+        "sampling": 1165,
+        "screen_layers": 320,
+        "screen_projection": 1451,
+        "ticker": 569,
+        "wall_distance_and_endpoint_scale": 801,
+        "weapon": 4,
+        "world_overlays": 922
+      },
+      "native": {
+        "dependent_writes": 0,
+        "indexed_bytes": 4000,
+        "trace_sha256": "b7fb0adeb4aa9f8084512c1c8289fa5842034e44873b42b5584d4f94752bf94d",
+        "writes": 5103
+      },
+      "old_full_rom_wall_positions": 2062,
+      "positions_remaining_before_unmeasured_work": 2224
+    },
+    "yaw-attack": {
+      "compact_wall_pages": 74,
+      "draw_release_to_indexed_publication_seconds": 59.332519000000005,
+      "indexed_sha256": "10a8a8b69356785f05d237869fb9e36ff95a03e43d98d34b572afc2758788d5b",
+      "known_positions_subtotal": 16637,
+      "measured_positions_by_role": {
+        "actor_projection": 883,
+        "bsp_dispatch": 966,
+        "bsp_selector": 3,
+        "clip": 1506,
+        "hitscan": 1296,
+        "opaque_wall": 1234,
+        "plane_layers": 1978,
+        "player_movement": 302,
+        "ray_determinants": 1872,
+        "ray_fixeddiv": 312,
+        "sampling": 1162,
+        "screen_layers": 320,
+        "screen_projection": 1451,
+        "ticker": 579,
+        "translucency": 24,
+        "wall_distance_and_endpoint_scale": 1311,
+        "weapon": 4,
+        "world_overlays": 1434
+      },
+      "native": {
+        "dependent_writes": 8,
+        "indexed_bytes": 4000,
+        "trace_sha256": "bf62d0a346aa7de50185d99c7c03c3654d207562cdedfa9ec7ec263a049b5520",
+        "writes": 4986
+      },
+      "old_full_rom_wall_positions": 2102,
+      "positions_remaining_before_unmeasured_work": 363
+    }
+  },
+  "command_release_to_publication_verified": false,
+  "cpu_route": {
+    "first_unmodeled_display": 1136,
+    "first_unmodeled_event": "Imp 29 creates projectile thinker 334",
+    "scope": "Player motion, door, lift, and queue/pickup state with supplied surrounding actor state.",
+    "verified_projection_last_display": 1135
+  },
+  "fast_composited_text_append_seconds": 5.739537800196558,
+  "gnx": {
+    "conversation_id": "7ce17096-2438-488d-a0d3-7894f82f4425",
+    "model": "gemini-4-neon-xhigh",
+    "result_sha256": "1b81ec01f29440116788d9b26a1421329fd70940f00093f95e203164568ed4fc"
+  },
+  "gpu": "NVIDIA GeForce GTX 1080",
+  "isolated_position_ledger_scope": "One invocation per measured stage, with no whole-frame run or remaining host roles counted.",
+  "open_host_work": [
+    "Blockmap DDA/stamps and intercept order",
+    "Sight, chase, and collision callbacks",
+    "Complete command, world and display authority on one release clock"
+  ],
+  "prior_eight_frame_parity_independently_rechecked": {
+    "indexed_bytes": 32000,
+    "ordered_writes": 39786
+  },
+  "receipt_sha256": {
+    "actor_projection": "88ea4c8fd07d8e0eacf5d3f4c10a545a5751654bf044573c5873542f0ca6f939",
+    "anchored_cpu_route": "2d8af39ee94bf04533e2afdcb728cf4d694424f1137880825baa80a01e138133",
+    "endpoint_to_clip_native_comparison": "e6c9e56d81f68778d21c3657becdab2d77e6d2f934a9920aad1c4d97d8b47950",
+    "fast_composited_handoff": "8f612399eb3d037102f99b0f87b724e2e2b22757500ca146fc3a12fef959ab98",
+    "historical_queue": "94ee28b7e6e5c091c57367b7ab308f3e64e80d3db45d6688b870fe989b83135c",
+    "historical_queue_native": "04ea9486c0eaf02209326b1e6bf74da9fe9bec252c735aaa6025b46f34efaa1c",
+    "historical_weapon": "fcbd6a4b333161645ab4adef06efe89261248a6d8952e552ade0503e5209ebd5",
+    "historical_weapon_control": "e7c97c78f13ece8ce6eb84167bd9efe31d45fd2558da723117aa703decf5220c",
+    "lift_cpu_control": "e2d748a69c59c4858b3f0cbe6f2e3dab0978f369feb929ca66cd6025413e5191",
+    "opaque_wall": "738001dfdde035931e2084136d6479f9d5f9ca272901658e8f0e75bb0da4c3bc",
+    "opaque_wall_full_rom": "b080bccf967ebffee0cb09d24ed7be03d665edfd367101f476e4d83a0c0ce068",
+    "physical_endpoint_native": "2348e25ea3eda1759a85cdd12b3ef5c388b610be1a21e4664c26517afc9ba831",
+    "physical_endpoint_scale": "79997165d1ba60b0d9f3ae6f60e6d700ff1a8d22b4a88dd556acdce8a5114bfe",
+    "physical_projection_clip": "3afacbcc8ebf1bf9cfffc94c730a6f1cd0d3feef2da4c0c68bcade348e9a0243",
+    "planes": "c763b86d2c3d665fa38b6b164c7cdb03c6cfe1536f405f40abbc25162fe28aee",
+    "prior_continuation": "9caf8ceaaab1ca9d421ed8ca11698ee26d96ed1ee2a3cefca0f77a70d315b45d",
+    "prior_discharge": "c87bd4d7cfadcfc72613991a32c9dcc0eaa964c21126a8d6d2abbe20c7d0ad03",
+    "publication": "e9d5a3311a5ec32414956aecff8fc22dec93478ada4089cfae668456cbc138c9",
+    "ray_fraction": "eb0676656d6a2b7ccaef642206763512efeae47fbdcef93027b4d3e43866b551",
+    "ray_geometry": "bed7bb6aa00ffceee1fed279c448a66a9edc6ace3d2b971376f69b51c40bc31a",
+    "retained_endpoint_to_clip": "f1e27cbb4c95e1156ce728957a99588b6af9271471ac8281325933d52a184469",
+    "screen": "07cb09a8f7d0dc61715fa52ac75c478a72223d249733ffc90dbf1ff22ffec6f8",
+    "stock_ray_to_hitscan": "408f455b43c1daf29cc739d6887de8067c8b9abc5ba0661c80f38fd593a41850",
+    "stock_ray_to_hitscan_device": "df1687728447f6e0a4f4a493d5df69c49830228008797967fe9b0d7a6788cfce",
+    "terminal_ticker": "16246bedbd9664b5724737575cfe5d7136d68de54ad9c99d32efe0e8b1ae4f76",
+    "weapon_ingress_byte_comparison": "4d7250495dc8c0cfccd03973def80965a33418133901e6b0432b44eb8a556d9d",
+    "world_endpoint_link": "804c7044ab8bcc5e6bf8d599991f455ae241096d26262f0a8de1e17928733b33",
+    "world_layers": "d59fd93f0be10da360a4232455f4d10eba2a127feb3a7e2b1e54ff91448e8c26"
+  },
+  "runtime_revision": "d7b28968306207fd176e7ff10796ccb6be607865",
+  "schema": "qwen-it-run-doom.e1m4-discharge-stock-producers.v1",
+  "target": {
+    "positions": 17000,
+    "seconds": 90
+  }
+}

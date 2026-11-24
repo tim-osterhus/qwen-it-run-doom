@@ -1,6 +1,7 @@
 """Publish the admitted E1M4 shotgun hitscan and its live thinker writes."""
 
 from collections import Counter
+from contextlib import nullcontext
 from copy import deepcopy
 from dataclasses import asdict
 from hashlib import sha256
@@ -9,7 +10,7 @@ import runpy
 import struct
 from unittest.mock import patch
 
-from runtime import combat_attack_tic, combat_weapon, navigation_native
+from runtime import combat_attack_tic, combat_discharge_callbacks as callbacks, combat_weapon, navigation_native
 from runtime.stock_session import require
 
 
@@ -154,11 +155,15 @@ def apply_discharge(pre, combat, *, evaluate=None):
                  "validcount": [pre["validcount"], cut["validcount"]]}
 
 
-def puff_z(actor):
-    z = actor["z"] + actor["momz"]
-    require(actor["type"] == 37 and actor["flags"] == PUFF_FLAGS and actor["momz"] == UNIT
-            and actor["floorz"] < z and z + actor["height"] <= actor["ceilingz"],
+def puff_z(actor, invoke=None):
+    require(actor["type"] == 37 and actor["flags"] == PUFF_FLAGS and actor["momz"] == UNIT,
             "Puff left the admitted vertical movement branch")
+    if invoke is None:
+        z = actor["z"] + actor["momz"]
+    else:
+        z = int.from_bytes(bytes(invoke("puff_z", callbacks.pack_puff_z(actor))), "little", signed=True)
+    require(actor["floorz"] < z and z + actor["height"] <= actor["ceilingz"],
+            "Puff crossed the admitted vertical clearance")
     return {"z": z}
 
 
@@ -200,31 +205,42 @@ def sight_check(world, actor, target, ray, los_projection):
     return result.visible
 
 
-def idle_look(world, actor, target, angles, check_sight, approx_distance):
+def idle_look(world, actor, target, angles, check_sight, approx_distance, invoke=None):
     require(not world["player"]["cheats"] and world["player"]["health"] > 0
             and not actor["flags"] & (1 << 34), "Look callback requires one eligible player")
-    actor.update(threshold=0, pursuecount=0)
     sound_target = world["sector_extra"][str(actor["sector"])]["soundtarget"]
     if sound_target:
         require(sound_target == 1 and actor["flags"] & 32, "Look callback requires blocked ambush sight")
-        if actor["target"] != 1:
-            if actor["target"]:
-                world["thinkers"][str(actor["target"])]["references"] -= 1
-            world["thinkers"]["1"]["references"] += 1
-            actor["target"] = 1
-        require(not check_sight(world, actor, target), "Audible actor can see the player")
-    stop = (actor["lastlook"] - 1) & 3
-    if stop != 0:
+    if invoke is not None or (actor["lastlook"] - 1) & 3:
         dx, dy = (target[axis] - actor[axis] for axis in "xy")
         bearing = (angles.point(dx, dy) - actor["angle"]) & 0xffffffff
-        if not ((1 << 30) < bearing < (3 << 30) and approx_distance(dx, dy) > 64 * UNIT):
-            # P_LookForPlayers tries the single live player up to two times.
-            require(not check_sight(world, actor, target) and not check_sight(world, actor, target),
-                    "Idle actor can see the player")
-    actor["lastlook"] = 0
+        distance = approx_distance(dx, dy)
+    else:
+        bearing = distance = 0
+    if invoke is None:
+        threshold = pursuecount = lastlook = 0
+        new_target, sound_sight = sound_target or actor["target"], bool(sound_target)
+        player_sight = ((actor["lastlook"] - 1) & 3) and not (
+            (1 << 30) < bearing < (3 << 30) and distance > 64 * UNIT)
+    else:
+        threshold, pursuecount, lastlook, new_target, sound_sight, player_sight = invoke(
+            "idle_look", callbacks.pack_look(actor, sound_target, bearing, distance))
+    actor.update(threshold=threshold, pursuecount=pursuecount)
+    if new_target != actor["target"]:
+        if actor["target"]:
+            world["thinkers"][str(actor["target"])]["references"] -= 1
+        world["thinkers"][str(new_target)]["references"] += 1
+        actor["target"] = new_target
+    if sound_sight:
+        require(not check_sight(world, actor, target), "Audible actor can see the player")
+    if player_sight:
+        # P_LookForPlayers tries the single live player up to two times.
+        require(not check_sight(world, actor, target) and not check_sight(world, actor, target),
+                "Idle actor can see the player")
+    actor["lastlook"] = lastlook
 
 
-def ticker_kernels(closure, pre):
+def ticker_kernels(closure, pre, *, stock_callbacks=False):
     """Build the source kernels and the two entry routes of the thinker batch."""
     base = closure.base
     thinker = import_module("thinker_program")
@@ -236,13 +252,23 @@ def ticker_kernels(closure, pre):
         clock_program, clock_fields = clock.build(definitions, rapid_face=True)
     parts = [("thinker", program.batch, (("thinker", thinker.STAGES, thinker.PHYSICAL_FIELDS),
                                          ("thinker_resume", thinker.RESUME_STAGES, thinker.PHYSICAL_FIELDS)))]
+    rng = base.rng.build(source.rng_table)
     for name, kernel, stages, fields in (
         ("strobe", base.strobe.build(), base.strobe.STAGES, base.strobe.OUTPUT),
         ("clock", clock_program, clock.STAGES, clock_fields),
-        ("status_rng", base.rng.build(source.rng_table), base.rng.STAGES, base.rng.OUTPUT),
+        ("status_rng", rng, base.rng.STAGES, base.rng.OUTPUT),
         ("status_face", base.status_face.build(), base.status_face.STAGES, base.status_face.OUTPUT),
     ):
-        parts.append((name, kernel, ((name, stages, fields),)))
+        ports = ((name, stages, fields),)
+        if stock_callbacks and name == "status_rng":
+            ports += (("chase_rng", stages, fields),)
+        parts.append((name, kernel, ports))
+    if stock_callbacks:
+        for name, kernel, fields in (
+            ("puff_z", callbacks.puff_z_kernel(base.STOCK), callbacks.PUFF_Z),
+            ("idle_look", callbacks.look_kernel(base.STOCK), callbacks.LOOK_OUTPUT),
+        ):
+            parts.append((name, kernel, ((name, callbacks.STAGES, fields),)))
     return program, definitions, parts
 
 
@@ -269,7 +295,7 @@ def ticker_cut(closure, pre, cut, movement_evidence, discharge_evidence, *, kern
     def evaluate(reverse):
         world = deepcopy(cut)
         draws = [event[1:] for event in discharge_evidence["events"] if event[0] == "FS_RAND"]
-        strobe_positions = 0
+        callback_positions = Counter(strobe=0)
 
         def packet(name, words):
             kernel, stages, fields = ports[name]
@@ -278,6 +304,8 @@ def ticker_cut(closure, pre, cut, movement_evidence, discharge_evidence, *, kern
             return thinker.cpu_packet(kernel, stages, fields, words, reverse)
 
         def values(name, words):
+            if name == "strobe" or name in callbacks.PORTS:
+                callback_positions[name] += len(ports[name][1])
             return thinker.unpack_packet(packet(name, words), len(ports[name][2]))
 
         def thinker_packet(_kernel, stages, _fields, words, _reverse):
@@ -286,16 +314,19 @@ def ticker_cut(closure, pre, cut, movement_evidence, discharge_evidence, *, kern
         def check_sight(live, actor, target):
             return sight_check(live, actor, target, ray, look.los_projection)
 
+        callback_rng = (patch.object(chase, "LoggedRNG", callbacks.chase_rng(chase.LoggedRNG, base.rng, values))
+                        if "chase_rng" in ports else nullcontext())
+
         def callback(request, live):
-            nonlocal strobe_positions
             actor = live["thinkers"][str(request.actor)]["state"]
             player = live["thinkers"]["1"]["state"]
             if request.action == "P_ZMovement" and request.actor in discharge_evidence["puff_ids"]:
-                return thinker.CallbackResult({request.actor: puff_z(actor)})
+                return thinker.CallbackResult({request.actor: puff_z(actor, values if "puff_z" in ports else None)})
             if request.action == "P_XYMovement" and request.actor in discharge_evidence["hit_ids"]:
                 barrel_xy(live, actor, source, lumps, chase)
             elif request.action == "A_Look":
-                idle_look(live, actor, player, angles, check_sight, chase.probe.approx_distance)
+                idle_look(live, actor, player, angles, check_sight, chase.probe.approx_distance,
+                          values if "idle_look" in ports else None)
             elif request.action == "A_Chase":
                 # A missile probe in this cut is blocked by sight. The
                 # existing source chase covers the remainder of A_Chase.
@@ -303,7 +334,7 @@ def ticker_cut(closure, pre, cut, movement_evidence, discharge_evidence, *, kern
                 if missile:
                     require(not check_sight(live, actor, player), "Chase needs the live missile attack branch")
                 guard = chase.require
-                with patch.object(chase, "require", lambda ok, label: guard(
+                with callback_rng, patch.object(chase, "require", lambda ok, label: guard(
                     ok or label == "Live active-sound branch" or (missile and label == "Live missile branch"), label,
                 )):
                     packet = chase.chase_callback(live, request.actor, source, lumps, entered=True)
@@ -312,7 +343,6 @@ def ticker_cut(closure, pre, cut, movement_evidence, discharge_evidence, *, kern
                 words = {key: actor[key] for key in base.strobe.STATE}
                 changed = dict(zip(base.strobe.OUTPUT, values("strobe", words), strict=True))
                 require(changed == base.strobe.expected(words), "Strobe terminal differs from its source transition")
-                strobe_positions += len(base.strobe.STAGES)
                 actor.update(changed)
                 live["sectors"][str(actor["sector"])]["lightlevel"] = changed["lightlevel"]
             else:
@@ -341,8 +371,9 @@ def ticker_cut(closure, pre, cut, movement_evidence, discharge_evidence, *, kern
         entries = [list(event) for event in trace.state_entries]
         require(entries and entries[0][0] == 1, "Discharge lost the player actor state entry")
         entries[1:1] = discharge_evidence["death_entries"]
-        positions = dict(trace.positions) | {"clock": len(clock.STAGES), "status_face": len(base.status_face.STAGES),
-                                             "status_rng": len(base.rng.STAGES), "strobe": strobe_positions}
+        positions = (dict(trace.positions) | dict(callback_positions) |
+                     {"clock": len(clock.STAGES), "status_face": len(base.status_face.STAGES),
+                      "status_rng": len(base.rng.STAGES)})
         return world, {"callbacks": [asdict(c) for c in trace.callbacks], "trace": {
             "dispatch_order": [list(event) for event in trace.dispatch],
             "state_entries": entries,
