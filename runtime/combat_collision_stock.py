@@ -135,14 +135,23 @@ def comparisons(invoke, batch):
 def diagonal_contact(invoke, x, y, radius, line):
     px, py, qx, qy = line[:4]
     dx, dy = qx - px, qy - py
-    require(abs(dx) == abs(dy) == 48 * UNIT, "Collision needs another diagonal slope")
+    magnitude = abs(dx)
+    require(magnitude == abs(dy) and magnitude in (48 * UNIT, 64 * UNIT), "Collision needs another diagonal slope")
     corner = -radius if (dx < 0) == (dy < 0) else radius
     data = {}
     for index, sign in enumerate((1, -1)):
         for axis, rel, coefficient in (("x", x + sign * radius - px, dy), ("y", y + sign * corner - py, dx)):
             rel = -rel if coefficient < 0 else rel
-            data[f"{axis}{index}hi"] = rel >> 12
-            data[f"{axis}{index}lo"] = rel & 4095
+            if magnitude == 48 * UNIT:
+                high, low = rel >> 12, rel & 4095
+            else:
+                # For 64 units the fixed multiply is an arithmetic shift.
+                # Put that word in the high limb with a zero low limb.
+                # The existing stock comparison applies the same factor of
+                # three to each side, preserving both order and equality.
+                high, low = rel >> 10, 0
+            data[f"{axis}{index}hi"] = high
+            data[f"{axis}{index}lo"] = low
     contact, = invoke("collision_diagonal", data)
     require(contact in (0, 1), "Malformed stock diagonal contact")
     return bool(contact)

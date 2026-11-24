@@ -235,12 +235,14 @@ def idle_look(world, actor, target, angles, check_sight, approx_distance, invoke
         world["thinkers"][str(new_target)]["references"] += 1
         actor["target"] = new_target
     if sound_sight:
-        require(not check_sight(world, actor, target), "Audible actor can see the player")
+        if check_sight(world, actor, target):
+            return True
     if player_sight:
         # P_LookForPlayers tries the single live player up to two times.
         require(not check_sight(world, actor, target) and not check_sight(world, actor, target),
                 "Idle actor can see the player")
     actor["lastlook"] = lastlook
+    return False
 
 
 def ticker_kernels(closure, pre, *, stock_callbacks=False, stock_sight=False, stock_collision=False, stock_chase=False,
@@ -354,8 +356,18 @@ def ticker_cut(closure, pre, cut, movement_evidence, discharge_evidence, *, kern
             if request.action == "P_XYMovement" and request.actor in discharge_evidence["hit_ids"]:
                 barrel_xy(live, actor, source, lumps, chase, values if "barrel_motion" in ports else None)
             elif request.action == "A_Look":
-                idle_look(live, actor, player, angles, check_sight, chase.probe.approx_distance,
-                          values if "idle_look" in ports else None)
+                if idle_look(live, actor, player, angles, check_sight, chase.probe.approx_distance,
+                             values if "idle_look" in ports else None):
+                    require(player["flags"] & chase.probe.MF_SHOOTABLE, "Sound target is no longer shootable")
+                    wake, _, sound_variants = look.look_types(look.SOURCE, source, (actor["type"],))[actor["type"]]
+                    if sound_variants > 1:
+                        with callback_rng:
+                            rng = chase.LoggedRNG(source, live, [])
+                            rng.request("pr_see")
+                        draws.extend(rng.requests)
+                        live["rng"].update(rndindex=rng.state["rndindex"], prndindex=rng.state["prndindex"],
+                                           seeds=rng.state["seed"])
+                    return thinker.CallbackResult(enter_state=wake[0])
             elif request.action == "A_Chase":
                 if "chase_entry" in ports:
                     with callback_rng:

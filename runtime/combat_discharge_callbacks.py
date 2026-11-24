@@ -15,6 +15,7 @@ CHASE_OUTPUT = ("next_reaction", "next_threshold", "next_count", *CHASE_ANGLE, "
 REPLAN_OUTPUT = ("xdir", "ydir", "diagonal", "turnaround", "prefer_y")
 AXIS_OUTPUT = ("first", "second")
 PORTS = ("puff_z", "idle_look", "chase_rng", "chase_entry", "chase_replan", "chase_axis")
+MF_JUSTHIT = 1 << 6
 
 
 def puff_z_kernel(stock):
@@ -172,7 +173,14 @@ def run_replan(movement, actor, target, invoke, no_dir):
     for direction, phase in ((first, "axis first"), (second, "axis second"), (old_dir, "old direction")):
         if direction != no_dir and movement.try_walk(actor, direction, phase):
             return
-    raise ValueError("Stock replan reached a direction sweep")
+    increasing = movement.rng.request("pr_newchasedir") & 1
+    sweep = range(no_dir) if increasing else range(no_dir - 1, -1, -1)
+    for direction in sweep:
+        if direction != turnaround and movement.try_walk(actor, direction, "direction sweep"):
+            return
+    actor["movedir"] = turnaround
+    if turnaround != no_dir and not movement.try_walk(actor, turnaround, "turnaround"):
+        actor["movedir"] = no_dir
 
 
 def run_chase(raw, actor, target, source, lumps, chase, check_sight, invoke, *, stock_replan=False):
@@ -202,8 +210,11 @@ def run_chase(raw, actor, target, source, lumps, chase, check_sight, invoke, *, 
     if params["meleestate"] not in chase.NULL and params["meleestate"]:
         distance = probe.approx_distance(target["x"] - actor["x"], target["y"] - actor["y"])
         require(distance >= probe.MELEE_RANGE - 20 * probe.UNIT + source.player_info_radius, "Live melee attack branch")
-    if entry["missile_sight"]:
-        require(not check_sight(raw, live_actor, target), "Chase needs the live missile attack branch")
+    if entry["missile_sight"] and check_sight(raw, live_actor, target):
+        # P_CheckMissileRange evaluates sight before the JUSTHIT and
+        # reaction timer gates. A reacting actor consumes no missile RNG.
+        require(live_actor["reactiontime"] > 0 and not live_actor["flags"] & MF_JUSTHIT,
+                "Chase needs the live missile attack branch")
 
     actors = chase.actors_from(raw)
     terrain = chase.read_world(raw, lumps, actors)

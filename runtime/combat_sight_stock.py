@@ -130,15 +130,33 @@ def line_candidates(ray, trace, target, side_of):
     yield from visit(len(geometry.nodes) - 1)
 
 
+def bottom_comparison(numerator, fraction, bottom):
+    # C division truncates toward zero. Above a negative bound means the
+    # unrounded quotient is strictly above it. A nonnegative bound needs a
+    # whole additional unit in the quotient.
+    product = numerator * UNIT
+    return (product - bottom * fraction - 1 if bottom < 0 else product - (bottom + 1) * fraction) >> 25
+
+
+def gate_words(control, openings, bottom, top):
+    words = dict.fromkeys((*BOTTOM, *TOP), -1) | control
+    for slot, (_, floor, ceiling, fraction) in enumerate(openings):
+        if floor is not None:
+            words[BOTTOM[slot]] = bottom_comparison(floor, fraction, bottom)
+        if ceiling is not None:
+            words[TOP[slot]] = (top * fraction - 1 - ceiling * UNIT) >> 25
+    return words
+
+
 def prepare(actor, target, ray, look, los):
     geometry = ray.world
     s1, s2 = (geometry.leaf_sectors[obj["subsector"]] for obj in (actor, target))
     index = s1 * len(geometry.sectors) + s2
     reject_bit = (ray.reject[index >> 3] >> (index & 7)) & 1
-    words = dict.fromkeys((*BOTTOM, *TOP), -1) | {"reject_bit": reject_bit, "two_sided": 1, "gap": -1}
+    control = {"reject_bit": reject_bit, "two_sided": 1, "gap": -1}
     stamps, openings = [], []
     if reject_bit:
-        return words, stamps, openings
+        return control, stamps, openings
 
     trace = tuple(los[field] for field in ("from_x", "from_y", "dx", "dy"))
     eye, bottom, top = (los[field] for field in ("eye_z", "bottom_slope", "top_slope"))
@@ -148,7 +166,7 @@ def prepare(actor, target, ray, look, los):
             continue
         line, flags, front, back = candidate
         if not flags & look.ML_TWOSIDED:
-            words["two_sided"] = 0
+            control["two_sided"] = 0
             break
         require(front is not None and back is not None, "Sight needs a two-sided null-sector branch")
         front_floor, front_ceiling = geometry.sectors[front]
@@ -157,43 +175,51 @@ def prepare(actor, target, ray, look, los):
             continue
         floor, ceiling = max(front_floor, back_floor), min(front_ceiling, back_ceiling)
         if floor >= ceiling:
-            words["gap"] = (floor - ceiling) >> 16
+            control["gap"] = (floor - ceiling) >> 16
             break
         fraction = look.intercept(trace, line)
-        slot = len(openings)
-        require(slot < APERTURES and 0 < fraction <= UNIT and 0 <= bottom < top < 1 << 31,
+        require(0 < fraction <= UNIT and -(1 << 31) <= bottom < top and 0 < top < 1 << 31,
                 "Live sight left the admitted aperture comparison domain")
-        openings.append((len(stamps), floor - eye, fraction))
-        # For positive carried bounds, truncating FixedDiv tightens the
-        # bottom at quotient >= bottom+1 and the top at quotient < top.
-        # Arithmetic shifts preserve both comparisons, including equality.
-        if front_floor != back_floor:
-            words[BOTTOM[slot]] = ((floor - eye) * UNIT - (bottom + 1) * fraction) >> 25
-        if front_ceiling != back_ceiling:
-            words[TOP[slot]] = (top * fraction - 1 - (ceiling - eye) * UNIT) >> 25
-    return words, stamps, openings
+        openings.append((len(stamps), floor - eye if front_floor != back_floor else None,
+                         ceiling - eye if front_ceiling != back_ceiling else None, fraction))
+    return control, stamps, openings
 
 
 def check(world, actor, target, ray, look, invoke):
     los = look.los_projection(actor, target)
-    words, stamps, openings = prepare(actor, target, ray, look, los)
-    packet = dict(zip(GATE_OUTPUT, invoke("sight_gate", words), strict=True))
-    if packet["reject"]:
-        return False
-    blocked = bool(packet["blocked"])
-    tightened = False
-    for i, (end, numerator, fraction) in enumerate(openings):
-        require(not packet[TOP[i]], "Live sight needs a tightening top slope")
-        if not packet[BOTTOM[i]]:
-            continue
-        require(not tightened, "Live sight needs multiple tightening bottom slopes")
-        tightened = True
-        clipped, *digits = invoke("sight_slope", slope_words(numerator, fraction, los["top_slope"]))
-        los["bottom_slope"] = int.from_bytes(bytes(digits), "little")
-        if clipped:
-            stamps = stamps[:end]
-            blocked = True
+    control, stamps, openings = prepare(actor, target, ray, look, los)
+    start = 0
+    while True:
+        batch = openings[start:start + APERTURES]
+        words = gate_words(control, batch, los["bottom_slope"], los["top_slope"])
+        packet = dict(zip(GATE_OUTPUT, invoke("sight_gate", words), strict=True))
+        if packet["reject"]:
+            return False
+        blocked = bool(packet["blocked"])
+        next_start = start + len(batch)
+        selected = [i for i in range(len(batch)) if packet[BOTTOM[i]] or packet[TOP[i]]]
+        if selected:
+            i = selected[0]
+            if len(selected) > 1:
+                # A bound can only tighten. Recheck at the next aperture
+                # flagged under the older, wider interval.
+                next_start = start + selected[1]
+            end, floor, ceiling, fraction = batch[i]
+            clipped = False
+            if packet[BOTTOM[i]]:
+                clipped, *digits = invoke("sight_slope", slope_words(floor, fraction, los["top_slope"]))
+                los["bottom_slope"] = int.from_bytes(bytes(digits), "little")
+            if packet[TOP[i]]:
+                above, *digits = invoke("sight_slope", slope_words(ceiling, fraction, max(1, los["bottom_slope"] + 1)))
+                los["top_slope"] = int.from_bytes(bytes(digits), "little")
+                clipped = not above
+            if clipped:
+                stamps = stamps[:end]
+                blocked = True
+                break
+        if next_start >= len(openings):
             break
+        start = next_start
     world["validcount"] += 1
     for line_id in stamps:
         world["line_stamps"][line_id] = world["validcount"]

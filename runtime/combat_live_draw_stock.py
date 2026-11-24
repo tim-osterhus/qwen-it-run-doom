@@ -379,7 +379,7 @@ def draw_geometry(producer, state, label, output, positions, reports):
         ((*key, word) for key, word in sorted(endpoint_tape.items())), camera)
     basis_path, _ = walls.typed_bank(output, "wall-basis", "<Hii",
         ((seg, *words) for seg, words in sorted(basis.items())), camera)
-    core = {"profile": "baseline", "suppressed": False, "frame": FRAME, "camera": camera,
+    core = {"profile": "baseline", "suppressed": False, "frame": state["frame"], "camera": camera,
             "ticker_prefix": str(ticker), "model_endpoint_scale_and_step": True, "scale_bank_sha256": endpoint_pin,
             "clip_cache_sha256": clip["snapshot_sha256"], "tiles": sink.tiles, "tile_count": len(sink.tiles),
             "fragments": fragments, "model_fragments": fragments, "range_count": len(fragments),

@@ -132,4 +132,53 @@ Clearing the Attack bit leaves the imp alive at 60 health. Advancing the compati
 
 The route’s actual display 1021 command is `00001900`. Its physical player and ticker consume the accepted 1020 cut, use 302 and 1,072 positions respectively, and match the full typed PrBoom+ world. This includes imp 29’s first chase move and the compatibility draw at index 104 with byte 69. The `32000000` command at display 1022 consumes that physical ticker’s emitted world and charges 336 player and 677 ticker positions. Display 1023 continues from that output and charges 330 player and 781 ticker positions. It uses capped bob and an eight-aperture sight worker and matches all 151 ticker terminal packets. The three hardware checks end at ticker publication.
 
-A source collision probe from the physical display 1023 output accepts the next move to map Y −465.984. The stock player’s certified movement corridor currently ends at Y −458.
+A source collision probe from the physical display 1023 output accepts the next move to map Y −465.984 in subsector 579. The first stock 1024 worker handles the northern thing-cell walk on that trial. A one-fixed-unit test below Y −472 exposed a different walk. The next player worker checks that seam and selects the southern thing cells.
+
+## Opening route publication
+
+Display 1024 consumes the physical 1023 world and publishes its indexed frame in 18.62 seconds on the GTX 1080 with stock Prism b12128. The charge is 2,116 positions, including 330 for the player, 762 for the ticker, 1,019 for sampling, and five for the sampler’s initial text prompt. One monotonic clock covers the prepared command release, live player and ticker execution, host draw generation, and the stock sampler’s final indexed write. State checks include thinker and link order, scratch, status, and 11 RNG draws. The native respawn queue remains unchanged during this display and is absent from this stock carry.
+
+PrBoom+ matches all 4,000 indexed bytes and the per-address sequence of all 4,540 stores. A control that changes one shade in the store log fails at the affected address. The renderer uses the emitted world to generate fresh descriptors on the host. The stock sampler publishes the indexed image from those descriptors. The measured run is indexed-only.
+
+A separate verification sampled displays 1021–1024 from their physical ticker outputs and appended each actual image hash to the preceding stock text state. Position and logits matched an untouched Bonsai control after each frame. Those checks qualify the text carry through 1024 and use separate simulation and rendering clocks.
+
+Display 1025 consumes the verified 1024 physical world and text carry. Its player, ticker, sampler, and text handoff charge 330, 670, 1,027, and 64 positions. It uses 2,091 positions in 19.16 seconds from release to indexed publication. PrBoom+ matches all 4,000 bytes and 4,544 per-address stores. The retained text snapshot matches an untouched Bonsai run. The player’s next clock wraps at leveltime 1024, and its radius-expanded thing walk drops the northern cells while preserving the map line walk. The ticker compares a negative sight bound using C truncation and runs the fallback chase direction sweep with live RNG and collision ports.
+
+Display 1026 consumes the physical 1025 world and text. It uses 2,691 positions in 24.94 seconds and matches all 4,000 indexed bytes and 4,545 per-address stores. The device computes south-facing floor and sky ray and writer packets for 437 positions of that total. The host still schedules BSP traversal and span closure, and supplies wall and overlay draws. The previous text snapshot and the new logits match the untouched run.
+
+Display 1027 keeps the stock plane path and uses 3,170 positions in 27.02 seconds. The stock sight worker consumes the ninth aperture and clips when the top slope crosses the bottom slope. The comparison matches all 4,000 indexed bytes, 4,541 per-address stores, 329 thinker dispatches, and 17 RNG draws from the carried display 1026 world. The stock text handoff also matches the untouched control.
+
+Displays 1028 and 1029 use the same stock player and ticker shards with fresh per-display command and carry manifests. Display 1028 adds the southern thing-cell row and matches all 4,543 ordered stores in 28.60 seconds and 2,271 positions. Display 1029 crosses from subsector 579 into 580 and matches all 4,546 stores in 24.97 seconds and 2,806 positions. Both match all 4,000 indexed bytes. The 12,288-position wrapper restores the actual display 1027 text snapshot and matches the untouched control at both displays. The active text position reaches 2,056 at 1029.
+
+The next checkpoint continues through displays 1030 and 1031 on a shared regional player and ticker export. It admits the new subsector and line-cell walk. Actor 38's collision with line 401 uses the same stock diagonal comparison with an exact 64-unit operand encoding. Display 1030 publishes in 27.27 seconds and 2,562 positions. Display 1031 publishes in 24.14 seconds and 2,518 positions. Both verify the full indexed image, ordered stores, typed carry, and restored text.
+
+Display 1032 reuses the same physical player and ticker shards and relinks the player from block 638 to 590. Actor 101's sight succeeds, and its live reaction timer prevents the missile-range RNG request. That ordering matches PrBoom+. The full release takes 24.46 seconds and 2,545 positions.
+
+The next named checkpoint publishes display 1033 in 25.07 seconds and 2,699 positions, then display 1034 in 24.23 seconds and 2,286 positions. The untouched Bonsai control restores the already verified predecessor snapshot and produces the same current snapshot bytes and handoff as the candidate. The independent control takes about six seconds on this checkpoint.
+
+The expanded south corridor admits display 1035's move into subsector 568 and the next boundary at display 1036. Their complete releases take 24.71 seconds at 2,394 positions and 26.01 seconds at 2,746 positions. Actor 101 keeps chasing at display 1035. Its reaction timer reaches zero while its live movement counter remains positive.
+
+On display 1037, actor 115 sees its sound target, consumes the see-sound RNG call, and enters its chase state in the same thinker dispatch. The stock ticker reproduces that order from display 1036's emitted state. The frame matches all native pixels and ordered stores in 25.96 seconds and 2,537 positions, with the carried text checked on untouched Bonsai.
+
+A second display 1024 release links the stock BSP selector, signed projection, wall basis and scale, and recurrent clipping directly into the draw schedule. Its stock plane writer and sampler consume the resulting spans, with wall material calculations, span scheduling, actor projection, and overlay scheduling on the host. The combined release takes 49.36 seconds and 5,839 positions and matches 30 wall ranges, 263 clip columns, 56 scale endpoints, all 4,000 indexed bytes, and all 4,540 per-address stores. The preceding text is restored and the handoff matches untouched Bonsai. A CPU replay from the physical geometry rejects a second host BSP walk and still matches every store.
+
+The continuing launcher checks every physical ticker and render link, actual snapshot restore, device position charges, and the publication clock before reusing an accepted release. It rejects a spliced ticker history, omitted charges, a forged duration, and a 17,001-position predecessor. The archive can regenerate the opening text snapshots with `python -m runtime.combat_route_text_backfill`. [Opening route receipts](../evidence/stock-hardware/e1m4-route-opening.json)
+
+The native draw observer captures 153 consecutive displays through 1172. It records missing source-sample jobs for unsupported translucent column instrumentation while preserving draw descriptors and framebuffer writes. All 153 indexed hashes match the independent state trace. The first 16 displays match the renderer events recorded by both observer versions. Reproduce the capture with `python -m runtime.combat_route_native_draws` and the observer build receipt, the route IWAD, and the imp-defeat CPU receipt.
+
+Prepare the next supported command with `runtime.combat_route_first_actor --prepare-capped` using the last accepted `simulation` directory. The combined launcher consumes the resulting manifest and keeps native comparisons after candidate publication.
+
+```powershell
+python -B -m runtime.combat_route_segment --study $study --archive $archive `
+  --prepared $prepared --state-reference $stateTrace --draw-reference $drawTrace `
+  --renderer-work $transport --output $frame --render-history $history `
+  --south-planes-manifest $southPlanes
+```
+
+The optional south geometry stage takes previously emitted calibration posts and a pinned model directory. The launcher uses their camera envelopes to prepare the code. It computes the actual geometry from the new physical ticker result after release.
+
+Use `--extended-text` for a continuing history beyond the original context capacity. The extended wrapper uses the same stock Prism runtime and the same pinned Bonsai shards.
+
+`python -B -m runtime.combat_route_resume` takes an accepted run directory, an end display, and the shared model directory for the admitted region. It prepares each command from the preceding physical output, verifies the release, and writes the named checkpoint after the range passes. If a later display stops at a guard, the most recent accepted display directory remains the resume point.
+
+A separate CPU door probe projects the player from accepted display 1027 and stages the ancillary world for display 1072. It selects line 1832, appends thinker 330, raises sector 263's ceiling from 8 to 10 units on the same tic, and matches 28 ordered height-check rows. The carried next tic reaches 12 units. Clearing the Use bit suppresses the transition. Carry controls also distinguish lift thinker 333 from a recycled ID and require the armor's native queue timestamp and deferred retirement. This work qualifies the scoped door and carry mechanisms for later integration into the physical route.
