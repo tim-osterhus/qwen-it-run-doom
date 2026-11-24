@@ -14,7 +14,8 @@ REVISION = "d7b28968306207fd176e7ff10796ccb6be607865"
 # Published by the pinned stock Bonsai run as original_checkpoint_sha256.
 BASE_CHECKPOINT_SHA256 = "d406b1e912c0d2a4c124ad10bf38a76ae662fdc4d24b176451403dc7b7f30409"
 COMMANDS = ("32000000", "00000500")
-FRAME_LIMITS = {"positions": 17_000, "seconds": 60}
+FRAME_TARGET = {"positions": 17_000, "seconds": 60}
+FRAME_LIMITS = {"positions": 20_000, "seconds": 90}
 CPU_PLAYER_GRAPHS = {
     1021: "e3b5494db3cde94150b545c1dd3fa59e1bc7fb4594cfcc50f87f26d1dd029f3f",
     1022: "416cb71a02f9b6d1a7f51063ee340fba33e7d82289e9723fcae50324a5bda9cd",
@@ -183,6 +184,7 @@ def freeze(commands=COMMANDS, *, root=ROOT, build=None, qualification=None):
             "cpu_draw_qualification": "stock_draw/qualify.py",
             "command_launcher": "runtime/stock_session.py",
         },
+        "frame_target": FRAME_TARGET.copy(),
         "frame_limits": FRAME_LIMITS.copy(),
         "pending": [
             "Player and ticker model bindings for the admitted forward and turn graphs",

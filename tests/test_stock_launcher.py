@@ -17,6 +17,8 @@ class StockPreflightTest(unittest.TestCase):
         proof = json.loads((stock.ROOT / stock.PROOF).read_bytes())
         self.assertNotEqual(plan["base_checkpoint_sha256"], proof["player_language"]["original_sha256"])
         self.assertFalse(plan["launch_ready"])
+        self.assertEqual(plan["frame_target"], {"positions": 17_000, "seconds": 60})
+        self.assertEqual(plan["frame_limits"], {"positions": 20_000, "seconds": 90})
         forward, turn = plan["commands"]
         self.assertEqual((forward["frame"], forward["parent_frame"], forward["command_offset"]), (1021, 1020, 4093))
         self.assertEqual(forward["command_hex"], "32000000")

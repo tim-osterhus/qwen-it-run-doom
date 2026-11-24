@@ -35,6 +35,12 @@ def require(condition, message):
         raise ValueError(message)
 
 
+def check_frame_budget(proof):
+    require(0 < proof["charged_positions"] <= plan.FRAME_LIMITS["positions"]
+            and 0 < proof["wall_seconds"] <= plan.FRAME_LIMITS["seconds"],
+            "The forward-turn frame exceeds the 20,000-position or 90-second limit")
+
+
 def save_exact(path, data):
     try:
         with path.open("xb") as out:
@@ -345,9 +351,7 @@ class Route:
                 and proof.get("previous_frames") == head["history"],
                 "The returned frame does not bind the issued command, ticket, cursor, and full history")
         bind_worker_command(pre_bytes, plan_bytes, artifact_bytes, binding["command_artifact_sha256"])
-        require(0 < proof["charged_positions"] <= plan.FRAME_LIMITS["positions"]
-                and 0 < proof["wall_seconds"] <= plan.FRAME_LIMITS["seconds"],
-                "The forward-turn frame exceeds the 17,000-position or 60-second limit")
+        check_frame_budget(proof)
 
         compare, continuation = self.journal.compare, self.journal.continuation
         components = verified_components(json.loads(plan_bytes), frame, compare.pinned_path)

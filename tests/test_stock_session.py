@@ -20,6 +20,12 @@ def worker_plan(head, frame, command):
 
 
 class StockSessionTest(unittest.TestCase):
+    def test_acceptance_budget_uses_the_extended_ceiling(self):
+        stock.check_frame_budget({"charged_positions": 20_000, "wall_seconds": 90})
+        for positions, seconds in ((20_001, 90), (20_000, 90.001)):
+            with self.subTest(positions=positions, seconds=seconds), self.assertRaisesRegex(ValueError, "20,000-position"):
+                stock.check_frame_budget({"charged_positions": positions, "wall_seconds": seconds})
+
     def setUp(self):
         self.db = Mock()
         self.journal = SimpleNamespace(Session=Mock(return_value=self.db), compare=SimpleNamespace(pinned_path=Mock()))
