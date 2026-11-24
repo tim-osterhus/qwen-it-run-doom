@@ -17,7 +17,17 @@ python verify_evidence.py
 python -m unittest discover -s tests
 ```
 
-The verifier checks the recorded state and draw artifacts, compares the CPU sampler stores with the pinned native trace, rebuilds both framebuffers in write order, and checks that the turn is distinguishable from both the coast and stale-parent controls. This is a verification of captured artifacts. The full circuit build and stock runtime launcher are still being packaged for a clean checkout.
+The verifier checks the recorded state and canonical draw operands against the pinned native trace, compares per-pixel store sequences, rebuilds both framebuffers, and checks that the turn is distinguishable from the coast and stale-parent controls.
+
+## Build the forward-then-turn draw path
+
+The repo contains the CPU circuit builders and a launch-plan preflight for stock Prism b12128. The builders use the existing Step 4B research source tree. The preflight runs from a fresh checkout and emits the two-command plan without loading a checkpoint.
+
+```sh
+python -B -m runtime.stock_launcher
+```
+
+See [Stock Prism build and preflight](docs/stock-forward-turn.md) for the CPU reproduction, verified draw stages, and remaining hardware work.
 
 - [Method, architecture, and development history](docs/method.md)
 - [Autonomous controller experiment](docs/autoplay.md)

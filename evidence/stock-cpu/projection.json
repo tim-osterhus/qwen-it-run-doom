@@ -1,0 +1,144 @@
+{
+  "schema": "qwen-it-run-doom.cpu-projection-build.v1",
+  "runtime_target": "stock Prism b12128",
+  "scope": "two pinned post-tic cameras and all WAD projection operands for their tiles",
+  "stock_execution_verified": false,
+  "frames": [
+    {
+      "frame": 1021,
+      "command_hex": "32000000",
+      "cpu_poststate_sha256": "3e0a0224bceb82f3c91f654fea1dd98fc7d2ce16b13aaa76208119203c38b675",
+      "camera": {
+        "x": -33484461,
+        "y": -29179036,
+        "angle": 2801795072,
+        "pitch": 0,
+        "fixedcolormap": 0,
+        "viewz": 2450000,
+        "extralight": 0
+      },
+      "domain": {
+        "x": [
+          -33488896,
+          -33423360
+        ],
+        "y": [
+          -29229056,
+          -29163520
+        ],
+        "angle": [
+          2801795072,
+          2835349504
+        ]
+      },
+      "camera_signed_top_bytes": [
+        -2,
+        -2
+      ],
+      "wall_points_and_box_corners": 290,
+      "screen_windows": 358,
+      "legacy_denominator_max": 559104,
+      "tile_denominator_max": 614144,
+      "pose_denominator_max": 614126,
+      "cpu_rounding_orders": 2,
+      "corrupt_signed_byte_rejected_by_ffn": true,
+      "outside_tile_rejected": true,
+      "positions": {
+        "slope": 266,
+        "atan": 302,
+        "screen": 216
+      },
+      "files_sha256": {
+        "atan.cpu-outputs.f16": "5bd53ead8edae4224c0aec581031f7a42ef9a91ea53c279827b99d895f95fc65",
+        "atan.inputs.f32": "f79ac7b5f3270ef66b5d099a0a0881a183afdede61033bde0e94a8120b6fbaa5",
+        "cpu-screen-bank.json": "f3a91dd316b8179eb4c4c7700cc688ee07546ae0e4deba1dd544e847d37ce77b",
+        "screen-options.json": "c6a029dd4dacbb974155e03d1f412a1a72f67acbfd975d0f0b3457fff460b18f",
+        "screen.cpu-outputs.f16": "604c2d92e92612d6b85030ee6ffcf57108e6b57956725b3fb927267b3769cbac",
+        "screen.inputs.f32": "ee2600acfbb852f7277b4f4727686601af06ea8bed872ec248ba573641140d93",
+        "slope.cpu-outputs.f16": "5694208da215ffa173164716da13ed41ef63225daaa871d7490df84a47f597e8",
+        "slope.inputs.f32": "201ca66a5701b9c29a0d7a6fb7315368dc2c5da236614bc80172a6266f161bf7",
+        "wad-points.bin": "a97f1d2ede478158d67acd3e56307ea48c8740a400a33a1f0742e578e7a169b0",
+        "wad-program.bin": "36a54ccb96006f1e51fba7deb9f918b29a2be8a59e561e96d766c65d9d9e69a8"
+      }
+    },
+    {
+      "frame": 1022,
+      "command_hex": "00000500",
+      "cpu_poststate_sha256": "b1875f6a02831368a0ac6b59e83a6a9a5904e32021375c3e729f76a53c4ba7ac",
+      "camera": {
+        "x": -33817888,
+        "y": -29572632,
+        "angle": 2885681152,
+        "pitch": 0,
+        "fixedcolormap": 0,
+        "viewz": 2608472,
+        "extralight": 0
+      },
+      "domain": {
+        "x": [
+          -33882112,
+          -33816576
+        ],
+        "y": [
+          -29622272,
+          -29556736
+        ],
+        "angle": [
+          2885681152,
+          2919235584
+        ]
+      },
+      "camera_signed_top_bytes": [
+        -3,
+        -2
+      ],
+      "wall_points_and_box_corners": 229,
+      "screen_windows": 287,
+      "legacy_denominator_max": 559104,
+      "tile_denominator_max": 615680,
+      "pose_denominator_max": 615429,
+      "cpu_rounding_orders": 2,
+      "corrupt_signed_byte_rejected_by_ffn": true,
+      "outside_tile_rejected": true,
+      "positions": {
+        "slope": 209,
+        "atan": 246,
+        "screen": 180
+      },
+      "files_sha256": {
+        "atan.cpu-outputs.f16": "4ed0e87014bce1a78ffc7ead2e76fb4dd2d5ef059cf98b4dc7dea9b597fd2393",
+        "atan.inputs.f32": "eb2acf130ca90f2e3e4a1fa91ba2c2c46c083ae914d47921c78b789c9960fa14",
+        "cpu-screen-bank.json": "3a6ada5a3859c0c9a5ef8dcd664dfb07d385a9d2a3d4d5341c971b4c1ddcdff2",
+        "screen-options.json": "55bc98277524b01f4bcb8abab3c0e62ab81c34457bd5e1d2a3e41ba00c5cf892",
+        "screen.cpu-outputs.f16": "0c9d262dceb3e2b9696e62541d185976a2f642dc9e3bae99e5daa25086c00c8f",
+        "screen.inputs.f32": "e71b84fd1e1c4bd5d189c130b8b4dcf8043a16487350ac43161abe9dbb29ec5a",
+        "slope.cpu-outputs.f16": "17d0c20b7d985a5ba39707634c29b5769c262bbe29592d859826c9746def1539",
+        "slope.inputs.f32": "c531614afbe6cee0d7a8b3a960e529469ceaaecdd29662ac69860e2545229381",
+        "wad-points.bin": "f8621f7d73bac2978bab4360b519c4dc42717aea0eb9eb8872a55e63c057e831",
+        "wad-program.bin": "3b2a8ba2d1173fdfe896f9c5624c6e3bdc999ec2e1c011dd175c932938a62b85"
+      }
+    }
+  ],
+  "stages": {
+    "slope-screen": {
+      "ffn_rows": 9116,
+      "ffn_capacity": 9216,
+      "row_sha256": "13f5fe8745ab332c67dbcbf8a07110f9f4e8c2e5aedfe8f7ef8b8b6be29b5a9a",
+      "register_pairs": 981
+    },
+    "atan": {
+      "ffn_rows": 2533,
+      "ffn_capacity": 9216,
+      "row_sha256": "4f3f1faa688d333253b15e56a786b9c9d8a4e2226c0282c019a5e29b63cbd548",
+      "raw_work_lane_pairs": 449
+    }
+  },
+  "files_sha256": {
+    "atan.abi.json": "444156543d7ad61f7768814996809d29b131b9d5d4f7032da98cc5c09e16a78f",
+    "atan.rows.json": "2998c0f29e32b9cefb6c0f566c837b3437a918a3a63f02a0f87f351cc712b04d",
+    "atan.seeds.f32": "505aa25257816b00ff89c60c4d9a7283714de578d1e1311e6c1c14e93d287457",
+    "slope-screen.abi.json": "ab5acdabd49cac94bb83e14379bc7472cbc7e3be7973b28bd13d9875012bb48a",
+    "slope-screen.rows.json": "ced03a144370450dc3e8da78e7dc70cfbd3dcacf113d6101fcdc8f6ff5657536"
+  },
+  "atan_min_f16_selection_margin": 255.9375
+}

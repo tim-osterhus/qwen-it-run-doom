@@ -1,0 +1,100 @@
+{
+  "schema": "qwen-it-run-doom.cpu-plane-build.v1",
+  "runtime_target": "stock Prism b12128",
+  "plane_ingress": "source-based CPU traversal, clipping, and plane sweep",
+  "stock_execution_verified": false,
+  "frames": [
+    {
+      "frame": 1021,
+      "cpu_poststate_sha256": "3e0a0224bceb82f3c91f654fea1dd98fc7d2ce16b13aaa76208119203c38b675",
+      "yaw_band": [
+        5344,
+        5408
+      ],
+      "ray_gap_max": 7864320,
+      "max_observed_ray_gap": 7561808,
+      "ray_keys": 22,
+      "draws": 179,
+      "cpu_rounding_orders": 2,
+      "earlier_gap_rejected": false,
+      "rays_beyond_earlier_gap": [],
+      "widened_ray_arithmetic": null,
+      "stages": {
+        "rays": {
+          "ffn_rows": 3208,
+          "row_sha256": "99e72bc2da71b3804347318bb862f66c39db26e8b75f6ed7d7663250fd9a4e28",
+          "batches": 6,
+          "positions": 300
+        },
+        "writer": {
+          "ffn_rows": 3514,
+          "row_sha256": "24c94e140789cdde273f88145b605a54d21f5af9cba8f377a071b34136a3d5fc",
+          "batches": 18,
+          "positions": 198
+        }
+      },
+      "files_sha256": {
+        "cpu-plane-draws.json": "4a85386e3dcc8f3b8607b96522df913d6df5d11f463918f192269c5cec49205a",
+        "rays.abi.json": "463ba49fa26b85821955a2156d239137705113cc61dedb03e5d51b92f0eff232",
+        "rays.cpu-outputs.f16": "00c3db0e5934c740b75a88caa1ddd30af15bc478f3d0a7c4742894c43a578831",
+        "rays.inputs.f32": "34975dc6b3a5e042c3a86cb037435adbe8604ccaaff56084a1e6842df97fcc79",
+        "rays.rows.json": "f03183ea242b2b96ad2bc85d89fb471a0fe06ae1f593f5b9410f3cfbd70b2c8b",
+        "writer.abi.json": "99932b2e3c40d6f01465a1547195096f3aff6a1dd95ec2d564da950cec5f560d",
+        "writer.cpu-outputs.f16": "297cf601f5a6355bcd6330c939dacef5b0138e026a1092664156a6a2f501e127",
+        "writer.inputs.f32": "c86ccaebc2a4f9254da4c86fcec3cf4c991c4d2087e51bd8f761199c80be2640",
+        "writer.rows.json": "f0ac4ae57d9acdcf359fdd04fe20531e18be9f6b03228312e9a30f60681d53bc"
+      },
+      "all_draws_matched_native": true
+    },
+    {
+      "frame": 1022,
+      "cpu_poststate_sha256": "b1875f6a02831368a0ac6b59e83a6a9a5904e32021375c3e729f76a53c4ba7ac",
+      "yaw_band": [
+        5504,
+        5568
+      ],
+      "ray_gap_max": 9437184,
+      "max_observed_ray_gap": 9424216,
+      "ray_keys": 24,
+      "draws": 193,
+      "cpu_rounding_orders": 2,
+      "earlier_gap_rejected": true,
+      "rays_beyond_earlier_gap": [
+        [
+          9424216,
+          34
+        ]
+      ],
+      "widened_ray_arithmetic": {
+        "exact_pairs_both_orders": 144,
+        "rejected_input_controls": 3
+      },
+      "stages": {
+        "rays": {
+          "ffn_rows": 3208,
+          "row_sha256": "ae2e93d7744cf0ac590269015eb3be610f2411bedf5d3fdd7201513d8a48f818",
+          "batches": 6,
+          "positions": 300
+        },
+        "writer": {
+          "ffn_rows": 3514,
+          "row_sha256": "24c94e140789cdde273f88145b605a54d21f5af9cba8f377a071b34136a3d5fc",
+          "batches": 20,
+          "positions": 220
+        }
+      },
+      "files_sha256": {
+        "cpu-plane-draws.json": "649d52f0a8841d42b34c1b8081cf9f0f4185135a49c3c8f382739602e5ce6f24",
+        "rays.abi.json": "ccdb040b9038237eb668814d5b41915b88394701e3cc2b21381a01aa10f38d52",
+        "rays.cpu-outputs.f16": "f78b1b11695e22f611765475c1d271111a77edf51acec8f04c95e011285fa8cc",
+        "rays.inputs.f32": "64433c6a0b3f93bf2ebcaf59254fdb36d28b1c72926dde878f3aa8209c424f59",
+        "rays.rows.json": "88ef25f4709980bc03b63e2695319eb0596b59bf80c8834e73af82efd021696f",
+        "writer.abi.json": "99932b2e3c40d6f01465a1547195096f3aff6a1dd95ec2d564da950cec5f560d",
+        "writer.cpu-outputs.f16": "8f12b3eba9fa7d0bc6bf6648e2468846ed394b6c1d96634e26adfa75758f0f85",
+        "writer.inputs.f32": "6b78f2f17b09a03a8c2a6d0c00de504bc3c3a599442ced78d0b76054726ae0c2",
+        "writer.rows.json": "f0ac4ae57d9acdcf359fdd04fe20531e18be9f6b03228312e9a30f60681d53bc"
+      },
+      "all_draws_matched_native": true
+    }
+  ]
+}

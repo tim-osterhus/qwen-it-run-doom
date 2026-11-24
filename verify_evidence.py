@@ -10,6 +10,7 @@ import struct
 EVIDENCE = Path(__file__).resolve().parent / "evidence"
 PIXELS = 80 * 50
 STORE = struct.Struct("<HHB")
+DRAW_SHAPE = ("address", "stride", "length", "flags", "step_x", "step_y", "texheight")
 
 
 def require(condition, message):
@@ -40,6 +41,52 @@ def native_tics(trace):
 def one(rows, tag):
     fields, = [row[1:] for row in rows if row[0] == tag]
     return fields
+
+
+def canonical_draw(draw):
+    common = ("path", "kind", *DRAW_SHAPE)
+    if draw["kind"] == "fill":
+        fields = {key: draw[key] for key in (*common, "color")}
+    else:
+        names = (*common, "asset_kind", "asset_id", "source_base", "colormap", "translation", "fraction")
+        draw = {"translation": -1} | draw
+        bank = draw.get("map_index", -1 if draw["colormap"] < 0 else draw.get("colormap_set", 0))
+        require(draw["colormap"] < 0 or draw.get("colormap_set", bank) == bank, "Conflicting draw palette banks")
+        fields = {key: draw[key] for key in names} | {"map_index": bank}
+    for key, value in fields.items():
+        if key == "fraction":
+            require(type(value) is list and len(value) == 2 and all(type(word) is int for word in value),
+                    "Draw fraction must contain two integer words")
+        elif key in ("path", "kind", "asset_kind"):
+            require(type(value) is str, f"Draw {key} must be text")
+        else:
+            require(type(value) is int, f"Draw {key} must be an integer")
+    return fields
+
+
+def native_draws(rows):
+    draws = {}
+    for tag, *fields in rows:
+        if tag == "RF_D":
+            number, path, kind, *words = fields
+            run = int(number)
+            require(run == len(draws) + 1, "Native draw identifiers are out of order")
+            draws[run] = {"path": path, "kind": kind} | dict(zip(DRAW_SHAPE, map(int, words), strict=True))
+        elif tag == "RJ_D":
+            number, kind, asset, base, bank, light, translation, x, y = fields
+            draws[int(number)].update(asset_kind=kind, asset_id=int(asset), source_base=int(base), map_index=int(bank),
+                                      colormap=int(light), translation=int(translation), fraction=[int(x), int(y)])
+        elif tag == "RJ_F":
+            number, color = map(int, fields)
+            draws[number]["color"] = color
+    return draws.values()
+
+
+def verify_draws(candidate, rows, tic):
+    expected = native_draws(rows)
+    require(len(candidate) == len(expected), f"Tic {tic} native draw count differs")
+    for index, (actual, native) in enumerate(zip(candidate, expected, strict=True), 1):
+        require(canonical_draw(actual) == canonical_draw(native), f"Tic {tic} native draw {index} differs")
 
 
 def store_order(stores):
@@ -81,6 +128,7 @@ def verify_tic(root, receipt, rows, parent):
     render = receipt["render"]
     draws = json.loads(pinned(root / f"{tic}-draws.json", render["draws_sha256"]))
     require(len(draws) == render["draws"], f"Tic {tic} draw count differs")
+    verify_draws(draws, rows, tic)
     raw_stores = pinned(root / f"{tic}-stores.bin", render["stores_sha256"])
     stores = list(STORE.iter_unpack(raw_stores))
     native = [(int(row[1]), int(row[3]), int(row[4])) for row in rows if row[0] == "RF_W" and row[5] == "-1"]
@@ -116,4 +164,4 @@ def verify(root=EVIDENCE):
 
 if __name__ == "__main__":
     for tic in verify():
-        print(f"Tic {tic}: verified CPU carry, thinker and RNG order, and {PIXELS} indexed pixels")
+        print(f"Tic {tic}: verified CPU carry, thinker and RNG order, draw stream, and {PIXELS} indexed pixels")

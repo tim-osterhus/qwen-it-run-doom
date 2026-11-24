@@ -1,0 +1,101 @@
+{
+  "schema": "qwen-it-run-doom.cpu-geometry-build.v1",
+  "runtime_target": "stock Prism b12128",
+  "stock_execution_verified": false,
+  "frames": [
+    {
+      "frame": 1021,
+      "command_hex": "32000000",
+      "cpu_poststate_sha256": "3e0a0224bceb82f3c91f654fea1dd98fc7d2ce16b13aaa76208119203c38b675",
+      "camera": {
+        "x": -33484461,
+        "y": -29179036,
+        "angle": 2801795072,
+        "pitch": 0,
+        "fixedcolormap": 0,
+        "viewz": 2450000,
+        "extralight": 0
+      },
+      "distance_segments": 158,
+      "scale_cells": 846,
+      "restoring_division_cells": 3,
+      "cpu_rounding_orders": 2,
+      "corrupted_scale_rejected": true,
+      "stages": {
+        "distance": {
+          "positions": 130,
+          "ffn_rows": 6345,
+          "row_sha256": "5a984b5d7db5eff3a3feb86fafe9e73309b0875af546caa133fadc8c5be73470"
+        },
+        "scale": {
+          "positions": 1302,
+          "ffn_rows": 7708,
+          "row_sha256": "7f2849b2285431dd3f4b6ae839e7425a281d045ceea873798f5a7933c754c1f4"
+        }
+      },
+      "files_sha256": {
+        "admission.json": "3b589073cf103a7dbe6c2cacc2ea6365f7f6091b7fba52f0a943da9e976a70e7",
+        "cpu-scale-bank.bin": "e720f35957cbb86546e1f095b80d18966b25e7567d47cec6ef7d0ef0be4a0a55",
+        "cpu-wall-basis.bin": "42f9e182ca80322fa583350d41c27821c5a945c7375a29a3c20247619763feb6",
+        "distance.abi.json": "08cd0ea2390ddb5e9aa744ced94b4cbd4bec58cc3b617494ad69a96ae29e2be2",
+        "distance.entries.bin": "62ee71d124973cc9d13a3616f91deca3babb927ff4928eb4367a826a00ccaf8f",
+        "distance.entries.json": "5a27fd800eedcb5baf16446a04fa2971eacc32427e8af5c3a9f78805be108ef0",
+        "distance.rows.json": "9bdbd1fb93dcbfcf7207a057b723ba4cd27f277865de5261178399b9d0db20d9",
+        "distance.seeds.bin": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+        "scale.abi.json": "73ce61fcd946772f7ccfcd5070538d9d82f1fb957e7169d24aed957fb5a629f1",
+        "scale.entries.bin": "adebe34dea17b7515460a13c314b9dc10d864ca9035425f733eaf4f4c78ae8d2",
+        "scale.entries.json": "2c97f974836faee0aa2c68b0328d716059cea7dbd5510c77115bb50cf9226664",
+        "scale.rows.json": "f48456332778f8d126e76d77581f0a048836ed9d0cbd17b72f97c3e440bb2bde",
+        "scale.seeds.bin": "ca74e3d7ba297c5ae568bc60c9d7471e835acd8d57c58c17ecc87c5cdf036a82",
+        "wad-program.bin": "36a54ccb96006f1e51fba7deb9f918b29a2be8a59e561e96d766c65d9d9e69a8"
+      }
+    },
+    {
+      "frame": 1022,
+      "command_hex": "00000500",
+      "cpu_poststate_sha256": "b1875f6a02831368a0ac6b59e83a6a9a5904e32021375c3e729f76a53c4ba7ac",
+      "camera": {
+        "x": -33817888,
+        "y": -29572632,
+        "angle": 2885681152,
+        "pitch": 0,
+        "fixedcolormap": 0,
+        "viewz": 2608472,
+        "extralight": 0
+      },
+      "distance_segments": 135,
+      "scale_cells": 860,
+      "restoring_division_cells": 2,
+      "cpu_rounding_orders": 2,
+      "corrupted_scale_rejected": true,
+      "stages": {
+        "distance": {
+          "positions": 93,
+          "ffn_rows": 6345,
+          "row_sha256": "0148a5127f8837f00b3af002206297ef31b9b8ec809d3a73f897e742bca7d8bc"
+        },
+        "scale": {
+          "positions": 1319,
+          "ffn_rows": 7708,
+          "row_sha256": "be532cea6ae00c586edd98ecfbb7de36c235c06fdb313bf2ac8b4c6132aaaf34"
+        }
+      },
+      "files_sha256": {
+        "admission.json": "2426c99b92ac80514966250bad620d353413050b63e12902f81f36a368fc2a95",
+        "cpu-scale-bank.bin": "5b171120ac8ce5716a0a6c75c1e5674edf0f14ff1bce6de2b536e003b9a9ab9f",
+        "cpu-wall-basis.bin": "2c998e34afbba87e46ff9f4fcc49e4672b482f414afc8b88e7b2ab0c3dd46b8d",
+        "distance.abi.json": "5ac3096e61269c95b8802bad732f0b8f4134a697818915fa4982c0be735869f3",
+        "distance.entries.bin": "3b0d48661611f1a93a21ef35d4455eb4f76c18c969ca2566d256ecf4df08a568",
+        "distance.entries.json": "2be8671c4e2b28ff1d09586988666b0413f787cbc94ddfa1df82ecef3b6c2d57",
+        "distance.rows.json": "8ea4ecf8150108e445cdf3ad72fff4bb543e554da5a95c79c85755e4d4625c4d",
+        "distance.seeds.bin": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+        "scale.abi.json": "9c03f69914c2e0160ad167701a4c0e3114e6f24744d4ed92fe6049f6dbd99d8b",
+        "scale.entries.bin": "997bb046d5e2c13d1c40f58751c355e81ac750a1c0b952da370ec9bdd29d3840",
+        "scale.entries.json": "0e9f0bdff570b3a8f68626858c2fa5ebf9d512b0ce893cf547c3034b62e15fc8",
+        "scale.rows.json": "62ab2c342fab7beef21d00dafc3562e266cccc30c5773bd1650a69545d2f7888",
+        "scale.seeds.bin": "ca74e3d7ba297c5ae568bc60c9d7471e835acd8d57c58c17ecc87c5cdf036a82",
+        "wad-program.bin": "3b2a8ba2d1173fdfe896f9c5624c6e3bdc999ec2e1c011dd175c932938a62b85"
+      }
+    }
+  ]
+}

@@ -1,0 +1,200 @@
+{
+  "frame": 1020,
+  "command_hex": "00000000",
+  "player_motion": {
+    "x": -33116542,
+    "y": -28744724,
+    "z": 0,
+    "momx": -308989,
+    "momy": -350569,
+    "momz": 0,
+    "angle": 2801795072,
+    "viewz": 2329338
+  },
+  "rng_draws": 5,
+  "candidate_rng_event_order_compared": true,
+  "candidate_rng_event_source": "live ticker journal",
+  "native_hidden_state": {
+    "tick-before": {
+      "face_compared": true,
+      "deathmatch_compared": true,
+      "respawn_queue_compared": false,
+      "native_queue": {
+        "head": 6,
+        "tail": 0,
+        "capacity": 128,
+        "queued": 6,
+        "oldest_queued_leveltime": 46,
+        "items": [
+          {
+            "slot": 0,
+            "x": 1040,
+            "y": -1760,
+            "angle": 90,
+            "type": 2008,
+            "options": 7,
+            "leveltime": 46
+          },
+          {
+            "slot": 1,
+            "x": 1088,
+            "y": -1808,
+            "angle": 90,
+            "type": 2001,
+            "options": 7,
+            "leveltime": 50
+          },
+          {
+            "slot": 2,
+            "x": 1120,
+            "y": -1344,
+            "angle": 270,
+            "type": 2007,
+            "options": 7,
+            "leveltime": 367
+          },
+          {
+            "slot": 3,
+            "x": 1088,
+            "y": -1376,
+            "angle": 270,
+            "type": 2008,
+            "options": 7,
+            "leveltime": 375
+          },
+          {
+            "slot": 4,
+            "x": 1056,
+            "y": -1344,
+            "angle": 270,
+            "type": 2007,
+            "options": 7,
+            "leveltime": 395
+          },
+          {
+            "slot": 5,
+            "x": 544,
+            "y": -1056,
+            "angle": 270,
+            "type": 2011,
+            "options": 7,
+            "leveltime": 455
+          }
+        ]
+      }
+    },
+    "tick-after": {
+      "face_compared": true,
+      "deathmatch_compared": true,
+      "respawn_queue_compared": false,
+      "native_queue": {
+        "head": 6,
+        "tail": 0,
+        "capacity": 128,
+        "queued": 6,
+        "oldest_queued_leveltime": 46,
+        "items": [
+          {
+            "slot": 0,
+            "x": 1040,
+            "y": -1760,
+            "angle": 90,
+            "type": 2008,
+            "options": 7,
+            "leveltime": 46
+          },
+          {
+            "slot": 1,
+            "x": 1088,
+            "y": -1808,
+            "angle": 90,
+            "type": 2001,
+            "options": 7,
+            "leveltime": 50
+          },
+          {
+            "slot": 2,
+            "x": 1120,
+            "y": -1344,
+            "angle": 270,
+            "type": 2007,
+            "options": 7,
+            "leveltime": 367
+          },
+          {
+            "slot": 3,
+            "x": 1088,
+            "y": -1376,
+            "angle": 270,
+            "type": 2008,
+            "options": 7,
+            "leveltime": 375
+          },
+          {
+            "slot": 4,
+            "x": 1056,
+            "y": -1344,
+            "angle": 270,
+            "type": 2007,
+            "options": 7,
+            "leveltime": 395
+          },
+          {
+            "slot": 5,
+            "x": 544,
+            "y": -1056,
+            "angle": 270,
+            "type": 2011,
+            "options": 7,
+            "leveltime": 455
+          }
+        ]
+      }
+    }
+  },
+  "state": {
+    "typed_world": [
+      "map",
+      "player",
+      "sentinel",
+      "thinkers",
+      "block_heads",
+      "sectors",
+      "sides"
+    ],
+    "gameplay_clocks": true,
+    "demo": true,
+    "scratch": true,
+    "line_stamps": true,
+    "tail": true,
+    "rng_carry": true
+  },
+  "order": {
+    "thinker_dispatches": 329,
+    "actor_entries": 35,
+    "ordered_callbacks": 18,
+    "psprite_entries": 1,
+    "psprite_callbacks": 1,
+    "dispatch_order_sha256": "b8a67a2f8887b3baa67171c3bd04d834ea6b6ef9485ed528434ebd3cd621bbe1"
+  },
+  "render": {
+    "draws": 435,
+    "stores": 4878,
+    "ordered_destinations": 4000,
+    "indexed_bytes": 4000,
+    "draws_sha256": "32f130516d10b0ac7e1bb7535810a55e6f29af14f94cd58441199e08f9f33d82",
+    "stores_sha256": "c360b3c20b83481c5155ecdfe1c125a2cc0233e6c98c8a5f8e6b4a08e6c0fb6c",
+    "indexed_sha256": "13e6a9161d595deb96503522a41d133852d356ef680ec97cb06af2085f618507"
+  },
+  "prestate_sha256": "71c2197939c105b0b05124eb09e21d798e78b89f527fe4576f39e06cd7a248cd",
+  "poststate_sha256": "4cd82e3343abef3036bf8b7099b1fa90444aa0bd48084196887a3a50c154a066",
+  "ticker_sha256": "63722127d9a117b92a0d3df7604b4d8c6d9d76a2167f7651640f950774356360",
+  "render_bound_ticker_sha256": "23c2aac0109081a088e2dfe3688dac8727cc03ddcd26a1bf420105b8edfa7a3d",
+  "player_sha256": "028594b225a317e71b459a6656706e498518859b4d4513a3793ce78ec7943d8f",
+  "command_kv_sha256": "1feea54f8e255fc35ee26c5d9f0f9fda7ad3518b2da5e0cb7799e65c9a90a86f",
+  "stock_frame_sha256": "f17cfd162373c26427e148d627eff37cf1f3a7abdd0b2de759c81fd272bfd67b",
+  "start_sha256": "b0e64e2752a4a914fc65ac696ee8b8bdd17cb341d7672c81af1c437cabce3e07",
+  "wall_seconds": 76.18860090000001,
+  "positions": 12669,
+  "stock_plan_sha256": "fc04a8ac243b50a4e6d67096ac5ed9214053589c6aea87781d5f82a937d4a65b"
+}

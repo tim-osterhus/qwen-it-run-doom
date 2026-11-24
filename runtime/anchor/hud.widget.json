@@ -1,0 +1,16 @@
+{
+  "source_sha256": "10969fb3796eab6c440388904853ea184ebf4871a45fda9ce42c0054652ca0d2",
+  "wad_sha256": "84c3a912f2973892a8025d09d65f5053b1ee2304968a5a172526d683a185b885",
+  "support_wad_sha256": "29e6e18023cf39319f9984107f5f0f796b2593b1c3a55fc79adf3ae12498a6ce",
+  "capture": "LAYER_HUD_PRE 999 83 1 1 0 0 6 5069636b656420757020616e20616d6d6f20636c69702e",
+  "gametic": 1019,
+  "message_counter": 62,
+  "visible": true,
+  "lines": 1,
+  "x": 0,
+  "y": 0,
+  "color": 6,
+  "text_hex": "5069636b656420757020616e20616d6d6f20636c69702e",
+  "carried_text_sha256": "c91207d04b9a5714e7e945e3fdb8e0930347de7a86c1e344222008bb997f4d32",
+  "stock_clock_sha256": "1256fb4743d7a548cbcbdb733ece95248e5b64cc6836236e39cd92671eb8b636"
+}

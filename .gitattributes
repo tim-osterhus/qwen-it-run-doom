@@ -4,3 +4,4 @@
 *.png binary
 evidence/*.json -text
 evidence/**/*.json -text
+runtime/anchor/*.json -text

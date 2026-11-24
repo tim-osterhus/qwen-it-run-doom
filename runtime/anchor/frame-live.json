@@ -1,0 +1,138 @@
+{
+  "frame": 1020,
+  "prestate_sha256": "71c2197939c105b0b05124eb09e21d798e78b89f527fe4576f39e06cd7a248cd",
+  "command_start_ns": 1956146839889800,
+  "player_launch_ns": 1956148444201200,
+  "publication_ns": 1956223028490700,
+  "wall_seconds": 76.18860090000001,
+  "charged_positions": 12669,
+  "seconds_limit": 90,
+  "position_limit": 20000,
+  "within_limits": true,
+  "player_positions": 336,
+  "post_player_positions": {
+    "thinker": 235,
+    "look": 156,
+    "thinker_resume": 48,
+    "reaction": 4,
+    "trial_late": 168,
+    "rng": 153,
+    "controller": 36,
+    "trial": 56,
+    "strobe": 5,
+    "clock": 4,
+    "look_address": 72,
+    "status_face": 6
+  },
+  "renderer_positions": {
+    "projection": 800,
+    "screen_layers": 292,
+    "wall_basis_and_scale": 1506,
+    "dispatch_positions": 696,
+    "clip_positions": 1410,
+    "wall_draws": 1980,
+    "silhouette": 56,
+    "masked_columns": 164,
+    "plane_draws": 2175,
+    "actor_projection": 616,
+    "world_order": 258,
+    "sprite_columns": 98,
+    "overlay_posts": 242,
+    "sampling": 1097
+  },
+  "indexed_sha256": "13e6a9161d595deb96503522a41d133852d356ef680ec97cb06af2085f618507",
+  "previous_frames": [
+    [
+      1000,
+      "bca32ea6f41d0470e088991a8346eca855f29a2bf865db162727fedbecb99373"
+    ],
+    [
+      1001,
+      "3ef3141a37eaaf645df3eeab51fcc4ef151ae994d99e989fdf1d9e784ee6d16a"
+    ],
+    [
+      1002,
+      "11d25663bbcf1e449487cfabfbd66ca6fac85e4ec032431a666464b290875b7b"
+    ],
+    [
+      1003,
+      "aa5feb07938d45a486cbea2d2049091d030904fbbd49dc93f100d57f0899438f"
+    ],
+    [
+      1004,
+      "ba5c873ef62427d25c9082e4311b9eec33e59ff65a01ada68fc3da16bad6bccc"
+    ],
+    [
+      1005,
+      "82e4afc7537ce5e90480e97ac8a7b1b489f664dee2333a450b3f84a7d91fc3c2"
+    ],
+    [
+      1006,
+      "a3109849efa5bc6067862ba742c10637433b154ce4a8987c6d602f64d869fab4"
+    ],
+    [
+      1007,
+      "66886963a29f4286067ba8411b64b4bec1a123541558d0350026e0eed2aa6f93"
+    ],
+    [
+      1008,
+      "dc61306b6f5e4d15b834050b22ff62e49b617150a18cfc05466d0d32160d09a2"
+    ],
+    [
+      1009,
+      "f6213683dd8250abfb6f34c8141c8e6487b2736a7eb1fd62af243b18974ce061"
+    ],
+    [
+      1010,
+      "339d962f76b34996805e87f8c969f2641f3f0196bbf793fcc3c1a17d9ff8f227"
+    ],
+    [
+      1011,
+      "3d025b10039ed3ebccc329638926d587480c5b5204aa9c280b3d2cc147e4c89e"
+    ],
+    [
+      1012,
+      "d04d92ba3f4b6f8550984ac2245dd72055195a1075249f64a33bb78afd91ce4d"
+    ],
+    [
+      1013,
+      "7e24c7ca2fc95dc6f951d26a6854764252d0c1155a80a1490adba0e8384924ae"
+    ],
+    [
+      1014,
+      "b039cd8d320cc8a7f00f58a68eeadcae8b050f424988ef79dfbe7f3b53556f70"
+    ],
+    [
+      1015,
+      "9b113626f931dce69c858204570767770a237487fe505c3c48f2d2881f4a6dc7"
+    ],
+    [
+      1016,
+      "cf027900520177dd235f8ca4b4ad8d8ec3866ae7131ca6920cec0ddaf9208636"
+    ],
+    [
+      1017,
+      "a7981074e69749fa18ed5d3a49c209e904bf18a353956330a8838ec87adf32b1"
+    ],
+    [
+      1018,
+      "10a067bfbf22f4874a9790d713f5de38985d83a591a9b28233b01484a019fa5f"
+    ],
+    [
+      1019,
+      "a86910c2d9830d9414ef8761842e16adeaf18ae1bd568c16d5342575ccaad2b7"
+    ]
+  ],
+  "visible_history_sha256": "30c19b1d838e84c65719f5e7a1836627d572ddc9be95cff73b0a7baf8d3de8aa",
+  "ticker_receipt_sha256": "23c2aac0109081a088e2dfe3688dac8727cc03ddcd26a1bf420105b8edfa7a3d",
+  "sampler_timing_sha256": "94987dc88acc0b24641f644d2802d7ca41207f0496e42f3c8056c48e748bdde7",
+  "stock_plan_sha256": "fc04a8ac243b50a4e6d67096ac5ed9214053589c6aea87781d5f82a937d4a65b",
+  "player_language": {
+    "candidate_sha256": "170f5f499219edfea1b0e81aedf4ac77ecb7b6f776e6fb0aa57c122369944d81",
+    "epoch": 1020,
+    "history_sha256": "5f36ccf71bc9a1eb6d27576a776430d6ec8622969e33ce874a60e7a8018c026d",
+    "original_sha256": "4617fa1f9e8ddb5e0168ab3265c54e0198f6c53caf98d961775c63f956f1522c",
+    "player_camera_receipt_sha256": "028594b225a317e71b459a6656706e498518859b4d4513a3793ce78ec7943d8f",
+    "untouched_language_handoff": true
+  }
+}

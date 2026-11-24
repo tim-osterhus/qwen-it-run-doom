@@ -1,0 +1,420 @@
+{
+  "controls": {
+    "backward-turn": {
+      "different_pixels": 1988,
+      "indexed_sha256": "e87f6765a966e2e10ae240df889eedb3a23a1e1c38cf95af7d4fac3c417e12f7"
+    },
+    "forward-coast": {
+      "different_pixels": 2861,
+      "indexed_sha256": "8d4e0fb32fdea3ee72aa298739bed3d6c9911076555bc3f50b4896924ec33a11"
+    }
+  },
+  "frames": [
+    {
+      "canonical_draws_sha256": "e34075208f06af2f9d75c58d2ba5fb907551e4b06640efcc520aee8166e88c64",
+      "command_hex": "32000000",
+      "draws_by_path": {
+        "demo-progress": 6,
+        "floor": 99,
+        "hud": 41,
+        "masked-wall": 53,
+        "sky": 80,
+        "wall": 109,
+        "weapon": 13,
+        "world-sprite": 42
+      },
+      "frame": 1021,
+      "native": {
+        "draws": 443,
+        "indexed_bytes": 4000,
+        "indexed_sha256": "61bff701efb5221d7cb6b89ee36514faa19a5ce1420a3fde6e3ea735a76713df",
+        "ordered_destinations": 4000,
+        "stores": 5012,
+        "stores_sha256": "64e218318275c57653234628d3b590a9bbefbec91d30e3edcfea47941e6fbfcf"
+      },
+      "poststate_sha256": "3e0a0224bceb82f3c91f654fea1dd98fc7d2ce16b13aaa76208119203c38b675",
+      "stages": {
+        "geometry": {
+          "input_sha256": {
+            "admission.json": "3b589073cf103a7dbe6c2cacc2ea6365f7f6091b7fba52f0a943da9e976a70e7",
+            "cpu-scale-bank.bin": "e720f35957cbb86546e1f095b80d18966b25e7567d47cec6ef7d0ef0be4a0a55",
+            "cpu-wall-basis.bin": "42f9e182ca80322fa583350d41c27821c5a945c7375a29a3c20247619763feb6",
+            "distance.abi.json": "08cd0ea2390ddb5e9aa744ced94b4cbd4bec58cc3b617494ad69a96ae29e2be2",
+            "distance.entries.bin": "62ee71d124973cc9d13a3616f91deca3babb927ff4928eb4367a826a00ccaf8f",
+            "distance.entries.json": "5a27fd800eedcb5baf16446a04fa2971eacc32427e8af5c3a9f78805be108ef0",
+            "distance.rows.json": "9bdbd1fb93dcbfcf7207a057b723ba4cd27f277865de5261178399b9d0db20d9",
+            "distance.seeds.bin": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+            "scale.abi.json": "73ce61fcd946772f7ccfcd5070538d9d82f1fb957e7169d24aed957fb5a629f1",
+            "scale.entries.bin": "adebe34dea17b7515460a13c314b9dc10d864ca9035425f733eaf4f4c78ae8d2",
+            "scale.entries.json": "2c97f974836faee0aa2c68b0328d716059cea7dbd5510c77115bb50cf9226664",
+            "scale.rows.json": "f48456332778f8d126e76d77581f0a048836ed9d0cbd17b72f97c3e440bb2bde",
+            "scale.seeds.bin": "ca74e3d7ba297c5ae568bc60c9d7471e835acd8d57c58c17ecc87c5cdf036a82",
+            "wad-program.bin": "36a54ccb96006f1e51fba7deb9f918b29a2be8a59e561e96d766c65d9d9e69a8"
+          },
+          "producer": "source-evaluated stock distance and scale circuits",
+          "stages": {
+            "distance": {
+              "ffn_rows": 6345,
+              "positions": 130,
+              "row_sha256": "5a984b5d7db5eff3a3feb86fafe9e73309b0875af546caa133fadc8c5be73470"
+            },
+            "scale": {
+              "ffn_rows": 7708,
+              "positions": 1302,
+              "row_sha256": "7f2849b2285431dd3f4b6ae839e7425a281d045ceea873798f5a7933c754c1f4"
+            }
+          }
+        },
+        "planes": {
+          "input_sha256": "4a85386e3dcc8f3b8607b96522df913d6df5d11f463918f192269c5cec49205a",
+          "producer": "source-evaluated stock ray and writer circuits from scalar spans",
+          "stages": {
+            "rays": {
+              "batches": 6,
+              "ffn_rows": 3208,
+              "positions": 300,
+              "row_sha256": "99e72bc2da71b3804347318bb862f66c39db26e8b75f6ed7d7663250fd9a4e28"
+            },
+            "writer": {
+              "batches": 18,
+              "ffn_rows": 3514,
+              "positions": 198,
+              "row_sha256": "24c94e140789cdde273f88145b605a54d21f5af9cba8f377a071b34136a3d5fc"
+            }
+          }
+        },
+        "sampler": {
+          "ffn_accumulation_orders": 2,
+          "journal_sha256": "485b20b3fcc15da28c526b2833eb5f999ed510e4b641dfa8e5d533fb8a6b7c4d",
+          "positions": 1142,
+          "seed_rows": 283
+        },
+        "screen": {
+          "calls": {
+            "character": 23,
+            "hud_posts": 19,
+            "progress": 1,
+            "weapon_columns": 2,
+            "weapon_posts": 3,
+            "weapon_slot": 2
+          },
+          "ffn_accumulation_orders": 2,
+          "ffn_rows": 4449,
+          "hud_requests": 41,
+          "hud_stores": 72,
+          "progress_requests": 6,
+          "progress_stores": 310,
+          "progress_width": 53,
+          "row_sha256": "85562d2c887080c4b1b89a5dd5ade7b32e3233c202e89566b8381b3468b58781",
+          "terminal_f16_sha256": "6f51617b07370bf6f6c6e6711acb8fc451a54b6e7195d3d82590bb48413ec55c",
+          "total_positions": 292,
+          "weapon_requests": 13,
+          "weapon_stores": 97
+        },
+        "walls": {
+          "producer": "source-based CPU BSP, clip, and wall descriptors"
+        },
+        "world": {
+          "actor_projection": {
+            "actor_culls": {
+              "0": 30,
+              "1": 20,
+              "2": 7,
+              "3": 24,
+              "4": 3
+            },
+            "ffn_rows": {
+              "aperture-steps": 7796,
+              "transform-rotation": 9119
+            },
+            "positions": 616,
+            "positions_by_route": {
+              "aperture": {
+                "actors": 57,
+                "charged_positions": 294,
+                "waves": 6
+              },
+              "rotation": {
+                "actors": 15,
+                "charged_positions": 16,
+                "waves": 1
+              },
+              "steps": {
+                "actors": 30,
+                "charged_positions": 204,
+                "waves": 4
+              },
+              "transform": {
+                "actors": 84,
+                "charged_positions": 102,
+                "waves": 6
+              }
+            },
+            "rotation_origin_shift_units": {
+              "x": 0,
+              "y": 0
+            },
+            "row_sha256": {
+              "aperture-steps": "998e661e805c1368ad9b1efa3750ac588abd6584d000b3ac232474038d16dd5f",
+              "transform-rotation": "c43ca56d61cde44c005384d294766fc388013d7ac9879dbb91d0b6b736648e82"
+            },
+            "terminal_f16_sha256": "ecba0cf6ff1c81f3e6b5722331a096784d75ce5336a7caec8f757b17059d38ce",
+            "yaw_band_fine": [
+              5312,
+              5376
+            ]
+          },
+          "ffn_accumulation_orders": 2,
+          "ingress": "Exact source BSP and clipped wall ranges rebuilt from the live post-tic state",
+          "masked_columns": {
+            "entries": 5,
+            "ffn_rows": 4332,
+            "positions": 164,
+            "row_sha256": "2cef3c341e37fdd8da0dd5b708d245d03ae954cf93bb48b2f93a15983f445de8",
+            "terminal_f16_sha256": "e03d5202e0a90a05ea03964962e77e5ac2c1fd6a4903cf23ada6dad5500c463d"
+          },
+          "order": {
+            "ffn_rows": 4231,
+            "positions": 264,
+            "positions_by_route": {
+              "branch": 42,
+              "clip": 12,
+              "range": 120,
+              "rank": 90
+            },
+            "row_sha256": "4383106d5da4e1b1426d8182f97995de9dc73b429bfa2bf1e0cc65369492a645",
+            "terminal_f16_sha256": "b6d80ba166e01be1cc909f7f9e64a3606629bda8e07ebf99ed1118829135f485"
+          },
+          "overlay_posts": {
+            "entries": 135,
+            "ffn_rows": 5329,
+            "positions": 264,
+            "row_sha256": "4695208c290c8b001f9e2ae1eff25d7efb3c205e7355e4763b7b0d8c3a87dd94",
+            "terminal_f16_sha256": "d7aa5939927a37315ecc8b15eaf5e04b4b24319223b9b2ad1246faa06bee585a"
+          },
+          "positions": 1469,
+          "silhouette": {
+            "ffn_rows": 2336,
+            "leaves": 45,
+            "positions": 56,
+            "results_sha256": "aef021c663921dcfa0facf6e88afd73cd5a8335351c6dc9278bfc4495cef7b13",
+            "row_sha256": "6165f923ae6f4ba16637afa907aad2e817c431d40a1a0dd024b6398e51ddea88",
+            "walls": 55
+          },
+          "sprite_columns": {
+            "entries": 115,
+            "ffn_rows": 5329,
+            "positions": 105,
+            "row_sha256": "4695208c290c8b001f9e2ae1eff25d7efb3c205e7355e4763b7b0d8c3a87dd94",
+            "terminal_f16_sha256": "228b34f9aab3332819ef8d8dcf5445e098a2f9c4bc9a1ae4675bbfce62eeb2ab"
+          }
+        }
+      }
+    },
+    {
+      "canonical_draws_sha256": "c60420e6843fcc284908b31e6f528167b8ba83a26b7c3649ab539e7b87178662",
+      "command_hex": "00000500",
+      "draws_by_path": {
+        "ceiling": 1,
+        "demo-progress": 6,
+        "floor": 116,
+        "hud": 41,
+        "masked-wall": 39,
+        "sky": 76,
+        "wall": 116,
+        "weapon": 13,
+        "world-sprite": 34
+      },
+      "frame": 1022,
+      "native": {
+        "draws": 442,
+        "indexed_bytes": 4000,
+        "indexed_sha256": "07c1d0f9b79243c7fdfe2acabecd9edbf37fb0f647bd819500d8463be6256bf6",
+        "ordered_destinations": 4000,
+        "stores": 4952,
+        "stores_sha256": "f27599c4718e1f07afdea9813ce8a50a7eb2823ae37a724d7e7ac74a8fb42d72"
+      },
+      "poststate_sha256": "b1875f6a02831368a0ac6b59e83a6a9a5904e32021375c3e729f76a53c4ba7ac",
+      "stages": {
+        "geometry": {
+          "input_sha256": {
+            "admission.json": "2426c99b92ac80514966250bad620d353413050b63e12902f81f36a368fc2a95",
+            "cpu-scale-bank.bin": "5b171120ac8ce5716a0a6c75c1e5674edf0f14ff1bce6de2b536e003b9a9ab9f",
+            "cpu-wall-basis.bin": "2c998e34afbba87e46ff9f4fcc49e4672b482f414afc8b88e7b2ab0c3dd46b8d",
+            "distance.abi.json": "5ac3096e61269c95b8802bad732f0b8f4134a697818915fa4982c0be735869f3",
+            "distance.entries.bin": "3b0d48661611f1a93a21ef35d4455eb4f76c18c969ca2566d256ecf4df08a568",
+            "distance.entries.json": "2be8671c4e2b28ff1d09586988666b0413f787cbc94ddfa1df82ecef3b6c2d57",
+            "distance.rows.json": "8ea4ecf8150108e445cdf3ad72fff4bb543e554da5a95c79c85755e4d4625c4d",
+            "distance.seeds.bin": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+            "scale.abi.json": "9c03f69914c2e0160ad167701a4c0e3114e6f24744d4ed92fe6049f6dbd99d8b",
+            "scale.entries.bin": "997bb046d5e2c13d1c40f58751c355e81ac750a1c0b952da370ec9bdd29d3840",
+            "scale.entries.json": "0e9f0bdff570b3a8f68626858c2fa5ebf9d512b0ce893cf547c3034b62e15fc8",
+            "scale.rows.json": "62ab2c342fab7beef21d00dafc3562e266cccc30c5773bd1650a69545d2f7888",
+            "scale.seeds.bin": "ca74e3d7ba297c5ae568bc60c9d7471e835acd8d57c58c17ecc87c5cdf036a82",
+            "wad-program.bin": "3b2a8ba2d1173fdfe896f9c5624c6e3bdc999ec2e1c011dd175c932938a62b85"
+          },
+          "producer": "source-evaluated stock distance and scale circuits",
+          "stages": {
+            "distance": {
+              "ffn_rows": 6345,
+              "positions": 93,
+              "row_sha256": "0148a5127f8837f00b3af002206297ef31b9b8ec809d3a73f897e742bca7d8bc"
+            },
+            "scale": {
+              "ffn_rows": 7708,
+              "positions": 1319,
+              "row_sha256": "be532cea6ae00c586edd98ecfbb7de36c235c06fdb313bf2ac8b4c6132aaaf34"
+            }
+          }
+        },
+        "planes": {
+          "input_sha256": "649d52f0a8841d42b34c1b8081cf9f0f4185135a49c3c8f382739602e5ce6f24",
+          "producer": "source-evaluated stock ray and writer circuits from scalar spans",
+          "stages": {
+            "rays": {
+              "batches": 6,
+              "ffn_rows": 3208,
+              "positions": 300,
+              "row_sha256": "ae2e93d7744cf0ac590269015eb3be610f2411bedf5d3fdd7201513d8a48f818"
+            },
+            "writer": {
+              "batches": 20,
+              "ffn_rows": 3514,
+              "positions": 220,
+              "row_sha256": "24c94e140789cdde273f88145b605a54d21f5af9cba8f377a071b34136a3d5fc"
+            }
+          }
+        },
+        "sampler": {
+          "ffn_accumulation_orders": 2,
+          "journal_sha256": "fd887002449758b5cb09b329d88cde46b55d22f4260bd0f46817d88997a18f65",
+          "positions": 1118,
+          "seed_rows": 289
+        },
+        "screen": {
+          "calls": {
+            "character": 23,
+            "hud_posts": 19,
+            "progress": 1,
+            "weapon_columns": 2,
+            "weapon_posts": 3,
+            "weapon_slot": 2
+          },
+          "ffn_accumulation_orders": 2,
+          "ffn_rows": 4449,
+          "hud_requests": 41,
+          "hud_stores": 72,
+          "progress_requests": 6,
+          "progress_stores": 310,
+          "progress_width": 53,
+          "row_sha256": "85562d2c887080c4b1b89a5dd5ade7b32e3233c202e89566b8381b3468b58781",
+          "terminal_f16_sha256": "8b9a5d224702efe84fd671381268c346f51f648edeeaf2339a69d3574b1174f0",
+          "total_positions": 292,
+          "weapon_requests": 13,
+          "weapon_stores": 107
+        },
+        "walls": {
+          "producer": "source-based CPU BSP, clip, and wall descriptors"
+        },
+        "world": {
+          "actor_projection": {
+            "actor_culls": {
+              "0": 21,
+              "1": 24,
+              "2": 10,
+              "3": 26,
+              "4": 3
+            },
+            "ffn_rows": {
+              "aperture-steps": 7796,
+              "transform-rotation": 9119
+            },
+            "positions": 516,
+            "positions_by_route": {
+              "aperture": {
+                "actors": 50,
+                "charged_positions": 245,
+                "waves": 5
+              },
+              "rotation": {
+                "actors": 13,
+                "charged_positions": 16,
+                "waves": 1
+              },
+              "steps": {
+                "actors": 21,
+                "charged_positions": 153,
+                "waves": 3
+              },
+              "transform": {
+                "actors": 84,
+                "charged_positions": 102,
+                "waves": 6
+              }
+            },
+            "rotation_origin_shift_units": {
+              "x": 5,
+              "y": 0
+            },
+            "row_sha256": {
+              "aperture-steps": "998e661e805c1368ad9b1efa3750ac588abd6584d000b3ac232474038d16dd5f",
+              "transform-rotation": "a1b71c8a436df9613b3f2ff4cb629b4f93ff1deac30fb95cb57f5bff1cf799e7"
+            },
+            "terminal_f16_sha256": "b168d84aa05b0530254d2bb7cad4bf83a947d4b29bfa2354495fb10f05c8dfe5",
+            "yaw_band_fine": [
+              5440,
+              5504
+            ]
+          },
+          "ffn_accumulation_orders": 2,
+          "ingress": "Exact source BSP and clipped wall ranges rebuilt from the live post-tic state",
+          "masked_columns": {
+            "entries": 4,
+            "ffn_rows": 4332,
+            "positions": 144,
+            "row_sha256": "2cef3c341e37fdd8da0dd5b708d245d03ae954cf93bb48b2f93a15983f445de8",
+            "terminal_f16_sha256": "b2263014180603b64662409136042f50c68ac8100e1471cc42aa4cd9545f3358"
+          },
+          "order": {
+            "ffn_rows": 4231,
+            "positions": 181,
+            "positions_by_route": {
+              "branch": 24,
+              "clip": 10,
+              "range": 84,
+              "rank": 63
+            },
+            "row_sha256": "4383106d5da4e1b1426d8182f97995de9dc73b429bfa2bf1e0cc65369492a645",
+            "terminal_f16_sha256": "8ea066f70cfcf9446f514453533db19e912eeed8c6d39ba4499e41c5b3c007af"
+          },
+          "overlay_posts": {
+            "entries": 111,
+            "ffn_rows": 5329,
+            "positions": 220,
+            "row_sha256": "4695208c290c8b001f9e2ae1eff25d7efb3c205e7355e4763b7b0d8c3a87dd94",
+            "terminal_f16_sha256": "97e566937ae9007f14d07a65394fe64c64795215dd40b3181f300c882077dcb6"
+          },
+          "positions": 1201,
+          "silhouette": {
+            "ffn_rows": 2336,
+            "leaves": 48,
+            "positions": 56,
+            "results_sha256": "7465c5408a4e505746ece555af8cf61030cd5c6c536796fac4337ac0fc6a6114",
+            "row_sha256": "6165f923ae6f4ba16637afa907aad2e817c431d40a1a0dd024b6398e51ddea88",
+            "walls": 53
+          },
+          "sprite_columns": {
+            "entries": 92,
+            "ffn_rows": 5329,
+            "positions": 84,
+            "row_sha256": "4695208c290c8b001f9e2ae1eff25d7efb3c205e7355e4763b7b0d8c3a87dd94",
+            "terminal_f16_sha256": "56473aac36ee3d81e9045aa808db59c92b5ec6c5ed58dae25ab58dd4773c643b"
+          }
+        }
+      }
+    }
+  ],
+  "hud_widget_sha256": "51af7349791a7d28883abf956eee6edb1aba0f346701468df4121acc9d104198",
+  "native_trace_sha256": "1c8b1951b6a0a4cbed20c4c420604f23c826a4a1bb4f5616ca76f17507eff98c",
+  "schema": "doom-continuation-stock-draw-cpu-v1"
+}
