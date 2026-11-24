@@ -112,7 +112,38 @@
           "weapon_stores": 97
         },
         "walls": {
-          "producer": "source-based CPU BSP, clip, and wall descriptors"
+          "clip": {
+            "checked_accumulation_orders": 2,
+            "ffn_rows": 6679,
+            "fragments": 55,
+            "full_ffn": true,
+            "positions": 1467,
+            "row_sha256": "0d6d71a1a936dd40d1e394e16f4cf2b80576f1b1de637193d183fe4f876f5c3f",
+            "terminal_fields_sha256": "210f1855409c8d5caa6c2923b712c70cf2d3504c2a2fac44afd636a0076a9732",
+            "tiles": 81
+          },
+          "emitter": {
+            "batches": 13,
+            "entries_sha256": "4bdae81ab3249ea983fd4766f7001d56d3ab3e4846566be64841d8e78fa6e219",
+            "ffn_rows": 6894,
+            "positions": 734,
+            "row_sha256": "1c1580047453da9df91951dc157c844bba2fc278f0a42c89858052f1137093d7",
+            "scales": [
+              3456,
+              24424
+            ],
+            "seed_rows": 240,
+            "wrong_page_rejected": true
+          },
+          "ffn_accumulation_orders": 2,
+          "positions": 2925,
+          "texture": {
+            "entries": 33,
+            "ffn_rows": 4325,
+            "positions": 724,
+            "row_sha256": "1fb5b4288cf8a27cc2b927494edef073ecf6a1e2cadd4adec3b95b7941ffc02b",
+            "terminal_f16_sha256": "78ac6999805096cd7d92323ebe0171eb3844c8fcad7e9f2805e5eecd49bf623a"
+          }
         },
         "world": {
           "actor_projection": {
@@ -314,7 +345,38 @@
           "weapon_stores": 107
         },
         "walls": {
-          "producer": "source-based CPU BSP, clip, and wall descriptors"
+          "clip": {
+            "checked_accumulation_orders": 2,
+            "ffn_rows": 6679,
+            "fragments": 53,
+            "full_ffn": true,
+            "positions": 1413,
+            "row_sha256": "0d6d71a1a936dd40d1e394e16f4cf2b80576f1b1de637193d183fe4f876f5c3f",
+            "terminal_fields_sha256": "682b16e1a8405ffdb2e0f963318baed41e42cc0e3f25651a966c4a3f52d2bcc3",
+            "tiles": 78
+          },
+          "emitter": {
+            "batches": 13,
+            "entries_sha256": "ba197179bb93723baf908413ebf9dcc394b628a55ede24dbdbdc1b0821c9aabc",
+            "ffn_rows": 6894,
+            "positions": 734,
+            "row_sha256": "1c1580047453da9df91951dc157c844bba2fc278f0a42c89858052f1137093d7",
+            "scales": [
+              3749,
+              30187
+            ],
+            "seed_rows": 240,
+            "wrong_page_rejected": true
+          },
+          "ffn_accumulation_orders": 2,
+          "positions": 2891,
+          "texture": {
+            "entries": 34,
+            "ffn_rows": 4325,
+            "positions": 744,
+            "row_sha256": "1fb5b4288cf8a27cc2b927494edef073ecf6a1e2cadd4adec3b95b7941ffc02b",
+            "terminal_f16_sha256": "e8494ae315693c25b7ea760390cb81ae435b4122bf7e48be4bb3e6ff54f0461f"
+          }
         },
         "world": {
           "actor_projection": {

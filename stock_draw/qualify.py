@@ -190,6 +190,7 @@ def qualify(study, widget_path, output, evidence, plane_directory=None, geometry
     import draw_cpu
     import qualify_overlay_lazy as sampler
     import screen
+    from .walls import draw as draw_walls
     from .world import WorldCircuits, draw as draw_world
 
     widget_bytes = widget_path.read_bytes()
@@ -221,8 +222,7 @@ def qualify(study, widget_path, output, evidence, plane_directory=None, geometry
         canonical = [native.canonical_draw(row) for row in world_rows]
         (output / f"{frame}-world.canonical.json").write_bytes(encode(canonical))
         print(f"Frame {frame} world stage generated {len(world_rows)} descriptors", flush=True)
-        wall_rows = source_draws(scene, [row for row in scene.runs if row["path"] == "wall"], catalog)
-        wall_receipt = {"producer": "source-based CPU BSP, clip, and wall descriptors"}
+        wall_rows, wall_receipt = draw_walls(scene, inputs, catalog)
         canonical = [native.canonical_draw(row) for row in wall_rows]
         (output / f"{frame}-walls.canonical.json").write_bytes(encode(canonical))
         print(f"Frame {frame} wall stage generated {len(wall_rows)} descriptors", flush=True)

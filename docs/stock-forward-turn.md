@@ -27,13 +27,14 @@ Run `python -B -m runtime.stock_launcher` to inspect the preflight independently
 | Exact screen windows | 358 | 287 |
 | Distance and along-offset segment packets | 158 | 135 |
 | Joined scale cells | 846 | 860 |
+| Exact opaque wall draws | 109 | 116 |
 | Exact floor, ceiling, and sky draws | 179 | 193 |
 | Complete native draw stream | 443 | 442 |
 | Native pixel destinations | 4,000 | 4,000 |
 
 The turn crosses a fixed-point camera top-byte boundary. The projection build carries that byte in the circuit and rejects a stale byte. Its shared slope and screen circuits fit in 9,116 of the 9,216 stock FFN rows. The actor rotation stage uses the same shift for the camera and actors to keep the relative operands inside the original stock guard. The two geometry builds feed CPU distance packets into the scale circuit. Cells outside the fast reciprocal proof use restoring division and one corrupted scale packet must fail the source check. The wider ray circuit covers the turn's outlying plane ray and rejects an invalid gap, screen row, and yaw.
 
-The composition evaluates the screen and world drawing circuits, consumes the generated plane descriptors, and samples the combined stream on CPU. Host BSP, clipping, and opaque wall draw generation still supply part of the composition. The CPU recurrent wall-clip probe did not reproduce the terminal tile record.
+The composition evaluates the recurrent wall clip, texture, reciprocal, screen, and world drawing circuits, consumes the generated plane descriptors, and samples the combined stream on CPU. The phase-only wall evaluator failed the terminal tile check. Running the full FFN rows through the terminal passed in both accumulation orders. Host code still supplies the ordered BSP fragments, plane sweep, and clipping snapshots used by the world overlays. The recurrent wall circuit checks its clip updates against the source fragments before emitting walls.
 
 The verifier compares draw parameters and per-destination store order with the PrBoom+ trace. Native column flushes can interleave writes to different pixels. Position counts in the CPU manifests describe individual stage routes and include seeds when charged. The end-to-end target is 17,000 positions and one minute per frame. The older 20,000-position and 90-second acceptance window is recorded separately in the stock evidence.
 
