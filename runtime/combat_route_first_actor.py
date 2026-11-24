@@ -70,7 +70,7 @@ NORTH_ROUTE = range(combat_route_east_player.NORTH_APPROACH.start, combat_route_
 EAST_ROUTE = range(combat_route_east_player.TURN, NORTH_ROUTE.stop)
 CAPPED_ROUTE = range(CAPPED, combat_route_landing_player.DISPLAYS.stop)
 SLIDE_DISPLAYS = (*combat_route_wall_slide.DISPLAYS, *combat_route_late_slide.DISPLAYS)
-SOURCE_TAIL_FIRST = 1149
+SOURCE_TAIL_FIRST = combat_route_carry.CANONICAL_TAIL.start
 SOURCE_TAIL_TRACE_SHA = "e5e34af64dd70647f8583fb455a5dfdea1ef7e25540c4582c8c6ec99c0915044"
 
 
@@ -1727,9 +1727,7 @@ def prepare_capped(legacy, closure, anchor, parent, assets, reference, study, ou
     display = ingress["epoch"]
     require(display in CAPPED_ROUTE, "Physical parent left the capped route")
     command = capped_command(display)
-    source_demo = read(combat_route_carry.FIXTURE)["demo1"]
-    source_command = (source_demo["command_packets_hex"][display - DISPLAY] if display < SOURCE_TAIL_FIRST else "00000000")
-    require(source_command == command.hex(),
+    require(combat_route_carry.canonical_command(display) == command.hex(),
             "Physical parent does not lead to an admitted capped route command")
     output.mkdir(parents=True, exist_ok=False)
     assets.mkdir(parents=True, exist_ok=True)

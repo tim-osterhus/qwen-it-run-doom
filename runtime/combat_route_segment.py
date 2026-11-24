@@ -12,7 +12,7 @@ from unittest.mock import patch
 
 from runtime import combat_live_draw_stock, combat_publish_stock, combat_route_ancestry, combat_route_first_actor
 from runtime import combat_route_live_render, combat_route_south_geometry, combat_route_spos_transport
-from runtime import combat_route_late_shot_transport
+from runtime import combat_route_landing_player, combat_route_late_shot_transport
 from runtime import combat_route_translucency as translucency
 from runtime import interactive_player, interactive_ticker, navigation_native, stock_launcher
 from runtime.combat_discharge_sampler_stock import TRANMAP_SHA
@@ -117,32 +117,45 @@ def audited_player_positions(directory, display, player):
 
 def audited_composite(directory, display, render, sampler, complete, raw_ns):
     """Bind a resolved release to its indexed-only sampler, stock palette and final text append."""
+    from runtime.combat_weapon_stock import BUS_SHA, SHARED_SHA
+
     directory = directory.resolve()
     final = directory / "full"
     raw = directory / "raw"
     blend = render["translucency"]
     staged = directory / "sampler-input"
-    draws_bytes = (staged / "draws.json").read_bytes()
+    draws_path, ingress_path, receipt_path = (staged / name for name in ("draws.json", "ingress.bin", "ingress.json"))
+    draws_bytes, ingress_receipt = draws_path.read_bytes(), receipt_path.read_bytes()
+    ingress = json.loads(ingress_receipt)
     draws = json.loads(draws_bytes)
     marked = translucency.marked_draws(draws)
     count = sum(draws[key - 1]["length"] for key in marked)
     sampler_events = [json.loads(line)["event"] for line in sampler.splitlines() if line.startswith(b"{")]
-    raw_launch = read(raw.with_suffix(".launch.json"))["argv"]
-    raw_args = raw_launch[raw_launch.index("--run-indexed") + 1:] if "--run-indexed" in raw_launch else []
+    config, loaded = (event(sampler, name) for name in ("config", "loaded"))
+    raw_launch = read(raw.with_suffix(".launch.json"))
+    raw_argv = raw_launch["argv"]
+    raw_args = raw_argv[raw_argv.index("--run-indexed") + 1:] if "--run-indexed" in raw_argv else []
     require(blend == read(final.with_suffix(".translucency.json")) and render["preceding_text_restored"]
             and Path(render["prefix"]) == Path(blend["prefix"]) == final
             and Path(render["indexed_path"]) == final.with_suffix(".indexed")
             and Path(render["stores_path"]) == final.with_suffix(".stores.bin")
             and Path(blend["raw_prefix"]) == raw and "handoff" not in sampler_events
-            and len(raw_args) == 7 and raw_args[2:4] == [str(staged / "ingress.bin"), str(raw)]
+            and len(raw_args) == 7 and raw_args[2:4] == [str(ingress_path), str(raw)]
             and raw_args[-3:] == [str(complete["charged_positions"] - complete["sampler_positions"]), "2", str(display)]
             and "text_carry" not in sampler_events and complete["parked_text_unchanged"] is True
+            and 0 < loaded["process_start_qpc"] <= complete["publication_qpc"]
+            and loaded["qpc_frequency_hz"] == complete["qpc_frequency_hz"] > 0
+            and raw_launch["sha256"].get(str(receipt_path)) == digest(ingress_receipt)
+            and raw_launch["sha256"].get(str(ingress_path)) == digest(ingress_path.read_bytes())
+            == config["ingress_sha256"] == ingress["ingress_sha256"] == render["ingress_sha256"]
             and complete["frame_sha256"] == blend["raw_indexed_sha256"] == digest(raw.with_suffix(".indexed").read_bytes())
             and blend["raw_stores_sha256"] == render["physical_sampler_audit"]["ordered_stores_sha256"]
             == digest(raw.with_suffix(".stores.bin").read_bytes())
-            and blend["draws_sha256"] == digest(draws_bytes) == read(staged / "ingress.json")["draws_sha256"]
+            and blend["draws_sha256"] == digest(draws_bytes) == ingress["draws_sha256"]
+            == raw_launch["sha256"].get(str(draws_path))
             and marked and blend["marked_draws"] == sorted(marked)
             and sum(blend["dependency_waves"]) == blend["marked_writes"] == count
+            and 0 < blend["lookup_calls"] <= count and blend["cache_hits"] >= 0
             and blend["lookup_calls"] + blend["cache_hits"] == count
             and blend["raw_indexed_ns"] == raw_ns <= blend["indexed_ns"]
             and blend["tranmap_sha256"] == TRANMAP_SHA
@@ -151,33 +164,87 @@ def audited_composite(directory, display, render, sampler, complete, raw_ns):
     palette_dir = directory / "palette"
     palette_receipt = palette_dir / "discharge.verified.json"
     require(Path(blend["palette_receipt"]) == palette_receipt, "Invalid route palette receipt path")
-    audit = pinned(palette_receipt, blend["palette_receipt_sha256"])
-    audit = json.loads(audit)
+    audit = json.loads(pinned(palette_receipt, blend["palette_receipt_sha256"]))
     bus = pinned(palette_dir / "discharge.bus.json", blend["palette_bus_sha256"])
-    require(audit["stock_execution_verified"] is True and audit["runtime_revision"] == stock_launcher.REVISION
+    # The pinned palette BUS1 transport has no compact-ticker context event.
+    bus_rows = [json.loads(line) for line in bus.splitlines() if line.startswith(b"{")]
+    require([row["event"] for row in bus_rows] == ["parked", "complete", "handoff"],
+            "Pinned route palette BUS1 lifecycle differs")
+    palette_parked, palette_complete, palette_handoff = bus_rows
+    control = pinned(palette_dir / "untouched.bus.json", audit["untouched_bus_receipt_sha256"])
+    positions = blend["positions"]
+    cap = min(stock_launcher.FRAME_TARGET["positions"] - complete["charged_positions"] - config["parked_text"]["position"],
+              count * len(PALETTE_STAGES))
+    split = read(palette_dir / "split-model.json")
+    abi = audit["abi"]
+    require(audit["schema"] == "e1m4-discharge-service-physical-stock-v1"
+            and audit["stock_execution_verified"] is True and audit["runtime_revision"] == stock_launcher.REVISION
+            and audit["stock_bus_sha256"] == BUS_SHA
             and audit["stock_bus_receipt_sha256"] == blend["palette_bus_sha256"]
+            and audit["base_checkpoint_sha256"] == split["verified_base_sha256"] == stock_launcher.BASE_CHECKPOINT_SHA256
+            and audit["shared_language_sha256"] == split["shared_sha256"] == SHARED_SHA
+            and audit["model_sha256"] == split["original_monolith_sha256"]
+            and audit["primary_shard_sha256"] == split["primary"]["sha256"]
+            and abi["row_sha256"] == "ed25c31775a849ca85091229879ff1ea5ec641fcac0ba8098825452a9de97887"
+            and abi["positions"] == len(PALETTE_STAGES)
+            and audit["parked_text_unchanged"] is True and audit["untouched_bonsai_same_history"] is True
+            and palette_complete["parked_text_unchanged"] is True and palette_complete["deferred_language_handoff"] is False
+            and palette_parked["text"]["position"] > 0 and event(control, "parked")["text"] == palette_parked["text"]
+            and event(control, "handoff") == palette_handoff
             and audit["invocations"] == blend["lookup_calls"]
-            and feedback_complete(bus)["charged_positions"] == audit["positions"] == blend["positions"]
-            == blend["lookup_calls"] * len(PALETTE_STAGES), "Resolved route palette position charge differs")
+            and audit["position_cap"] == cap and type(positions) is int and 0 < positions <= cap
+            and palette_complete["charged_positions"] == audit["positions"] == audit["decode_calls"]
+            == positions == blend["lookup_calls"] * len(PALETTE_STAGES), "Resolved route palette binding or position charge differs")
+    for name, field in (("discharge.calls.json", "calls_sha256"), ("discharge.entries.bin", "entries_sha256"),
+                        ("discharge.f16.bin", "stock_f16_sha256"), ("discharge.final.bin", "snapshot_sha256")):
+        pinned(palette_dir / name, audit[field])
+    require(audit["stock_f16_sha256"] == audit["expected_all_groups_f16_sha256"],
+            "Resolved route palette packets differ from their CPU control")
+    pinned(palette_dir / "discharge.expected.f16.bin", audit["expected_all_groups_f16_sha256"])
     text = final.with_suffix(".json").read_bytes()
-    parked = event(text, "restored_previous")["parked_text"]
-    handoff = event(text, "handoff")
-    carry = event(text, "text_carry")
+    text_events = [json.loads(line) for line in text.splitlines() if line.startswith(b"{")]
+    require([row["event"] for row in text_events] == ["restored_previous", "text_carry", "handoff"],
+            "Resolved route text commit lifecycle differs")
+    restored, carry, handoff = text_events
+    parked = restored["parked_text"]
     history_path = final.with_suffix(".history.txt")
     history = history_path.read_bytes()
     labels = history.splitlines()
     label = f"frame {display} {blend['indexed_sha256']}"
     launch = read(final.with_suffix(".launch.json"))
-    commit_args = launch["argv"][launch["argv"].index("--commit-frame") + 1:] if "--commit-frame" in launch["argv"] else []
+    commit_argv = launch["argv"]
+    commit_args = commit_argv[commit_argv.index("--commit-frame") + 1:] if "--commit-frame" in commit_argv else []
+    snapshot = final.with_suffix(".text-state.bin")
+    release = read(directory.parent / "release.verified.json")
+    require(release.get("text_history_sha256"), "Resolved route release has no sealed text history")
+    sealed_history = json.loads(pinned(directory.parent / "history.verified.json", release["text_history_sha256"]))
+    prior, node = sealed_history["frames"][-2:]
+    prior_prefix = Path(prior["prefix"])
+    predecessor = prior_prefix.with_suffix(".text-state.bin")
+    prior_handoff = event(prior_prefix.with_suffix(".json").read_bytes(), "handoff")
+    program = raw_argv[-9]
+    model = raw_args[1]
+    identity = snapshot_identity(snapshot, text_events)
     require(len(commit_args) == 6 and commit_args[2:4] == [str(history_path), label]
-            and launch["sha256"].get(commit_args[4]) and commit_args[5] == str(final.with_suffix(".text-state.bin"))
+            and commit_args[:2] == raw_args[:2] and commit_argv[-8] == program
+            and all(raw_launch["sha256"].get(path) and launch["sha256"].get(path) == raw_launch["sha256"][path]
+                    for path in (program, model))
+            and prior["display"] == display - 1 and commit_args[4:] == [str(predecessor), str(snapshot)]
+            and launch["sha256"].get(str(predecessor)) == prior["snapshot_sha256"]
+            and parked == prior_handoff["text_after_result"]
             and launch["sha256"].get(str(history_path)) == digest(history)
             and launch["sha256"].get(str(final.with_suffix(".indexed"))) == blend["indexed_sha256"]
             and labels and labels[-1].startswith(f"frame {display - 1} ".encode("ascii"))
             and label.encode("ascii") not in labels and bytes(handoff["visible_utf8"]) == label.encode("ascii")
             and handoff["index"] == len(labels) and carry["pending_token"] == handoff["token_ids"][-1]
-            and carry["bytes"] == final.with_suffix(".text-state.bin").stat().st_size,
+            and sealed_history["schema"] == HISTORY_SCHEMA and node["display"] == display and Path(node["prefix"]) == final
+            and carry["bytes"] == identity[2] and carry["snapshot_sha256"] == node["snapshot_sha256"],
             "Resolved route text append differs from the final indexed label")
+    if identity != node["snapshot_identity"]:
+        with snapshot.open("rb") as stream:
+            actual = file_digest(stream, "sha256").hexdigest()
+        require(actual == carry["snapshot_sha256"] and snapshot_identity(snapshot, text_events) == identity,
+                "Resolved route text snapshot bytes differ")
     return blend["indexed_ns"], {"translucency": blend["positions"],
                                  "composite_text": combat_publish_stock.text_positions(handoff, parked)}
 
@@ -189,6 +256,10 @@ def physical_release(directory, display):
     candidate = read(release / "release.candidate.json")
     simulation_path = directory / "stock.verified.json"
     simulation = read(simulation_path)
+    journal = json.loads(pinned(directory / "ticker.stock.json", simulation["ticker_sha256"]))
+    armed = display in combat_route_landing_player.WEAPON_DISPLAYS
+    require(armed == ("late_weapon" in journal) == ("post_weapon_sha256" in simulation),
+            "The combined release lost its bound weapon phase")
     player_path = directory / "player.stock.json"
     ticker_bytes = (directory / "ticker-stock.bus.json").read_bytes()
     ticker = feedback_complete(ticker_bytes)
@@ -196,7 +267,7 @@ def physical_release(directory, display):
         require(digest(ticker_bytes) == simulation["ticker_bus_sha256"], "Physical ticker bus receipt changed")
     companion = (combat_route_spos_transport.audited_charge(directory, display, simulation)
                  + combat_route_late_shot_transport.audited_charge(directory, display, simulation))
-    if "post_weapon_sha256" in simulation:
+    if armed:
         pinned(directory / "post-weapon.stock.json", simulation["post_weapon_sha256"])
     require(ticker["charged_positions"] == simulation.get("ticker_base_positions", simulation["ticker_positions"]),
             "Base ticker charge differs from its feedback bus")

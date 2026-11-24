@@ -26,7 +26,7 @@ from verify_evidence import store_order
 
 
 FIRST = 1021
-LAST = 1172
+LAST = route.CANONICAL_TAIL.stop - 1
 SCHEMA = "e1m4-route-render-cpu-v1"
 
 
@@ -34,8 +34,7 @@ def published_ticker(directory, frame, prior):
     """Bind the typed ticker output to its stock verification and route parent."""
     proof_path = directory / "stock.verified.json"
     proof = read(proof_path)
-    commands = read(route.FIXTURE)["demo1"]["command_packets_hex"]
-    command = commands[frame - FIRST]
+    command = route.canonical_command(frame)
     post_path = directory / "post-ticker.stock.json"
     post_pin = digest(post_path.read_bytes())
     require(proof["stock_execution_verified"] is True and proof["command"] == command

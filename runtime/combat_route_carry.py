@@ -28,6 +28,15 @@ ACTOR_FIELDS = (
 LINK_FIELDS = ("bnext", "snext")
 HEIGHTS = ("floorz", "ceilingz", "dropoffz")
 FIXTURE = stock_launcher.ROOT / "evidence/stock-cpu/e1m4-combat-native.json"
+CANONICAL_TAIL = range(1149, 1173)
+
+
+def canonical_command(display):
+    if display in CANONICAL_TAIL:
+        return "00000000"
+    demo = json.loads(FIXTURE.read_bytes())["demo1"]
+    require(demo["first_display"] <= display <= demo["last_display"], "Display is outside the canonical command stream")
+    return demo["command_packets_hex"][display - demo["first_display"]]
 
 
 def values(row):
