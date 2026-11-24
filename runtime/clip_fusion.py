@@ -40,6 +40,24 @@ def dispatch_rows(dispatcher, stock, free_fields):
     return rows
 
 
+def merge_disjoint_rows(rows):
+    """Share gate/up calculations when their output register sets are disjoint."""
+    groups = {}
+    merged = []
+    for gate, up, down in rows:
+        key = tuple(sorted(gate.items())), tuple(sorted(up.items()))
+        targets = groups.setdefault(key, [])
+        for other in targets:
+            if not other.keys() & down.keys():
+                other.update(down)
+                break
+        else:
+            new = down.copy()
+            targets.append(new)
+            merged.append((gate, up, new))
+    return merged
+
+
 def combine(dispatcher, clip):
     import live_dispatch as dispatch
 
@@ -83,6 +101,8 @@ def combine(dispatcher, clip):
     gate = {remap[stock.ACT + action]: 256 for action in dispatcher.actions.values()}
     gate[0] = -128 / stock.ANCHOR
     combined.rows.append((gate, {0: 1 / stock.ANCHOR}, {stock.SCORE + 5: 2 / 128}))
+    if len(combined.rows) > stock.FFN:
+        combined.rows[:] = merge_disjoint_rows(combined.rows)
     if len(combined.rows) > stock.FFN:
         raise ValueError("BSP and clip rows exceed the stock FFN capacity")
     return combined
