@@ -3,13 +3,28 @@ from pathlib import Path
 from tempfile import TemporaryDirectory
 import unittest
 
-from runtime.combat_route_live_render import published_ticker
+from runtime.combat_route_live_render import published_ticker, sampler_overlay_run
 from runtime.stock_launcher import command_fields
 from runtime.stock_session import digest, encode
 from verify_evidence import EVIDENCE, native_tics, verify_draws
 
 
 class DrawEvidenceTest(unittest.TestCase):
+    def test_tall_patch_uses_linear_sampler_only_inside_the_wrap_interval(self):
+        frac = 65536
+        draw = {"kind": "column", "asset_kind": "P", "texheight": 129, "length": 23,
+                "fraction": [0, 0], "step_x": 4 * frac, "step_y": 0}
+        self.assertEqual(sampler_overlay_run(draw, 8, frac), draw | {"texheight": 0})
+        reverse = draw | {"fraction": [92 * frac, 0], "step_x": -4 * frac}
+        self.assertEqual(sampler_overlay_run(reverse, 8, frac), reverse | {"texheight": 0})
+        for fields in ({"fraction": [37 * frac, 0]}, {"fraction": [-1, 0]}, {"asset_kind": "T"},
+                       {"texheight": 128}, {"texheight": 225}, {"step_y": frac}):
+            with self.subTest(fields=fields):
+                wrapped = draw | fields
+                self.assertIs(sampler_overlay_run(wrapped, 8, frac), wrapped)
+        fill = {"kind": "fill", "color": 4}
+        self.assertIs(sampler_overlay_run(fill, 8, frac), fill)
+
     def test_resume_accepts_the_neutral_ticker_past_the_captured_command_window(self):
         frame = 1149
         parent = "a" * 64

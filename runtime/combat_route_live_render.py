@@ -280,6 +280,35 @@ def publish_composite(prepared, staged, prefix, frame, opening_charge, previous_
     return raw, blend, positions
 
 
+def sampler_overlay_run(draw, lanes, frac):
+    """Use linear addressing for tall patches entirely inside one wrap interval."""
+    if draw["kind"] != "column" or draw["asset_kind"] != "P":
+        return draw
+    height = draw["texheight"]
+    if not 128 < height <= 224:
+        return draw
+    start, y = draw["fraction"]
+    if y or draw["step_y"]:
+        return draw
+    padded_length = (draw["length"] + lanes - 1) // lanes * lanes
+    end = start + (padded_length - 1) * draw["step_x"]
+    if 0 <= min(start, end) <= max(start, end) < height * frac:
+        return draw | {"texheight": 0}
+    return draw
+
+
+def stage_sampler(adapter, opaque, overlays, state, staged, assets):
+    pack = adapter.overlay_feeds
+
+    def feed(atlas, translations, fill_source, draws):
+        transport = [sampler_overlay_run(draw, adapter.q.LANES, adapter.q.FRAC) for draw in draws]
+        return pack(atlas, translations, fill_source, transport)
+
+    # Preserve the native descriptors and draw IDs in the journal and audit.
+    with patch.object(adapter, "overlay_feeds", feed):
+        return adapter.prepare(opaque, overlays, state, staged, bound_ingress=assets)
+
+
 def publish(prepared, post, output, previous_frames=None, *, opening_charge=0, poststate_path=None):
     """Publish the current typed ticker state through the live stock sampler."""
     output = Path(output).resolve()
@@ -309,7 +338,7 @@ def publish(prepared, post, output, previous_frames=None, *, opening_charge=0, p
     catalog, atlas = prepared.assets
     atlas = prepared.draw.mount(catalog, atlas, opaque)
     staged, prefix = output / "sampler-input", output / "full"
-    ingress = prepared.adapter.prepare(opaque, overlays, state, staged, bound_ingress=(catalog, atlas))
+    ingress = stage_sampler(prepared.adapter, opaque, overlays, state, staged, (catalog, atlas))
     overlay = prepared.overlay
     composite = None
     if translucency.marked_draws(ingress.draws):
