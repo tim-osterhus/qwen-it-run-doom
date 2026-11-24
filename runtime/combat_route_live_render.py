@@ -262,6 +262,7 @@ def publish(prepared, post, output, previous_frames=None, *, opening_charge=0, p
                                                    overlay.lazy.one(events, "config")["parked_text"])
         require(result["prior_text_restored"], "Route publication did not restore the preceding text state")
     positions.update(sampling=result["sampler_positions"], sampler_text=text)
+    stock_planes_used = plane_report and not plane_report.get("no_plane_spans")
     indexed_path, stores_path = (prefix.with_suffix(ext) for ext in (".indexed", ".stores.bin"))
     report = {"frame": frame, "poststate_sha256": pin, "indexed_ns": result["publication_ns"],
               "positions": positions, "prefix": str(prefix), "indexed_path": str(indexed_path),
@@ -270,11 +271,11 @@ def publish(prepared, post, output, previous_frames=None, *, opening_charge=0, p
               "render_seconds": (result["publication_ns"] - started) * 1e-9,
               "physical_sampler_audit": result, "preceding_text_restored": previous_frames is not None,
               "scope": ("Live host geometry and draw generation with physical stock planes and indexed sampling"
-                        if plane_report else "Live host geometry and draw generation followed by physical stock indexed sampling")}
+                        if stock_planes_used else "Live host geometry and draw generation followed by physical stock indexed sampling")}
     if geometry_report is not None:
         report["stock_geometry"] = geometry_report
         scope = "Physical stock geometry with host wall materials, span closure, actor projection and overlay scheduling"
-        report["scope"] = scope + (" followed by stock plane drawing and indexed sampling" if plane_report else
+        report["scope"] = scope + (" followed by stock plane drawing and indexed sampling" if stock_planes_used else
                                   " followed by stock indexed sampling")
     if plane_report is not None:
         report["stock_planes"] = plane_report

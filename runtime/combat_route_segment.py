@@ -35,10 +35,15 @@ def physical_release(directory, display):
                "sampling": complete["sampler_positions"], "sampler_text": text}
     planes = render.get("stock_planes")
     if planes:
-        bus = (release / "render/south-planes/ray-writer.bus.json").read_bytes()
-        require(digest(bus) == planes["bus_sha256"]
-                and event(bus, "complete")["charged_positions"] == sum(planes["positions"].values()),
-                "South plane charges differ from their stock bus")
+        plane_dir = release / "render/south-planes"
+        if planes.get("no_plane_spans"):
+            require(planes["positions"] == {"plane_rays": 0, "plane_writer": 0}
+                    and read(plane_dir / "draws.json") == [], "Empty plane stage emitted work")
+        else:
+            bus = (plane_dir / "ray-writer.bus.json").read_bytes()
+            require(digest(bus) == planes["bus_sha256"]
+                    and event(bus, "complete")["charged_positions"] == sum(planes["positions"].values()),
+                    "South plane charges differ from their stock bus")
         charged.update(planes["positions"])
     geometry = render.get("stock_geometry")
     if geometry:

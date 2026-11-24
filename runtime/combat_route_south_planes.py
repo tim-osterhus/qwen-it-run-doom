@@ -188,20 +188,40 @@ def produce(prepared, state, output, *, scene=None):
     require(all(prepared.identity(path) == stamp for path, stamp in prepared.stamps.items()),
             "Prepared south plane checkpoint changed")
     records = {}
-    with api.range_run.hardware_lock():
-        draws, rays, _, writer, _, seconds = delivery.combined_stage(
-            prepared.programs, scene, prepared.model, output, records)
     prefix = output / delivery.joined.LAYER
+    if not scene.commands:
+        draws = []
+        report = {"frame": state["frame"], "positions": {"plane_rays": 0, "plane_writer": 0},
+                  "seconds": 0, "no_plane_spans": True, "scope": "Live visibility yielded zero plane spans"}
+        save_exact(output / "draws.json", encode(draws))
+        save_exact(output / "planes.stock.json", encode(report))
+        return draws, report
+    with api.range_run.hardware_lock():
+        if any(height is not None for _, _, _, height, _, _ in scene.commands):
+            draws, rays, _, writer, _, seconds = delivery.combined_stage(
+                prepared.programs, scene, prepared.model, output, records)
+        else:
+            program = prepared.programs["writer"]
+            start = delivery.perf_counter()
+            with api.bus(prepared.model, program.circuit, prefix, wave_size=32) as engine:
+                run = delivery.Runner(program, engine)
+                run.accept_many(delivery.p.batch_inputs(scene, {}))
+                values, writer = run.retained()
+                draws = [row for packet in values for row in delivery.p.decode_packet(packet[3])]
+                seconds = delivery.perf_counter() - start
+            rays = None
     bus = prefix.with_suffix(".bus.json")
     receipt = api.receipt(bus)
-    positions = {"plane_rays": rays.positions, "plane_writer": writer.positions}
+    positions = {"plane_rays": rays.positions if rays is not None else 0, "plane_writer": writer.positions}
     require(receipt["complete"]["charged_positions"] == sum(positions.values())
             and receipt["complete"]["parked_text_unchanged"]
             and f"using device CUDA0 ({GPU})".encode() in prefix.with_suffix(".stderr.log").read_bytes(),
             "South plane device or position charge differs")
+    stages = {"writer": writer.archive(output / "writer")}
+    if rays is not None:
+        stages["rays"] = rays.archive(output / "rays")
     report = {"frame": state["frame"], "positions": positions, "seconds": seconds, "bus_sha256": digest(bus.read_bytes()),
-              "stages": {"rays": rays.archive(output / "rays"), "writer": writer.archive(output / "writer")},
-              "scope": "Host span closure scheduling followed by physical stock plane ray and writer packets"}
+              "stages": stages, "scope": "Host span closure scheduling followed by physical stock plane packets"}
     save_exact(output / "draws.json", encode(draws))
     save_exact(output / "planes.stock.json", encode(report))
     return draws, report

@@ -21,10 +21,12 @@ def resume(args):
     for display in range(first, args.through + 1):
         work = output / str(display)
         prepared = work.with_name(f"{display}-prepared")
+        shared_ticker = ["--shared-ticker", str(args.shared_ticker)] if display == first and args.shared_ticker else []
         subprocess.run([
             sys.executable, "-B", "-m", "runtime.combat_route_first_actor", *common,
             "--reference", str(args.state_reference), "--prepare-capped", str(parent / "simulation"),
             "--models", str(args.models), "--shared-language", str(args.shared_language), "--output", str(prepared),
+            *shared_ticker,
         ], check=True)
         subprocess.run([
             sys.executable, "-B", "-m", "runtime.combat_route_segment", *common,
@@ -50,6 +52,7 @@ def main():
                  "south-planes-manifest", "output"):
         parser.add_argument(f"--{name}", type=Path, required=True)
     parser.add_argument("--through", type=int, required=True)
+    parser.add_argument("--shared-ticker", type=Path)
     args = parser.parse_args()
     result = resume(args)
     print(f"Accepted displays {result['first']}–{result['last']} at {result['accepted_head']}")

@@ -1,6 +1,14 @@
 {
   "boundary_controls_sha256": "889ac140d6d55f8f74c9b7525ed506053e41ede87b7dcc4c17b91a2b3759c9a0",
   "causal_history_controls_sha256": "34c9acf9b742974b6d99322da6667bea93850f38a43888ad9a3e9df0096c556b",
+  "chain_audit": {
+    "contiguous_timed_frames": 26,
+    "maximum_route_positions": 3170,
+    "maximum_route_seconds_to_indexed": 28.6006572,
+    "receipt_sha256": "d2bdc09be49604cb739a5193f0b9458516c136fa32843480b45773a232fd34c2",
+    "stock_ancestry_exact": true,
+    "total_audited_releases": 27
+  },
   "combined_releases": [
     {
       "charged_positions": 2116,
@@ -653,13 +661,577 @@
       "stores_sha256": "b098911eef1cb5d78b6f0e6f2efe420ec16f53bb7f3fe070d1111d6a6fb9695f",
       "text_history_sha256": "9b8afe43c7dd67d1ba92225bd482770060e45769201aef9814793034626c68a6",
       "within_measured_envelope": true
+    },
+    {
+      "charged_positions": 2070,
+      "command": "32000000",
+      "draw_scope": "Live host geometry and draw generation with physical stock planes and indexed sampling",
+      "frame": 1038,
+      "gpu": "NVIDIA GeForce GTX 1080",
+      "indexed_ns": 2101098225555200,
+      "indexed_sha256": "c095a84a3a5bcd3fd54de1eb2fe52d8f092771507a27896e4395e1f872f609f8",
+      "native_draw_trace_sha256": "78f46748d81d359531e4759c5fb161d43dd9de378ab43f4cf0f9575b61257a2c",
+      "native_render": {
+        "exact_indexed_bytes": 4000,
+        "exact_ordered_stores": 4564,
+        "exact_store_addresses": 4000,
+        "native_store_oracle_available": true
+      },
+      "native_state": {
+        "actor_entries": 33,
+        "display_scratch_and_tail_exact": true,
+        "links_exact": true,
+        "ordered_callbacks": 16,
+        "rng_draws": 6,
+        "thinker_dispatches": 329,
+        "trace_sha256": "b26598fced9bdce006a7d8730997dabe4c9d5eb2c5e6182a10a771eceaf31c59"
+      },
+      "positions": {
+        "plane_rays": 300,
+        "plane_writer": 44,
+        "player": 330,
+        "sampler_text": 71,
+        "sampling": 828,
+        "ticker": 497
+      },
+      "poststate_sha256": "bb2ba3b3bff7b1c97d4caa229338e22d87789491522cbe25359d0629ee420ddd",
+      "preceding_text_restored": true,
+      "predecessor_world_sha256": "5f785753d67b40fdfe296606ae28a1ca309a543d1da37b5e2a45f383206751ac",
+      "receipt_sha256": "b0093038a64841b0d88d8745497ecd10435b77024e78d5acdcbd723394a867bf",
+      "relative_raw_receipt": "route-first-actor-cpu/live-item-checkpoint-v1/1038/release.verified.json",
+      "release_ns": 2101073417393000,
+      "release_to_indexed_seconds": 24.8081622,
+      "runner_sha256": "f4260c6f3a2edee3edca78ea2fa7a700cdd5ad738d8377f7a559f43aea02422c",
+      "runtime": "stock Prism b12128",
+      "runtime_revision": "d7b28968306207fd176e7ff10796ccb6be607865",
+      "simulation_receipt_sha256": "154c9377e507930dc3f3d666152a4bc012dc247fb75471736048d083c4bf3dd6",
+      "stores_sha256": "f6882842f81bd0b39218b0eae2b075b6c66e0edd9cd305904c78bb3172bb50cb",
+      "text_history_sha256": "42a5942a678d29e6c2d844b15d9b037161c4a3a861c5c1ec441ddc61b52f8d01",
+      "within_measured_envelope": true
+    },
+    {
+      "charged_positions": 2626,
+      "command": "32000000",
+      "draw_scope": "Live host geometry and draw generation with physical stock planes and indexed sampling",
+      "frame": 1039,
+      "gpu": "NVIDIA GeForce GTX 1080",
+      "indexed_ns": 2101179543567100,
+      "indexed_sha256": "a019028c543d5f4944097dd6ec1cb95b757f70bdcd94f6cde9c46b37091b2797",
+      "native_draw_trace_sha256": "78f46748d81d359531e4759c5fb161d43dd9de378ab43f4cf0f9575b61257a2c",
+      "native_render": {
+        "exact_indexed_bytes": 4000,
+        "exact_ordered_stores": 4567,
+        "exact_store_addresses": 4000,
+        "native_store_oracle_available": true
+      },
+      "native_state": {
+        "actor_entries": 27,
+        "display_scratch_and_tail_exact": true,
+        "links_exact": true,
+        "ordered_callbacks": 17,
+        "rng_draws": 14,
+        "thinker_dispatches": 329,
+        "trace_sha256": "b26598fced9bdce006a7d8730997dabe4c9d5eb2c5e6182a10a771eceaf31c59"
+      },
+      "positions": {
+        "plane_rays": 300,
+        "plane_writer": 44,
+        "player": 330,
+        "sampler_text": 71,
+        "sampling": 911,
+        "ticker": 970
+      },
+      "poststate_sha256": "dbe2068ba72fd18cb4ce8fca8a550a220991bc672ebf1504b18e8951c7c205b7",
+      "preceding_text_restored": true,
+      "predecessor_world_sha256": "bb2ba3b3bff7b1c97d4caa229338e22d87789491522cbe25359d0629ee420ddd",
+      "receipt_sha256": "1378e17d71fcbd5f3aed4fbc14961f794f810aca40da789311bb3b0d1f348d43",
+      "relative_raw_receipt": "route-first-actor-cpu/live-item-checkpoint-v1/1039/release.verified.json",
+      "release_ns": 2101153102398600,
+      "release_to_indexed_seconds": 26.441168500000003,
+      "runner_sha256": "f4260c6f3a2edee3edca78ea2fa7a700cdd5ad738d8377f7a559f43aea02422c",
+      "runtime": "stock Prism b12128",
+      "runtime_revision": "d7b28968306207fd176e7ff10796ccb6be607865",
+      "simulation_receipt_sha256": "7604e7c587bedd294c0cb716089a9a05c1e5499db484a83edafe1ef44e8ae80f",
+      "stores_sha256": "239db70ea10500057a166059f571ce74f94f164e6ce0754fb10dec90b3973600",
+      "text_history_sha256": "b53f1cd68921cdf31092eb9655b22c0704c4d047024a01cf3d718cc882c9912d",
+      "within_measured_envelope": true
+    },
+    {
+      "charged_positions": 2046,
+      "command": "32000000",
+      "draw_scope": "Live host geometry and draw generation with physical stock planes and indexed sampling",
+      "frame": 1040,
+      "gpu": "NVIDIA GeForce GTX 1080",
+      "indexed_ns": 2101558009244500,
+      "indexed_sha256": "698b6a891805e68e68d6f87e6b9d2f03c67b5154525b3fab7e30d6b6d60b515a",
+      "native_draw_trace_sha256": "78f46748d81d359531e4759c5fb161d43dd9de378ab43f4cf0f9575b61257a2c",
+      "native_render": {
+        "exact_indexed_bytes": 4000,
+        "exact_ordered_stores": 4488,
+        "exact_store_addresses": 4000,
+        "native_store_oracle_available": true
+      },
+      "native_state": {
+        "actor_entries": 33,
+        "display_scratch_and_tail_exact": true,
+        "links_exact": true,
+        "ordered_callbacks": 16,
+        "rng_draws": 5,
+        "thinker_dispatches": 329,
+        "trace_sha256": "b26598fced9bdce006a7d8730997dabe4c9d5eb2c5e6182a10a771eceaf31c59"
+      },
+      "positions": {
+        "plane_rays": 250,
+        "plane_writer": 44,
+        "player": 330,
+        "sampler_text": 76,
+        "sampling": 847,
+        "ticker": 499
+      },
+      "poststate_sha256": "5cee2261745fba619a15248a9c0ec33047350bb44af9b68c95e809949cff1b2a",
+      "preceding_text_restored": true,
+      "predecessor_world_sha256": "dbe2068ba72fd18cb4ce8fca8a550a220991bc672ebf1504b18e8951c7c205b7",
+      "receipt_sha256": "66f19ff144c6588b289d36a10546536662456f2d1eede70316d5e356fb5e624a",
+      "relative_raw_receipt": "route-first-actor-cpu/south-hall-checkpoint-v1/1040/release.verified.json",
+      "release_ns": 2101532646946100,
+      "release_to_indexed_seconds": 25.3622984,
+      "runner_sha256": "f4260c6f3a2edee3edca78ea2fa7a700cdd5ad738d8377f7a559f43aea02422c",
+      "runtime": "stock Prism b12128",
+      "runtime_revision": "d7b28968306207fd176e7ff10796ccb6be607865",
+      "simulation_receipt_sha256": "48bb950bd5d8557b898d7f20faf33c45b1729b5df010676ee43e76a2eb1d3507",
+      "stores_sha256": "deba414b0d896d012fa69f312c07062003234b54fcd792c018e270ff251d672f",
+      "text_history_sha256": "5e5a4b69357c2803e4d437bd6256c97f2fd2ad2075aef6cc58bbf2efd8283eb1",
+      "within_measured_envelope": true
+    },
+    {
+      "charged_positions": 2316,
+      "command": "32000000",
+      "draw_scope": "Live host geometry and draw generation with physical stock planes and indexed sampling",
+      "frame": 1041,
+      "gpu": "NVIDIA GeForce GTX 1080",
+      "indexed_ns": 2101636712989900,
+      "indexed_sha256": "3332bc0be64fe569f7d11abbcc6082385b95628cb6cb8dc7ad40561452d17eb9",
+      "native_draw_trace_sha256": "78f46748d81d359531e4759c5fb161d43dd9de378ab43f4cf0f9575b61257a2c",
+      "native_render": {
+        "exact_indexed_bytes": 4000,
+        "exact_ordered_stores": 4500,
+        "exact_store_addresses": 4000,
+        "native_store_oracle_available": true
+      },
+      "native_state": {
+        "actor_entries": 51,
+        "display_scratch_and_tail_exact": true,
+        "links_exact": true,
+        "ordered_callbacks": 26,
+        "rng_draws": 14,
+        "thinker_dispatches": 329,
+        "trace_sha256": "b26598fced9bdce006a7d8730997dabe4c9d5eb2c5e6182a10a771eceaf31c59"
+      },
+      "positions": {
+        "plane_rays": 250,
+        "plane_writer": 44,
+        "player": 330,
+        "sampler_text": 67,
+        "sampling": 832,
+        "ticker": 793
+      },
+      "poststate_sha256": "5da00b945f34785981881a97ed3ca59ec136ab61155992ce1f199571b0bc7a66",
+      "preceding_text_restored": true,
+      "predecessor_world_sha256": "5cee2261745fba619a15248a9c0ec33047350bb44af9b68c95e809949cff1b2a",
+      "receipt_sha256": "7d480830ca79591ffed038a465114fb89585fe103a7a255753f9211847a0f28d",
+      "relative_raw_receipt": "route-first-actor-cpu/south-hall-checkpoint-v1/1041/release.verified.json",
+      "release_ns": 2101610336295300,
+      "release_to_indexed_seconds": 26.3766946,
+      "runner_sha256": "f4260c6f3a2edee3edca78ea2fa7a700cdd5ad738d8377f7a559f43aea02422c",
+      "runtime": "stock Prism b12128",
+      "runtime_revision": "d7b28968306207fd176e7ff10796ccb6be607865",
+      "simulation_receipt_sha256": "09fd00ec479bb0b1f608f029fe42ff5680a685db293046429ada5d94fab5e7ab",
+      "stores_sha256": "6d32d1d5d63d15f2e2c71ba81147523719154bc739a39e7a8e58c5e966cfb7f0",
+      "text_history_sha256": "ca1862164dfe0b0c2da8c9d1bd513fb13f730c57050b657577b94d8f64e3e178",
+      "within_measured_envelope": true
+    },
+    {
+      "charged_positions": 2167,
+      "command": "32000000",
+      "draw_scope": "Live host geometry and draw generation with physical stock planes and indexed sampling",
+      "frame": 1042,
+      "gpu": "NVIDIA GeForce GTX 1080",
+      "indexed_ns": 2101714533745600,
+      "indexed_sha256": "29948c8a6c8b8e8e5d737293109be776829e59e4f21916cb5275cf1b73279c3e",
+      "native_draw_trace_sha256": "78f46748d81d359531e4759c5fb161d43dd9de378ab43f4cf0f9575b61257a2c",
+      "native_render": {
+        "exact_indexed_bytes": 4000,
+        "exact_ordered_stores": 4464,
+        "exact_store_addresses": 4000,
+        "native_store_oracle_available": true
+      },
+      "native_state": {
+        "actor_entries": 30,
+        "display_scratch_and_tail_exact": true,
+        "links_exact": true,
+        "ordered_callbacks": 19,
+        "rng_draws": 11,
+        "thinker_dispatches": 329,
+        "trace_sha256": "b26598fced9bdce006a7d8730997dabe4c9d5eb2c5e6182a10a771eceaf31c59"
+      },
+      "positions": {
+        "plane_rays": 200,
+        "plane_writer": 33,
+        "player": 330,
+        "sampler_text": 75,
+        "sampling": 806,
+        "ticker": 723
+      },
+      "poststate_sha256": "2481e35f730e57d74f5df886ff6e5585161802692fded7b421060d9a74863e69",
+      "preceding_text_restored": true,
+      "predecessor_world_sha256": "5da00b945f34785981881a97ed3ca59ec136ab61155992ce1f199571b0bc7a66",
+      "receipt_sha256": "2e215cecfbffc904825d7332c35200e3c66bd30e2dafc356fa29462fe0d5e9f3",
+      "relative_raw_receipt": "route-first-actor-cpu/south-hall-checkpoint-v1/1042/release.verified.json",
+      "release_ns": 2101688073176700,
+      "release_to_indexed_seconds": 26.460568900000002,
+      "runner_sha256": "f4260c6f3a2edee3edca78ea2fa7a700cdd5ad738d8377f7a559f43aea02422c",
+      "runtime": "stock Prism b12128",
+      "runtime_revision": "d7b28968306207fd176e7ff10796ccb6be607865",
+      "simulation_receipt_sha256": "f5bb6191885cbf2aa2645c6de8e46bfd26c95449ae6f8892894f34af342be13b",
+      "stores_sha256": "0224a7e50c0783c8df0930af1bd63685f21f70280bd0f8c401bd3374ba519130",
+      "text_history_sha256": "41244a476c846e891566ee0f26acdca5ed542a42a6da628b2aa1fccfeeedf29f",
+      "within_measured_envelope": true
+    },
+    {
+      "charged_positions": 2092,
+      "command": "32000000",
+      "draw_scope": "Live host geometry and draw generation with physical stock planes and indexed sampling",
+      "frame": 1043,
+      "gpu": "NVIDIA GeForce GTX 1080",
+      "indexed_ns": 2101793539515500,
+      "indexed_sha256": "3b9d540d75da45b5c4bb30bc070e6453acda3ec2ec398f9677ca27f911b0ba96",
+      "native_draw_trace_sha256": "78f46748d81d359531e4759c5fb161d43dd9de378ab43f4cf0f9575b61257a2c",
+      "native_render": {
+        "exact_indexed_bytes": 4000,
+        "exact_ordered_stores": 4460,
+        "exact_store_addresses": 4000,
+        "native_store_oracle_available": true
+      },
+      "native_state": {
+        "actor_entries": 34,
+        "display_scratch_and_tail_exact": true,
+        "links_exact": true,
+        "ordered_callbacks": 18,
+        "rng_draws": 8,
+        "thinker_dispatches": 329,
+        "trace_sha256": "b26598fced9bdce006a7d8730997dabe4c9d5eb2c5e6182a10a771eceaf31c59"
+      },
+      "positions": {
+        "plane_rays": 150,
+        "plane_writer": 22,
+        "player": 330,
+        "sampler_text": 69,
+        "sampling": 761,
+        "ticker": 760
+      },
+      "poststate_sha256": "133124be92b85b7be880771f429c69ddbb0933b8e8ed826f3d327ceb5b19833f",
+      "preceding_text_restored": true,
+      "predecessor_world_sha256": "2481e35f730e57d74f5df886ff6e5585161802692fded7b421060d9a74863e69",
+      "receipt_sha256": "aa04d8ac3387b7765e34899e1c7b5f7406e2d6049d9f7eb6559724a6ccf21a8f",
+      "relative_raw_receipt": "route-first-actor-cpu/south-hall-checkpoint-v1/1043/release.verified.json",
+      "release_ns": 2101767196542100,
+      "release_to_indexed_seconds": 26.3429734,
+      "runner_sha256": "f4260c6f3a2edee3edca78ea2fa7a700cdd5ad738d8377f7a559f43aea02422c",
+      "runtime": "stock Prism b12128",
+      "runtime_revision": "d7b28968306207fd176e7ff10796ccb6be607865",
+      "simulation_receipt_sha256": "37301377a91c9055752712b710a0a57b5d46a2bb742a8ba491a62a0099e105eb",
+      "stores_sha256": "a453e3acb45461f0fe2602660751844a91acb7e275c77adc46f0d956c3acf184",
+      "text_history_sha256": "0845e2923afc4dae23c87b8d328364eb995f922fed566f25a54c4e5c3778086c",
+      "within_measured_envelope": true
+    },
+    {
+      "charged_positions": 2022,
+      "command": "32000000",
+      "draw_scope": "Live host geometry and draw generation with physical stock planes and indexed sampling",
+      "frame": 1044,
+      "gpu": "NVIDIA GeForce GTX 1080",
+      "indexed_ns": 2101870918949200,
+      "indexed_sha256": "8b0b709f8fc79e65623b13847a294519e227e306347399deadb94eed294cdc85",
+      "native_draw_trace_sha256": "78f46748d81d359531e4759c5fb161d43dd9de378ab43f4cf0f9575b61257a2c",
+      "native_render": {
+        "exact_indexed_bytes": 4000,
+        "exact_ordered_stores": 4460,
+        "exact_store_addresses": 4000,
+        "native_store_oracle_available": true
+      },
+      "native_state": {
+        "actor_entries": 36,
+        "display_scratch_and_tail_exact": true,
+        "links_exact": true,
+        "ordered_callbacks": 20,
+        "rng_draws": 9,
+        "thinker_dispatches": 329,
+        "trace_sha256": "b26598fced9bdce006a7d8730997dabe4c9d5eb2c5e6182a10a771eceaf31c59"
+      },
+      "positions": {
+        "plane_rays": 100,
+        "plane_writer": 22,
+        "player": 330,
+        "sampler_text": 70,
+        "sampling": 794,
+        "ticker": 706
+      },
+      "poststate_sha256": "a7a3fb59c4df2ca99a4b8948dafbba91d31454baee88e5e10b4027173d055c21",
+      "preceding_text_restored": true,
+      "predecessor_world_sha256": "133124be92b85b7be880771f429c69ddbb0933b8e8ed826f3d327ceb5b19833f",
+      "receipt_sha256": "ac190d6c8fb9bb4f933de454d67fdf871e333168d89014b72d074c90d637b492",
+      "relative_raw_receipt": "route-first-actor-cpu/south-hall-checkpoint-v1/1044/release.verified.json",
+      "release_ns": 2101844688134200,
+      "release_to_indexed_seconds": 26.230815000000003,
+      "runner_sha256": "f4260c6f3a2edee3edca78ea2fa7a700cdd5ad738d8377f7a559f43aea02422c",
+      "runtime": "stock Prism b12128",
+      "runtime_revision": "d7b28968306207fd176e7ff10796ccb6be607865",
+      "simulation_receipt_sha256": "1abde256f1a427fb5de9f231f964fc5c8f27102f8cad145c15aac0eba64c2ed7",
+      "stores_sha256": "1dae73410154b247136f57dec724cde6f483f21fec067ac0abfe795e55bb44ab",
+      "text_history_sha256": "195458a6d534b5189a0e4030bfe616fe398f393954a0ad481d56fae13ad868f2",
+      "within_measured_envelope": true
+    },
+    {
+      "charged_positions": 2138,
+      "command": "32000000",
+      "draw_scope": "Live host geometry and draw generation with physical stock planes and indexed sampling",
+      "frame": 1045,
+      "gpu": "NVIDIA GeForce GTX 1080",
+      "indexed_ns": 2101980308785200,
+      "indexed_sha256": "933aaf13e6a6b894164114f3abacf238a70e331ed0ef3d9f58e6eff3d300ad05",
+      "native_draw_trace_sha256": "78f46748d81d359531e4759c5fb161d43dd9de378ab43f4cf0f9575b61257a2c",
+      "native_render": {
+        "exact_indexed_bytes": 4000,
+        "exact_ordered_stores": 4460,
+        "exact_store_addresses": 4000,
+        "native_store_oracle_available": true
+      },
+      "native_state": {
+        "actor_entries": 37,
+        "display_scratch_and_tail_exact": true,
+        "links_exact": true,
+        "ordered_callbacks": 26,
+        "rng_draws": 18,
+        "thinker_dispatches": 329,
+        "trace_sha256": "b26598fced9bdce006a7d8730997dabe4c9d5eb2c5e6182a10a771eceaf31c59"
+      },
+      "positions": {
+        "plane_rays": 50,
+        "plane_writer": 11,
+        "player": 330,
+        "sampler_text": 69,
+        "sampling": 751,
+        "ticker": 927
+      },
+      "poststate_sha256": "f828c52715f52038340707d8907de0e8168778c9d955d1da6305d979a72b596e",
+      "preceding_text_restored": true,
+      "predecessor_world_sha256": "a7a3fb59c4df2ca99a4b8948dafbba91d31454baee88e5e10b4027173d055c21",
+      "receipt_sha256": "64947f0eacbd9b7b0d9c68ec74e4cc5d6ffd4f97c270d9bc98c15bb11aa58ef7",
+      "relative_raw_receipt": "route-first-actor-cpu/pre-wall-checkpoint-v1/1045/release.verified.json",
+      "release_ns": 2101953256711800,
+      "release_to_indexed_seconds": 27.0520734,
+      "runner_sha256": "f4260c6f3a2edee3edca78ea2fa7a700cdd5ad738d8377f7a559f43aea02422c",
+      "runtime": "stock Prism b12128",
+      "runtime_revision": "d7b28968306207fd176e7ff10796ccb6be607865",
+      "simulation_receipt_sha256": "523502cf1609541a102e7dc6ce98791fef0c15efca1ab380ca374bcf416a0218",
+      "stores_sha256": "49615e4ce1e3b53460b9e05d1a4c11c6a55f6d1a2fed29dee5a5abb1ec19361a",
+      "text_history_sha256": "bf369d47e8e797d63dda7b22e9242f7b3ee17746714978e4defbf1ee581b1e6c",
+      "within_measured_envelope": true
+    },
+    {
+      "charged_positions": 2046,
+      "command": "32000000",
+      "draw_scope": "Live host geometry and draw generation followed by physical stock indexed sampling",
+      "frame": 1046,
+      "gpu": "NVIDIA GeForce GTX 1080",
+      "indexed_ns": 2102201729236300,
+      "indexed_sha256": "5b9da0a98ae752c73f7896f08cc9e802a3b55b95f3012349470779402ccf7c61",
+      "native_draw_trace_sha256": "78f46748d81d359531e4759c5fb161d43dd9de378ab43f4cf0f9575b61257a2c",
+      "native_render": {
+        "exact_indexed_bytes": 4000,
+        "exact_ordered_stores": 4460,
+        "exact_store_addresses": 4000,
+        "native_store_oracle_available": true
+      },
+      "native_state": {
+        "actor_entries": 37,
+        "display_scratch_and_tail_exact": true,
+        "links_exact": true,
+        "ordered_callbacks": 20,
+        "rng_draws": 8,
+        "thinker_dispatches": 329,
+        "trace_sha256": "b26598fced9bdce006a7d8730997dabe4c9d5eb2c5e6182a10a771eceaf31c59"
+      },
+      "positions": {
+        "plane_rays": 0,
+        "plane_writer": 0,
+        "player": 330,
+        "sampler_text": 74,
+        "sampling": 797,
+        "ticker": 845
+      },
+      "poststate_sha256": "eded73e66588ffe93ba4ab823e86cd2187e144b70881e90dcf1a814be05de363",
+      "preceding_text_restored": true,
+      "predecessor_world_sha256": "f828c52715f52038340707d8907de0e8168778c9d955d1da6305d979a72b596e",
+      "receipt_sha256": "cdacda42cb85375877fcf537c2fbb0b8731ea6a1b431a39be5999b50aa5d2a68",
+      "relative_raw_receipt": "route-first-actor-cpu/pre-wall-final-checkpoint-v1/1046/release.verified.json",
+      "release_ns": 2102178522135800,
+      "release_to_indexed_seconds": 23.207100500000003,
+      "runner_sha256": "dd85d866be1c311961d9d999f4f8d9a8efab4a549343c05c7770e5bf1ec0505d",
+      "runtime": "stock Prism b12128",
+      "runtime_revision": "d7b28968306207fd176e7ff10796ccb6be607865",
+      "simulation_receipt_sha256": "f4e41d1efac1f3fde8981f8684fac556ed402c7037f162387ea24b7cfc314689",
+      "stores_sha256": "1f6ccf465c9b095d9c8b9bb05bd09e84e79885675741491b1e325260b111a03f",
+      "text_history_sha256": "991070a684834cbccc9a8198b7f4c817c8422a147a247b99845ed18a29714969",
+      "within_measured_envelope": true
+    },
+    {
+      "charged_positions": 2224,
+      "command": "32000000",
+      "draw_scope": "Live host geometry and draw generation followed by physical stock indexed sampling",
+      "frame": 1047,
+      "gpu": "NVIDIA GeForce GTX 1080",
+      "indexed_ns": 2102282861207000,
+      "indexed_sha256": "e0916a1d62bc1f7934674ff6cbfc9ffea683cc63c9ff5a6e01312a36415cee4c",
+      "native_draw_trace_sha256": "78f46748d81d359531e4759c5fb161d43dd9de378ab43f4cf0f9575b61257a2c",
+      "native_render": {
+        "exact_indexed_bytes": 4000,
+        "exact_ordered_stores": 4466,
+        "exact_store_addresses": 4000,
+        "native_store_oracle_available": true
+      },
+      "native_state": {
+        "actor_entries": 50,
+        "display_scratch_and_tail_exact": true,
+        "links_exact": true,
+        "ordered_callbacks": 26,
+        "rng_draws": 17,
+        "thinker_dispatches": 329,
+        "trace_sha256": "b26598fced9bdce006a7d8730997dabe4c9d5eb2c5e6182a10a771eceaf31c59"
+      },
+      "positions": {
+        "plane_rays": 0,
+        "plane_writer": 0,
+        "player": 330,
+        "sampler_text": 67,
+        "sampling": 801,
+        "ticker": 1026
+      },
+      "poststate_sha256": "e1b8f10e3184cbc693aea268241ef5c87ab5fd30602124395efdf8e4414098e6",
+      "preceding_text_restored": true,
+      "predecessor_world_sha256": "eded73e66588ffe93ba4ab823e86cd2187e144b70881e90dcf1a814be05de363",
+      "receipt_sha256": "143c36337ddc828d0e431e768b1495d3ed7fd462d1163900e4fc3c4e6090733b",
+      "relative_raw_receipt": "route-first-actor-cpu/pre-wall-final-checkpoint-v1/1047/release.verified.json",
+      "release_ns": 2102258845019300,
+      "release_to_indexed_seconds": 24.016187700000003,
+      "runner_sha256": "dd85d866be1c311961d9d999f4f8d9a8efab4a549343c05c7770e5bf1ec0505d",
+      "runtime": "stock Prism b12128",
+      "runtime_revision": "d7b28968306207fd176e7ff10796ccb6be607865",
+      "simulation_receipt_sha256": "7952298546e59c94202e31c99fa16cef535368d12811668c41506e3249f57f33",
+      "stores_sha256": "3966673f1f5f3e5832a120b237d6ebaa96b467a07ab96f407baff26c1e1a2371",
+      "text_history_sha256": "2aacd6980672ece93f6f62a0824b5db49c2562f52daf179d21cdf7de7ba5b123",
+      "within_measured_envelope": true
+    },
+    {
+      "charged_positions": 1795,
+      "command": "32000000",
+      "draw_scope": "Live host geometry and draw generation followed by physical stock indexed sampling",
+      "frame": 1048,
+      "gpu": "NVIDIA GeForce GTX 1080",
+      "indexed_ns": 2102355640116200,
+      "indexed_sha256": "0407d716d13c30aea7c7efbc854712e2c69e4d18a251dcb2fe6b2b0344c01fa4",
+      "native_draw_trace_sha256": "78f46748d81d359531e4759c5fb161d43dd9de378ab43f4cf0f9575b61257a2c",
+      "native_render": {
+        "exact_indexed_bytes": 4000,
+        "exact_ordered_stores": 4470,
+        "exact_store_addresses": 4000,
+        "native_store_oracle_available": true
+      },
+      "native_state": {
+        "actor_entries": 30,
+        "display_scratch_and_tail_exact": true,
+        "links_exact": true,
+        "ordered_callbacks": 19,
+        "rng_draws": 9,
+        "thinker_dispatches": 329,
+        "trace_sha256": "b26598fced9bdce006a7d8730997dabe4c9d5eb2c5e6182a10a771eceaf31c59"
+      },
+      "positions": {
+        "plane_rays": 0,
+        "plane_writer": 0,
+        "player": 330,
+        "sampler_text": 71,
+        "sampling": 788,
+        "ticker": 606
+      },
+      "poststate_sha256": "fbc32583ba57bf7e415964da55c086371be346713393fb7877d7d3c5f1668619",
+      "preceding_text_restored": true,
+      "predecessor_world_sha256": "e1b8f10e3184cbc693aea268241ef5c87ab5fd30602124395efdf8e4414098e6",
+      "receipt_sha256": "7c430569f077d7a00145b6b631c74c52efac5e0399be682380b2d3002586d95b",
+      "relative_raw_receipt": "route-first-actor-cpu/pre-wall-final-checkpoint-v1/1048/release.verified.json",
+      "release_ns": 2102332404589400,
+      "release_to_indexed_seconds": 23.235526800000002,
+      "runner_sha256": "dd85d866be1c311961d9d999f4f8d9a8efab4a549343c05c7770e5bf1ec0505d",
+      "runtime": "stock Prism b12128",
+      "runtime_revision": "d7b28968306207fd176e7ff10796ccb6be607865",
+      "simulation_receipt_sha256": "326bf1852f8611eeb938b0cb6f947de14dd4c42f88394127f18ba25a6c3239dd",
+      "stores_sha256": "73e187da968d63a5b1a13fe96f0b752f785e1093e43ffbfabff8c4a2458f0d37",
+      "text_history_sha256": "458ed495eb92ba57fcbef50c09ffff807a8f2a05119750615fbc54efc107b0b4",
+      "within_measured_envelope": true
+    },
+    {
+      "charged_positions": 1941,
+      "command": "32000000",
+      "draw_scope": "Live host geometry and draw generation followed by physical stock indexed sampling",
+      "frame": 1049,
+      "gpu": "NVIDIA GeForce GTX 1080",
+      "indexed_ns": 2102432003423400,
+      "indexed_sha256": "4480ca2f0bbc272e24d7ceef7b1682e788c0772b07d6c0e15eb5fb5c0640af0c",
+      "native_draw_trace_sha256": "78f46748d81d359531e4759c5fb161d43dd9de378ab43f4cf0f9575b61257a2c",
+      "native_render": {
+        "exact_indexed_bytes": 4000,
+        "exact_ordered_stores": 4472,
+        "exact_store_addresses": 4000,
+        "native_store_oracle_available": true
+      },
+      "native_state": {
+        "actor_entries": 32,
+        "display_scratch_and_tail_exact": true,
+        "links_exact": true,
+        "ordered_callbacks": 15,
+        "rng_draws": 12,
+        "thinker_dispatches": 329,
+        "trace_sha256": "b26598fced9bdce006a7d8730997dabe4c9d5eb2c5e6182a10a771eceaf31c59"
+      },
+      "positions": {
+        "plane_rays": 0,
+        "plane_writer": 0,
+        "player": 330,
+        "sampler_text": 70,
+        "sampling": 770,
+        "ticker": 771
+      },
+      "poststate_sha256": "d79fe5e81b6e6dd65a4327fca8deece37446da323dcb5da2e8749cfb16a77711",
+      "preceding_text_restored": true,
+      "predecessor_world_sha256": "fbc32583ba57bf7e415964da55c086371be346713393fb7877d7d3c5f1668619",
+      "receipt_sha256": "9fdc913284ea75eca5c378e5617c5092fb3c12794016327bea81bb60a5022356",
+      "relative_raw_receipt": "route-first-actor-cpu/pre-wall-final-checkpoint-v1/1049/release.verified.json",
+      "release_ns": 2102408238180500,
+      "release_to_indexed_seconds": 23.7652429,
+      "runner_sha256": "dd85d866be1c311961d9d999f4f8d9a8efab4a549343c05c7770e5bf1ec0505d",
+      "runtime": "stock Prism b12128",
+      "runtime_revision": "d7b28968306207fd176e7ff10796ccb6be607865",
+      "simulation_receipt_sha256": "cbdbb6d14cbfb2a816de0ad4c9b6ad0ecb72f1a2ad1e0dd4846ebfc82a355346",
+      "stores_sha256": "0bcf3d486ad09b6eeafc8160ef86420c8c94913d8ea4c7b7a6653d9180d786fb",
+      "text_history_sha256": "9337f3018089365e2df148f6c1dfa847ebe56748dfc2fc0b778e0a9c7ff321f8",
+      "within_measured_envelope": true
     }
   ],
   "continuation_checkpoints": [
     {
       "name": "Opening south corridor",
       "status": "Physical carry and indexed publication verified through the listed display",
-      "through": 1037
+      "through": 1049
     },
     {
       "name": "Door activation",
@@ -796,12 +1368,20 @@
     "source_reference_sha256": "1045e90451882780832b4537de2bb27e44cfeadb9992cc59705566750df1e463",
     "trace_sha256": "78f46748d81d359531e4759c5fb161d43dd9de378ab43f4cf0f9575b61257a2c"
   },
-  "opening_stock_state_through": 1037,
+  "opening_stock_state_through": 1049,
+  "pre_wall_region": {
+    "empty_plane_display": 1046,
+    "empty_plane_positions": 0,
+    "physical_ticker_reused_from_display": 1040
+  },
   "resume_checkpoint_sha256": {
     "1031": "d3024064d8f6e067bd649e39cdd7a95c8802e4231b091eecce0e521945362ee2",
     "1034": "3c2ad62b232c8d823b1deb8292826bc8c323ce83d4ffa95fdeeefcd2b753215c",
     "1036": "f5d617fc4d8769ac888d4e49a2c3bf172446bfb28a28c700c193ab7fb01a4139",
-    "1037": "a53507e2f07f37e4263072526ec2fbfbb8a44d8bce917b19de194749a35eba75"
+    "1037": "a53507e2f07f37e4263072526ec2fbfbb8a44d8bce917b19de194749a35eba75",
+    "1039": "2a0ed26726158e9fa08d44934dc216bef7f9f905ad71c9663b01464ba705dbb9",
+    "1044": "2fb5bfeaa2723068c1025def45fd6e22c6beff5d8dd884ce7665285dda86a5db",
+    "1049": "8ad513e4080fcd021a6ccdc4ded5453c09f5473df662cd58049abcdef57c5436"
   },
   "schema": "e1m4-continuous-route-opening-v1",
   "scope": "Prepared canonical commands. Physical player and ticker; live host-assisted draw generation and stock indexed sampling. Full encounter GPU continuation remains open.",
@@ -859,6 +1439,97 @@
     "receipt_sha256": "3dfd626d86c4b9924fe5f26b988ebae669cd5565a3c361e7c3ccbd4813ea92c4",
     "reproduced_cli_receipt_sha256": "5af6af4b8d3250b5051e3f71d3e1de436296cde399c703ac8f434b6e16f64258",
     "single_clock_measured": false
+  },
+  "slide_1050_probe": {
+    "candidate_sha256": "879d4b09372ed70a23801e23c419670299db73cd8245d1a2a35687c636b427a4",
+    "cpu_packet_replay_sha256": "543761d91d21028d9df561ec62ee8e5a74e3c693073808cce70f604653edf522",
+    "cpu_receipt_sha256": "3c7040376a349c4342033374481a603da55ca620717b9ac19d40b004ec4ded73",
+    "display": 1050,
+    "exact_ordered_callback_rows": 60,
+    "guard_log_sha256": "a627010b39238510afe9a98923a1ba7a7def988521673b03dd578b8ce4dc6100",
+    "line_stamp_writes": {
+      "0": 8,
+      "1834": 8,
+      "307": 8,
+      "317": 8
+    },
+    "native_targets": [
+      [
+        -36232296,
+        -54013919,
+        false
+      ],
+      [
+        -36222853,
+        -53444312,
+        true
+      ],
+      [
+        -36231753,
+        -53444312,
+        true
+      ]
+    ],
+    "native_trace_sha256": "b26598fced9bdce006a7d8730997dabe4c9d5eb2c5e6182a10a771eceaf31c59",
+    "physical_parent_display": 1049,
+    "physical_parent_world_sha256": "d79fe5e81b6e6dd65a4327fca8deece37446da323dcb5da2e8749cfb16a77711",
+    "positions": {
+      "barrel_motion": 5,
+      "collision_box": 24,
+      "ray_determinants": 39,
+      "ray_fractions": 39,
+      "ray_order": 6
+    },
+    "projected_displays": [],
+    "rejected_mutations": [
+      "one_fx16_unit_higher_fraction",
+      "swap_accepted_trials"
+    ],
+    "schema": "e1m4-cpu-slide-frontier-comparison-v1",
+    "slide_fraction_fx16": 32017,
+    "stock_arithmetic": {
+      "execution_verified": true,
+      "invocations": 15,
+      "positions": 113,
+      "roles": {
+        "barrel_motion": {
+          "invocations": 1,
+          "positions": 5,
+          "receipt_sha256": "6e60f8317a1262dbf6e2383cc1387df822880fc6882bfb71670c224e9f48102c",
+          "terminal_f16_sha256": "5ab2e5f6eeddfc808424a3fb489ac1e4b5c3c2cb7343a9b69f13866ecef00c75"
+        },
+        "collision_box": {
+          "invocations": 8,
+          "positions": 24,
+          "receipt_sha256": "dea9433fdf9e24aa125ad287b38bfc33aa4d9af8248983774f61ffe0d68f7ad0",
+          "terminal_f16_sha256": "172ae3e5591c69f8c8d9184bb888392907e0178baa734d8705b9d3da0476e14b"
+        },
+        "ray_determinants": {
+          "invocations": 3,
+          "positions": 39,
+          "receipt_sha256": "bced6df89f36e40bd7d13925abbba846f1353346a99b44470010cf2f788408e7",
+          "terminal_f16_sha256": "43b7b4f008d741258a958d057915dd9929b3c7882571e979237f59148b47dcee"
+        },
+        "ray_fractions": {
+          "invocations": 1,
+          "positions": 39,
+          "receipt_sha256": "b09690e4af9c7192f91cac22c520a7105bab4b9dd50e8d5f783ec5a3b329bfc4",
+          "terminal_f16_sha256": "d5d5e206bb594d71aa17bee4150b93dbba2622ddbf863df303a65a411a59e2c0"
+        },
+        "ray_order": {
+          "invocations": 2,
+          "positions": 6,
+          "receipt_sha256": "0023325e58b3ac98ddb609a66afc9650379547844a31912b2e917b260554b990",
+          "terminal_f16_sha256": "8a118077e919b257a0054998ffbd5050151e5d4aa4f9b2fd018c9f2a975dec66"
+        }
+      },
+      "scope": "Retained operands, isolated arithmetic services; no continuing player or frame publication",
+      "untouched_bonsai_same_history": true
+    },
+    "total_tested_positions": 113,
+    "validcount_delta": 8,
+    "whole_frame_verified": false,
+    "winning_line": 1834
   },
   "target": {
     "positions": 17000,

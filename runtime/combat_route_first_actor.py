@@ -41,13 +41,23 @@ DEEPER_SOUTH_DISPLAY = 1035
 DEEPER_SOUTH_CLOCKS = range(1034, 1037)
 ITEM_SCAN_DISPLAY = 1038
 ITEM_SCAN_CLOCKS = range(1037, 1039)
+ITEM_RELINK_DISPLAY = 1040
+ITEM_RELINK_CLOCKS = range(1039, 1044)
+ITEM_RELINK_CELLS = ((14, 11), (14, 12))
+FAR_ITEM_RELINK_DISPLAY = 1045
+FAR_ITEM_RELINK_CLOCKS = range(1044, 1049)
+FAR_ITEM_RELINK_CELLS = ((14, 10), (14, 11))
 SOUTH_ITEM = 56
 ITEM_OVERLAP = "Live item overlaps the certified player movement box"
 SOUTH_MOMENTUM_FLOORS = ((-4, -2), (-12, -9))
-CAPPED_ROUTE = range(CAPPED, ITEM_SCAN_DISPLAY + len(ITEM_SCAN_CLOCKS))
+CAPPED_ROUTE = range(CAPPED, FAR_ITEM_RELINK_DISPLAY + len(FAR_ITEM_RELINK_CLOCKS))
 
 
 def south_model_display(display):
+    if display >= FAR_ITEM_RELINK_DISPLAY:
+        return FAR_ITEM_RELINK_DISPLAY
+    if display >= ITEM_RELINK_DISPLAY:
+        return ITEM_RELINK_DISPLAY
     if display >= ITEM_SCAN_DISPLAY:
         return ITEM_SCAN_DISPLAY
     if display >= DEEPER_SOUTH_DISPLAY:
@@ -59,6 +69,14 @@ def south_model_display(display):
     if display >= LOWER_SOUTH_DISPLAY:
         return LOWER_SOUTH_DISPLAY
     return display
+
+
+def south_relink_cells(display):
+    if display >= FAR_ITEM_RELINK_DISPLAY:
+        return FAR_ITEM_RELINK_CELLS
+    if display >= ITEM_RELINK_DISPLAY:
+        return ITEM_RELINK_CELLS
+    return SOUTH_RELINK_CELLS
 
 
 @contextmanager
@@ -247,9 +265,20 @@ def player_inputs(legacy, cpu, ingress, plan_path, artifact_path, artifact_sha, 
 def load_ticker(base, program, manifest, pin, basis_files, cpu, *, display=DISPLAY):
     spec = read(manifest)
     model_display = spec.get("shared_model_display", display)
-    require(model_display == display or (model_display == south_model_display(display)
-            and spec["circuit_sha256"] == ticker_circuit_sha256(program)), "Ticker reuse left the certified circuit")
-    logical = manifest.with_name(f"ticker-{model_display}.gguf")
+    donor_path = manifest
+    donors = ()
+    if shared := spec.get("shared_model_manifest"):
+        donor_path = Path(shared)
+        pinned(donor_path, spec["shared_model_manifest_sha256"])
+        donor = read(donor_path)
+        require(display >= FAR_ITEM_RELINK_DISPLAY and donor["frame"] == model_display == ITEM_RELINK_DISPLAY
+                and donor["model"] == spec["model"] and donor["shards_sha256"] == spec["shards_sha256"],
+                "Shared ticker model differs from its source manifest")
+        donors = (donor_path,)
+    if model_display != display:
+        require((donors or model_display == south_model_display(display))
+                and spec["circuit_sha256"] == ticker_circuit_sha256(program), "Ticker reuse left the certified circuit")
+    logical = donor_path.with_name(f"ticker-{model_display}.gguf")
     shard_path = logical.with_suffix(".shards.json")
     shard = read(shard_path)
     model = spec["model"]
@@ -265,7 +294,7 @@ def load_ticker(base, program, manifest, pin, basis_files, cpu, *, display=DISPL
             "Ticker graph differs from its stock assets or its CPU qualification")
     models = base.STOCK.stock_models
     physical = models.resolve(logical, model["virtual_sha256"])
-    assets = (manifest, shard_path, *basis_files, *(Path(shard[k]["path"]) for k in ("primary", "language")))
+    assets = (manifest, shard_path, *donors, *basis_files, *(Path(shard[k]["path"]) for k in ("primary", "language")))
     return program, pin, physical, {path: models.identity(path) for path in assets}, model
 
 
@@ -708,7 +737,15 @@ def south_certificate(cpu, display, tables):
     leaves = ((579, (y0, y1)),)
     thing_cells = cpu.THING_CELLS
     line_cells = ((14, 13),)
-    if display >= ITEM_SCAN_DISPLAY:
+    if display >= FAR_ITEM_RELINK_DISPLAY:
+        leaves = ((562, (y0, y1)),)
+        line_cells = thing_cells = FAR_ITEM_RELINK_CELLS
+    elif display >= ITEM_RELINK_DISPLAY:
+        cut = -672 * unit
+        require(world.nodes[559][:4] == (-512 * unit, cut, 64 * unit, 0), "South item route BSP splitter changed")
+        leaves = ((563, (cut + 1, y1)), (562, (y0, cut)))
+        line_cells = thing_cells = ITEM_RELINK_CELLS
+    elif display >= ITEM_SCAN_DISPLAY:
         leaves = ((563, (y0, y1)),)
         line_cells = ((14, 12),)
         thing_cells = ((14, 11), (14, 12))
@@ -754,23 +791,33 @@ def south_relink_scan(cpu, inherited, display, program, tables):
     """Select the two live row heads across the south blockmap boundary."""
     inherited(program, tables)
     base, relink, bind = cpu.port.base, cpu.relink, cpu.bind
+    cells = south_relink_cells(display)
+    row_edge = tables.world.origin[1] // cpu.UNIT + 128 * cells[1][1]
     _, _, y2, y3 = cpu.port.movement.word("move_in", "y")
-    base.replace_step(program, "mv_path", {y2: 1, y3: 256}, 65536 - 424, 65536 - 552, relink.OLD_EAST)
-    base.replace_step(program, "mv_clearance", {"unit_trial_y": 1}, -424, -552, relink.NEW_EAST)
+    base.replace_step(program, "mv_path", {y2: 1, y3: 256}, 65536 - 424, 65536 + row_edge, relink.OLD_EAST)
+    base.replace_step(program, "mv_clearance", {"unit_trial_y": 1}, -424, row_edge, relink.NEW_EAST)
     width = tables.world.width
-    low, upper = (14 + row * width for _, row in SOUTH_RELINK_CELLS)
-    require(low // 256 == upper // 256 == (14 + 14 * width) // 256, "South row relink needs a new address high limb")
-    for output, selector in zip((relink.ADDRESSES[0], relink.ADDRESSES[2]), (relink.OLD_EAST, relink.NEW_EAST), strict=True):
+    low, upper = (14 + row * width for _, row in cells)
+    high_pair = (low // 256, upper // 256)
+    new_high = high_pair != ((14 + 14 * width) // 256,) * 2
+    if new_high:
+        lanes = {program.raw[name] for name in (relink.ADDRESSES[1], relink.ADDRESSES[3])}
+        require(bind.a.clear_rows(program, lambda phase, row: phase == "mv_decide" and set(row[2]) == lanes) == 1,
+                "South row relink address high limb changed")
+    addresses = (relink.ADDRESSES[:2], relink.ADDRESSES[2:])
+    for (output, high), selector in zip(addresses, (relink.OLD_EAST, relink.NEW_EAST), strict=True):
         lane = program.raw[output]
         require(bind.a.clear_rows(program, lambda phase, row: phase == "mv_decide" and set(row[2]) == {lane}) == 1,
                 "South row relink layout changed")
-        program.linear("mv_decide", {selector: width}, {output: 1}, low % 256)
+        program.linear("mv_decide", {selector: upper % 256 - low % 256}, {output: 1}, low % 256)
+        if new_high:
+            program.linear("mv_decide", {selector: high_pair[1] - high_pair[0]}, {high: 1}, high_pair[0])
     scan = cpu.extended.SCAN
     cpu.uncapped.remove_destinations(program, "mv_clearance", (scan,))
     program.linear("mv_clearance", {}, {scan: 1}, 2)
-    program.step("mv_clearance", {"unit_trial_y": -1}, 537, {scan: 1})
-    if display >= AFTER_RELINK_DISPLAY:
-        program.step("mv_clearance", {"unit_trial_y": -1}, 569, {scan: -2})
+    program.step("mv_clearance", {"unit_trial_y": -1}, -15 - row_edge, {scan: 1})
+    if AFTER_RELINK_DISPLAY <= display < FAR_ITEM_RELINK_DISPLAY:
+        program.step("mv_clearance", {"unit_trial_y": -1}, 17 - row_edge, {scan: -2})
 
 
 @contextmanager
@@ -795,7 +842,12 @@ def capped_movement(cpu, display):
                 bounds = (-547, -534, -625, -542)
             if display >= ITEM_SCAN_DISPLAY:
                 bounds = (-549, -545, -655, -623)
+            if display >= ITEM_RELINK_DISPLAY:
+                bounds = (-552, -547, -731, -653)
+            if display >= FAR_ITEM_RELINK_DISPLAY:
+                bounds = (-553, -549, -809, -729)
             box = tuple(word * cpu.UNIT for word in bounds)
+            x_min = box[0] // cpu.UNIT
             y_min = box[2] // cpu.UNIT
             certificate = partial(south_certificate, cpu, display)
         select_leaf = cpu.leaf_selection
@@ -818,8 +870,10 @@ def capped_movement(cpu, display):
             if regional:
                 base.replace_step(program, phase, edge, 528, 1 - y_min, "mv_bad")
                 if display >= ITEM_SCAN_DISPLAY:
-                    base.replace_step(program, phase, {"unit_trial_x": -1, "fraction_x": -1}, 545, 550, "mv_bad")
-                    program.linear(phase, {}, {cpu.SOUTH_LEAF: 1}, 18)
+                    base.replace_step(program, phase, {"unit_trial_x": -1, "fraction_x": -1}, 545, 1 - x_min, "mv_bad")
+                    program.linear(phase, {}, {cpu.SOUTH_LEAF: 1}, 19 if display >= FAR_ITEM_RELINK_DISPLAY else 18)
+                    if ITEM_RELINK_DISPLAY <= display < FAR_ITEM_RELINK_DISPLAY:
+                        program.step(phase, edge, 672, {cpu.SOUTH_LEAF: 1})
                 elif display >= DEEPER_SOUTH_DISPLAY:
                     base.replace_step(program, phase, {"unit_trial_x": -1, "fraction_x": -1}, 545, 548, "mv_bad")
                     program.linear(phase, {}, {cpu.SOUTH_LEAF: 1}, 14)
@@ -834,26 +888,40 @@ def capped_movement(cpu, display):
             program.keep("mv_decide", (cpu.SOUTH_LEAF,))
             low = cpu.port.movement.word("out", "subsector")[0]
             program.linear("mv_finish", {cpu.SOUTH_LEAF: -1}, {low: 1})
-            # Keep bit 0 for row 13, clear row 14, and add row 12 when
-            # the 48-unit thing scan reaches below the row-13 boundary.
-            program.step(phase, {"unit_trial_y": -1}, 473, {cpu.relink.THING_Y: -2})
-            program.step(phase, {"unit_trial_y": -1}, 505, {cpu.relink.THING_Y: 4})
+            if display >= ITEM_RELINK_DISPLAY:
+                cpu.uncapped.remove_destinations(program, phase, (cpu.relink.THING_Y,))
+                if display >= FAR_ITEM_RELINK_DISPLAY:
+                    program.linear(phase, {}, {cpu.relink.THING_Y: 1}, 8)
+                    program.step(phase, {"unit_trial_y": -1}, 761, {cpu.relink.THING_Y: 16})
+                else:
+                    program.linear(phase, {}, {cpu.relink.THING_Y: 1}, 12)
+                    program.step(phase, {"unit_trial_y": -1}, 729, {cpu.relink.THING_Y: -4})
+            else:
+                # Keep bit 0 for row 13, clear row 14, and add row 12 when
+                # the 48-unit thing scan reaches below the row-13 boundary.
+                program.step(phase, {"unit_trial_y": -1}, 473, {cpu.relink.THING_Y: -2})
+                program.step(phase, {"unit_trial_y": -1}, 505, {cpu.relink.THING_Y: 4})
             radius_guard = {"unit_trial_y": -1, "unit_radius": 1}
-            base.replace_step(program, phase, radius_guard, 521, 681 if regional else 553, "mv_bad")
+            radius_limit = 809 if display >= ITEM_RELINK_DISPLAY else (681 if regional else 553)
+            if display >= FAR_ITEM_RELINK_DISPLAY:
+                radius_limit = 937
+            base.replace_step(program, phase, radius_guard, 521, radius_limit, "mv_bad")
             base.replace_step(program, phase, {"unit_thing_y": -1}, 553, 809 if display >= ITEM_SCAN_DISPLAY else 681, "mv_bad")
             if regional:
-                base.replace_step(program, phase, radius_guard, 553, 681, "mv_bad")
+                base.replace_step(program, phase, radius_guard, 553, radius_limit, "mv_bad")
                 program.step(phase, {"unit_trial_x": -1}, 537, {cpu.relink.THING_X: -2})
-            if display >= DEEPER_SOUTH_DISPLAY:
+            if DEEPER_SOUTH_DISPLAY <= display < ITEM_RELINK_DISPLAY:
                 program.step(phase, {"unit_trial_y": -1}, 601, {cpu.relink.THING_Y: -1})
             if display >= ITEM_SCAN_DISPLAY:
-                program.step(phase, {"unit_trial_y": -1}, 633, {cpu.relink.THING_Y: 8})
+                if display < ITEM_RELINK_DISPLAY:
+                    program.step(phase, {"unit_trial_y": -1}, 633, {cpu.relink.THING_Y: 8})
                 base.replace_step(program, phase, {"unit_thing_x": -1}, 489, 617, "mv_bad")
 
         # The existing certificate checks the enlarged box against the source
         # BSP paths, blockmap cells, and line bounds before the graph compiles.
         select = lower_leaf_guard if display >= LOWER_SOUTH_DISPLAY else extend_leaf_guard
-        layout = {"scan": partial(south_relink_scan, cpu, cpu.scan, display), "CELLS": SOUTH_RELINK_CELLS} if regional else {}
+        cells = south_relink_cells(display)
+        layout = {"scan": partial(south_relink_scan, cpu, cpu.scan, display), "CELLS": cells} if regional else {}
         with (route_motion_ingress(cpu, display),
               patch.multiple(cpu, BOX=box, leaf_selection=select, certificate=certificate, **layout)):
             yield
@@ -869,9 +937,11 @@ def capped_camera(cpu, ingress, tables, clocks):
     compiler = cpu.baseline.previous
     _, _, top, _ = extended.source_weapon()
     origins = [extended.coordinates(tables, tic, top) for tic in clocks]
+    signed_x = ingress["epoch"] >= ITEM_RELINK_DISPLAY
+    origin_lower = -(1 << 24) if signed_x else 0
     require(clock in clocks and clocks.start >> 8 == (clocks.stop - 1) >> 8
-            and all(0 <= x < 1 << 24 for x in (ingress["player"]["weapon_x"], *(origin[0] for origin in origins))),
-            "Post-wrap camera requires one clock byte range and zero high bytes for the ready weapon X origin")
+            and all(origin_lower <= x < 1 << 24 for x in (ingress["player"]["weapon_x"], *(origin[0] for origin in origins))),
+            "Post-wrap camera left its admitted clock or ready weapon X range")
     ready = extended.ready_weapon
     camera_rows = cpu.bind.camera_rows
 
@@ -889,12 +959,33 @@ def capped_camera(cpu, ingress, tables, clocks):
             for tic, (before, after) in enumerate(zip(limbs, limbs[1:]), clocks.start + 1):
                 changes = {name: hi - lo for name, lo, hi in zip(coords, before, after, strict=True) if hi != lo}
                 program.step("mv_guard", {low: 1}, tic & 255, changes)
+        if signed_x:
+            select_weapon_origin_high(cpu, program, coords[3])
 
     with (patch.object(cpu.bind, "camera_rows", fixed_camera_rows),
           patch.object(cpu.port, "camera_clock", lambda *_: None),
           patch.object(extended, "ready_weapon", fixed_ready),
           patch.object(compiler.weapon_origin, "compile_program", compiler.precision_signed.compile_program)):
         yield
+
+
+def select_weapon_origin_high(cpu, program, ready_origin):
+    """Select the signed source high byte without subtracting the old sign."""
+    phase = "mv_move0"
+    old = cpu.bind.lanes("in", "weapon_x", 4)[3]
+    update = {program.raw[old]: 1 / 128}
+    index, = (i for i, phases in program.shared.items() if phase in phases and program.rows[i][2] == update
+              and program.rows[i][1] == {program.work[old]: 1})
+    gate, up, down = program.rows[index]
+    flag = cpu.port.stock.ACT + cpu.bind.stages[phase]
+    require(gate[flag] == 256, "Signed weapon origin copy changed")
+    program.rows[index] = {lane: value for lane, value in gate.items() if lane != flag}, up, down
+    program.shared[index] = tuple(item for item in program.shared[index] if item != phase)
+    subtract = {program.work[old]: -1, program.work[ready_origin]: 1}
+    require(cpu.bind.a.clear_rows(program, lambda label, row: label == phase and row[1:] == (subtract, update)) == 1,
+            "Signed weapon origin transition changed")
+    cpu.bind.tail.emit_if(program, phase, cpu.extended.READY, False, {old: 1}, {old: 1})
+    cpu.bind.tail.emit_if(program, phase, cpu.extended.READY, True, {ready_origin: 1}, {old: 1})
 
 
 @contextmanager
@@ -923,6 +1014,11 @@ def capped_profile(cpu, ingress):
         momentum_floors = ((-4, -1), (-15, -9))
     if display >= ITEM_SCAN_DISPLAY:
         clocks = ITEM_SCAN_CLOCKS
+    if display >= ITEM_RELINK_DISPLAY:
+        clocks = ITEM_RELINK_CLOCKS
+        momentum_floors = ((-4, -1), (-16, -9))
+    if display >= FAR_ITEM_RELINK_DISPLAY:
+        clocks = FAR_ITEM_RELINK_CLOCKS
 
     def capped(clock, *_args, **_kwargs):
         with patch.object(cpu, "restrict_clock", lambda *_: None):
@@ -956,6 +1052,8 @@ def capped_control(cpu, player, ingress, proof):
     lowest = player.plan["corridor_fx16"][2 * axis]
     key = "xy"[axis]
     displacement = cpu.UNIT // 2 if ingress["epoch"] >= DEEPER_SOUTH_DISPLAY else cpu.UNIT
+    if ingress["epoch"] >= ITEM_RELINK_DISPLAY:
+        displacement = 1
     position = {key: lowest + displacement}
     record = ingress["thinkers"]["1"]
     actor = record["state"] | position
@@ -994,13 +1092,13 @@ def verify_capped_player(cpu, player, ingress, movement):
     if ingress["epoch"] < LOWER_SOUTH_DISPLAY:
         return player.verify(ingress, FOLLOWUP_COMMAND, movement)
     effects = movement["effects"]
-    require(effects["thing_y_mask"] in (1, 4, 5, 12), "Lower south movement emitted an unknown thing-cell mask")
+    require(effects["thing_y_mask"] in (1, 4, 5, 8, 12, 24), "Lower south movement emitted an unknown thing-cell mask")
     engine = cpu.engine
 
     def check_lower_cells(tables, state, reference):
         trial = engine(tables, state, reference)
         scan_x = [x for index, x in enumerate((14, 15, 16)) if effects["thing_x_mask"] & (1 << index)]
-        scan_y = sorted(y for index, y in enumerate((13, 14, 12, 11)) if effects["thing_y_mask"] & (1 << index))
+        scan_y = sorted(y for index, y in enumerate((13, 14, 12, 11, 10)) if effects["thing_y_mask"] & (1 << index))
         cells = trial["trial"]["thing_cells"]
         require(list(product(scan_x, scan_y)) == cells, "Decoded south thing cells differ from the source scan")
         # The full ordered scan is checked above. The shared verifier has
@@ -1028,6 +1126,8 @@ def capped_ticker_scope(closure, ingress):
             window = range(1024, 1032)
         if ingress["epoch"] >= AFTER_RELINK_DISPLAY:
             window = range(1032, 1040)
+        if ingress["epoch"] >= ITEM_RELINK_DISPLAY:
+            window = range(1032, 1056)
 
         def selected_clock(handler):
             def call(*args, **kwargs):
@@ -1060,22 +1160,30 @@ def ticker_circuit_sha256(program):
     return digest(encode({"rows": program.circuit.rows, "wire": program.wire}))
 
 
-def reuse_south_ticker(closure, program, previous, manifest, display, cell, pin, trace, charge):
+def reuse_south_ticker(closure, program, previous, manifest, display, cell, pin, trace, charge, *, shared=None):
     donor_display = south_model_display(display)
-    donor_path = manifest.with_name(f"ticker-{donor_display}.manifest.json")
+    donor_path = shared if shared is not None else manifest.with_name(f"ticker-{donor_display}.manifest.json")
     previous_graph, _ = combat_discharge_ticker_stock.compile_ticker(closure, previous, stock_sight=True,
         stock_collision=True, stock_chase=True, stock_replan=True)
     circuit = ticker_circuit_sha256(program)
     donor = read(donor_path)
-    require(previous["epoch"] == display - 1 and south_model_display(previous["epoch"]) == donor["frame"] == donor_display
-            and circuit == ticker_circuit_sha256(previous_graph)
+    require(previous["epoch"] == display - 1 and circuit == ticker_circuit_sha256(previous_graph)
             and interactive_ticker.same_wire(previous_graph, donor["model"]), "Lower south ticker circuit changed across displays")
-    spec = donor | closure.base.scope(program, pin) | {"frame": display, "shared_model_display": donor_display,
+    if shared is not None:
+        require(display == FAR_ITEM_RELINK_DISPLAY and donor["frame"] == ITEM_RELINK_DISPLAY
+                and "shared_model_manifest" not in donor, "Expected the original row-11 ticker model publication")
+        donor |= {"shared_model_manifest": str(donor_path.resolve()),
+                  "shared_model_manifest_sha256": digest(donor_path.read_bytes())}
+    else:
+        require(south_model_display(previous["epoch"]) == donor["frame"] == donor_display, "Ticker donor belongs to a different region")
+    model_display = donor.get("shared_model_display", donor["frame"])
+    spec = donor | closure.base.scope(program, pin) | {"frame": display, "shared_model_display": model_display,
         "look_cell": cell, "cpu_ticker_sha256": trace, "cpu_positions": charge, "circuit_sha256": circuit}
+    manifest.parent.mkdir(parents=True, exist_ok=True)
     save_exact(manifest, encode(spec))
 
 
-def prepare_capped(legacy, closure, anchor, parent, assets, reference, study, output, *, shared_language=None):
+def prepare_capped(legacy, closure, anchor, parent, assets, reference, study, output, *, shared_language=None, shared_ticker=None):
     ingress, _, basis_files = headless_parent(closure, anchor, parent)
     display = ingress["epoch"]
     source_demo = read(combat_route_carry.FIXTURE)["demo1"]
@@ -1159,8 +1267,10 @@ def prepare_capped(legacy, closure, anchor, parent, assets, reference, study, ou
         journal_raw = encode(journal)
         if not ticker_manifest.exists():
             donor_display = south_model_display(display)
-            if donor_display < display and ticker_manifest.with_name(f"ticker-{donor_display}.manifest.json").is_file():
-                reuse_south_ticker(closure, program, read(basis_files[0]), ticker_manifest, display, cell, pin, digest(journal_raw), charge)
+            if shared_ticker is not None or (donor_display < display and
+                    ticker_manifest.with_name(f"ticker-{donor_display}.manifest.json").is_file()):
+                reuse_south_ticker(closure, program, read(basis_files[0]), ticker_manifest, display, cell, pin,
+                                   digest(journal_raw), charge, shared=shared_ticker)
             else:
                 with ExitStack() as scopes:
                     if shared_language is not None:
@@ -1276,13 +1386,14 @@ def main():
     parser.add_argument("--cpu", type=Path)
     parser.add_argument("--models", type=Path)
     parser.add_argument("--shared-language", type=Path, help="Reuse a pinned language shard on the capped model storage volume")
+    parser.add_argument("--shared-ticker", type=Path, help="Reuse the original ticker manifest across the next player region")
     args = parser.parse_args()
     prepares_from_cpu = args.prepare_stock or args.prepare_headless is not None
     prepares = prepares_from_cpu or args.prepare_capped is not None
     if prepares_from_cpu != (args.cpu is not None) or prepares != (args.models is not None):
         parser.error("Preparation requires --models and, for the first two displays, --cpu")
-    if args.shared_language is not None and args.prepare_capped is None:
-        parser.error("--shared-language applies to capped preparation")
+    if (args.shared_language is not None or args.shared_ticker is not None) and args.prepare_capped is None:
+        parser.error("Shared assets apply to capped preparation")
     platform.uname()
     if args.run_stock is None and args.run_headless is None:
         sys.addaudithook(interactive_ticker.forbid_processes if prepares else cpu_only)
@@ -1299,7 +1410,8 @@ def main():
         return
     if args.prepare_capped:
         prepare_capped(legacy, closure, ingress, args.prepare_capped.resolve(), args.models.resolve(), args.reference, args.study,
-                       args.output.resolve(), shared_language=args.shared_language.resolve() if args.shared_language else None)
+                       args.output.resolve(), shared_language=args.shared_language.resolve() if args.shared_language else None,
+                       shared_ticker=args.shared_ticker.resolve() if args.shared_ticker else None)
         return
     if args.run_headless:
         run_headless(legacy, closure, ingress, args.run_headless.resolve(), args.reference, args.study, args.output.resolve())
