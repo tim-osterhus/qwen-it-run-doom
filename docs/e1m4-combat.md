@@ -56,8 +56,45 @@ Fresh stock sampling of the retained draw streams matched the full indexed image
 
 The measured stage positions sum to 14,776 straight and 16,637 turned. These are separate invocations. The remaining host operations and the requirement for one sustained command-release clock leave the 17,000-position and 90-second whole-frame gate open. [Stock producer receipts](../evidence/stock-hardware/e1m4-discharge-stock-producers.json)
 
+## Linked weapon and discharge checkpoint
+
+Both display 1024 discharges run through one stock Bonsai 2 4B checkpoint. It advances the shotgun psprites, charges one shell, selects the DDA cells, computes ray determinants and fixed-point fractions, orders intercepts stably, and computes the pellet hits, damage, and puff operands. The shared graph fits in 8,612 of 9,216 FFN rows. Combining adjacent prefix rows in the DDA preserves the block cell sequence and frees 768 rows. The turned shot reuses 18 determinant packets and one division packet with exact matching operands within that shot, saving 273 positions. Every pellet still advances its ordered RNG and publishes its own effects.
+
+The fresh cut and weapon terminal feed the stock ticker, which includes the sight and collision packets and barrel motion. The ticker matches 336 thinker dispatches on each branch. Its emitted world binds the retained draw streams, and a fresh stock sampler reproduces the native 80×50 image through text publication. The turned history names the final composited image and matches the untouched Bonsai control. The stage ledger includes both text appends used by that path. [Linked hardware evidence](../evidence/stock-hardware/e1m4-discharge-linked.json)
+
+| Branch | Discharge positions | Discharge after load | Retained draw release to publication | Sum of measured stage positions |
+| --- | ---: | ---: | ---: | ---: |
+| Straight | 3,037 | 6.17 s | 9.32 s | 15,166 |
+| Turned | 3,275 | 5.29 s | 21.45 s | 16,828 |
+
+The turned subtotal leaves 172 positions for remaining work. Straight hit linedef 319 seven times. Turned dealt 15 then 10 damage to barrel 193 and hit walls five times. Both branches charged one shell, linked seven puffs, and matched all 4,000 pixels. The movement journal also matches the order and results of all 21 native collision trials.
+
+The launcher takes the existing local research tree and retained fixture paths. Use the pinned PrBoom+ observer directories under `$native` for the discharge and native ticker comparison. Use the detailed traces in the continuation directory for pixel and movement-journal comparisons.
+
+```powershell
+$shotArgs = @('--study', $study, '--carry', $carry, '--native-root', $native)
+python -B -m runtime.combat_linked_shot_stock @shotArgs --output $cpu
+python -B -m runtime.combat_linked_shot_stock @shotArgs --physical-from $cpu --output $shots
+
+python -B -m runtime.combat_discharge_ticker_stock run --study $study --archive $archive `
+  --carry $carry --inputs $prior --native-root $native --linked-shots $shots `
+  --prior-ticker-chain "$continuation/ticker-chain" --stock-sight --stock-collision --output $ticker
+
+python -B -m runtime.combat_publish_stock --study $study --archive $archive `
+  --prior-sampler "$prior/sampler-eight" --continuation $continuation --wall "$continuation/wall-stock-1024-demand-v1" `
+  --ticker-source $ticker --output $publication
+```
+
+The host supplies map and actor candidate reads, line stamping and relinking, sight traversal inputs, and some actor callbacks. Physical draw producers still run separately from this link. Full acceptance requires live draw generation after the command and one clock through publication on the GTX 1080.
+
 ## Continuous route after queue recovery
 
 The stock anchor omits both the six historical respawn entries and the initial shell count. The original DEMO1 prefix was independently replayed to derive these supplements. The pinned spawn records and removal journal recover the six queue entries, and the pinned command stream and weapon timings recover 10 shells and zero extra light.
 
-The CPU route carries player, door, lift, pickup, and queue state from display 1020 through 1135. The lift window uses supplied state for surrounding actors. The armor remains linked through its pickup on display 1106, and it retires at its next dispatch on 1107. Suppressing the lift contact or retiring the thinker immediately fails the comparison. Display 1136 matches the player slide. The next world transition is imp 29's attack and allocation of projectile thinker 334, which still needs the continuing actor and RNG scheduler.
+The CPU route carries player, door, lift, pickup, and queue state from display 1020 through 1135. The armor remains linked through its pickup on display 1106, and it retires at its next dispatch on 1107. Suppressing the lift contact or retiring the thinker immediately fails the comparison.
+
+A fresh PrBoom+ CPU run regenerated the surrounding world from the original command prefix and matched the accepted display 1020 cut. The independent comparison matched 129 displays through 1148, including indexed pixels, thinker order, and compatibility RNG. The two native processes initialized different raw RNG seeds. Their seed recurrences were verified independently, and the candidate journal rebases those advances onto the stock anchor seeds. Clearing the Use bit at display 1072 leaves the door closed and changes the projectile allocation from 334 to 333.
+
+The CPU projectile path derives imp 29's launch at display 1136 from that source-engine actor state. It checks the first dispatch on the birth tic, links, ordered collision walks, and live RNG. At display 1144 the projectile applies 9 damage, armor absorbs 1, and player health falls from 67 to 59. At display 1148 the projectile reaches explosion state 100. The flight uses the same projectile carry and source-engine context for the surrounding thinkers. The first unresolved stock-authored actor update is still imp 29's Chase at display 1021. [CPU route evidence](../evidence/stock-hardware/e1m4-discharge-linked.json)
+
+The pinned Bonsai tokenizer projects another route constraint. The existing 2,048-position text context would overflow at display 1029 with the native route’s frame hashes. Continuing through display 1148 would take 10,150 text positions before the next-token control. The 128-label history parser has a separate limit. These counts use the native frame hashes for capacity planning. The longer text context still needs hardware qualification.

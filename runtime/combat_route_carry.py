@@ -47,7 +47,7 @@ def source_inputs(study):
     return interaction, pickups, probe, lumps
 
 
-def trace_window(path, pin, first=FIRST, last=LAST):
+def trace_window(path, pin, first=FIRST, last=LAST, *, extra_tags=()):
     raw = path.read_bytes()
     require(sha256(raw).hexdigest() == pin, "The independent continuous trace differs from the pinned capture")
     maximum_id, frame = 0, 0
@@ -55,6 +55,7 @@ def trace_window(path, pin, first=FIRST, last=LAST):
     tags = {"FS_ACTOR", "FS_PLAYER", "FP_PLAYER", "FS_SECTOR", "FS_CALL", "FS_STROBE", "FS_OTHER", "FS_DEMO",
             "TT_CAP", "TT_LINK", "TT_MOBJ", "TT_BLOCK", "TT_MOVE", "TT_LINE", "TT_THING", "B4_DISPATCH_RETIRED", "B4_THINKER_FREE",
             "B4_RESPAWN_ITEM", "N4_TAIL_RESPAWN", "N4_TAIL_RESPAWN_ACTION"}
+    tags.update(extra_tags)
     with gzip.open(BytesIO(raw), "rt", encoding="ascii") as source:
         for line in source:
             tag = line.partition(" ")[0]
@@ -339,13 +340,13 @@ class Thinkers:
         self.next_id = next_id
         self.pending = set()
 
-    def append(self):
+    def append(self, kind="other"):
         identity = self.next_id
         self.next_id += 1
         prev, _, refs = self.links[self.tail]
         self.links[self.tail] = prev, identity, refs
         self.links[identity] = self.tail, 0, 0
-        self.kinds[identity] = "other"
+        self.kinds[identity] = kind
         self.tail = identity
         return identity
 
@@ -594,7 +595,7 @@ class LiftWindow:
                     actor.update({key: trial[key] for key in HEIGHTS})
                     actor["z"] = actor["floorz"] if on_floor else min(actor["z"], actor["ceilingz"] - actor["height"])
 
-    def step(self, frame, fixture, cmd):
+    def step(self, frame, fixture, cmd, *, actor_step=None):
         self.frame = frame
         self.command = cmd
         require(not cmd["sidemove"] and not cmd["buttons"], "The lift fixture needs a separate command branch")
@@ -611,6 +612,8 @@ class LiftWindow:
                 ceiling, active = self.door.tick(floor, ceiling)
                 require(active, "Continuing prefix reached the door retirement branch")
                 self.door_height = self.world.sectors[self.door.sector] = (floor, ceiling)
+            elif actor_step is not None and self.thinkers.kinds[identity] == "mobj":
+                actor_step(identity)
 
         return self.thinkers.run(phase)
 

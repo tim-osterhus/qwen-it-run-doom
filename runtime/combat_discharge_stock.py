@@ -1,7 +1,7 @@
 """Qualify live E1M4 discharge service packets with one stock Prism checkpoint."""
 
 import argparse
-from contextlib import contextmanager
+from contextlib import contextmanager, nullcontext
 from importlib import import_module
 import json
 from pathlib import Path
@@ -50,26 +50,12 @@ def compare_packets(graph, abi, calls, values, output):
 
 
 @contextmanager
-def stock_runs(graph, output, *, position_cap):
-    """Yield run_case(label, candidate), with candidate receiving a live stock invoker."""
+def stock_checkpoint(graph):
+    """Export immutable stock rows before any live inputs are supplied."""
     api, models = (import_module(name) for name in ("stock_dispatch", "stock_models"))
-    abi, stages = graph.abi(), tuple(graph.stages)
-    require(stages[0] == "entry" and stages[-1] == "terminal" and abi["positions"] == len(stages)
-            and len(stages) <= position_cap <= api.CAP
-            and 2 <= abi["draft_count"] == len(graph.circuit.actions) < 128
-            and abi["terminal_action"] == graph.circuit.actions[stages[-1]]
-            and abi["ffn_rows"] <= abi["ffn_capacity"], "Discharge ABI exceeds stock bus capacity")
-    library_pins = api.range_run.library_pins()
     base, shared = pinned_model(api)
-    output = Path(output).resolve()
-    output.mkdir(parents=True, exist_ok=False)
-    prefix, control = output / "discharge", output / "untouched.bus.json"
-    stock_env = api.environment()
-    stock_env.pop("QWENPU_RENDER_DEFER_LANGUAGE", None)
-    route = (*stages[1:], stages[-1])
-    calls, entries, retained_values, cases = [], [], [], {}
-
-    export_started = perf_counter()
+    abi = graph.abi()
+    started = perf_counter()
     with TemporaryDirectory(prefix="milestone3-discharge-stock-", dir=transport.STORAGE) as stage:
         logical = Path(stage) / "discharge.gguf"
         with patch.object(models, "SHARED", shared):
@@ -78,7 +64,32 @@ def stock_runs(graph, output, *, position_cap):
         require(shard["verified_base_sha256"] == launcher.BASE_CHECKPOINT_SHA256
                 and shard["shared_sha256"] == transport.SHARED_SHA
                 and Path(shard["language"]["path"]).samefile(shared), "Stock discharge split changed pinned language")
-        export_seconds = perf_counter() - export_started
+        yield (graph, primary, shard, perf_counter() - started)
+
+
+@contextmanager
+def stock_runs(graph, output, *, position_cap, checkpoint=None):
+    """Yield run_case(label, candidate), with candidate receiving a live stock invoker."""
+    api = import_module("stock_dispatch")
+    abi, stages = graph.abi(), tuple(graph.stages)
+    require(stages[0] == "entry" and stages[-1] == "terminal" and abi["positions"] == len(stages)
+            and len(stages) <= position_cap <= api.CAP
+            and 2 <= abi["draft_count"] == len(graph.circuit.actions) < 128
+            and abi["terminal_action"] == graph.circuit.actions[stages[-1]]
+            and abi["ffn_rows"] <= abi["ffn_capacity"], "Discharge ABI exceeds stock bus capacity")
+    library_pins = api.range_run.library_pins()
+    base, _ = pinned_model(api)
+    output = Path(output).resolve()
+    output.mkdir(parents=True, exist_ok=False)
+    prefix, control = output / "discharge", output / "untouched.bus.json"
+    stock_env = api.environment()
+    stock_env.pop("QWENPU_RENDER_DEFER_LANGUAGE", None)
+    route = (*stages[1:], stages[-1])
+    calls, entries, retained_values, cases = [], [], [], {}
+
+    with (stock_checkpoint(graph) if checkpoint is None else nullcontext(checkpoint)) as prepared:
+        owner, primary, shard, export_seconds = prepared
+        require(owner is graph and primary.is_file(), "Prepared stock checkpoint differs from the live graph")
         save_json(output / "split-model.json", shard)
 
         with api.range_run.hardware_lock(), patch.object(api, "environment", return_value=stock_env):

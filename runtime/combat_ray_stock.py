@@ -234,7 +234,7 @@ def results(row, size):
     return records
 
 
-def trace_world(factory, intersect):
+def trace_world(factory, intersect, *, order=None):
     trace = factory.trace
 
     class RayWorld(factory):
@@ -259,7 +259,13 @@ def trace_world(factory, intersect):
                 require((current, segment) == (expected_ray, expected_segment), "Ray traversal order changed on replay")
                 return result
 
-            with patch.dict(trace.__globals__, {"fraction": resolve}):
+            ports = {"fraction": resolve}
+            if order is not None:
+                def ordered(candidates, *, key):
+                    return order(ray, candidates)
+
+                ports["sorted"] = ordered
+            with patch.dict(trace.__globals__, ports):
                 result = trace(self, source, angle, distance)
             require(next(fractions, None) is None, "Ray traversal omitted a segment on replay")
             return result
@@ -267,11 +273,11 @@ def trace_world(factory, intersect):
     return RayWorld
 
 
-def discharge(pre, combat, intersect):
+def discharge(pre, combat, intersect, *, order=None):
     source_discharge = combat["discharge"]
 
     def evaluate(state, factory):
-        with patch.dict(source_discharge.__globals__, {"ShotWorld": trace_world(factory, intersect)}):
+        with patch.dict(source_discharge.__globals__, {"ShotWorld": trace_world(factory, intersect, order=order)}):
             return source_discharge(state, combat["source"])
 
     return world.apply_discharge(pre, combat, evaluate=evaluate)

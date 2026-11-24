@@ -1,0 +1,212 @@
+{
+  "cases": {
+    "attack": {
+      "combat_cut_sha256": "99eadcee4b8cde0ef16b9ea0ac5ad96c2f8d4d0a8d27357af8236477afa6ae97",
+      "discharge_positions": 3037,
+      "discharge_seconds_after_load": 6.174540099920705,
+      "draw_release_to_indexed_and_text_seconds": 9.3229482,
+      "indexed_sha256": "e0cdeac87d4e25f04fcfc57815eefc0aa39a2faa9bfd0ed86a5ea1c83a839240",
+      "measured_positions_by_role": {
+        "actor_projection": 716,
+        "blockmap_cells": 50,
+        "bsp_dispatch": 859,
+        "bsp_selector": 3,
+        "clip": 1326,
+        "hitscan": 1536,
+        "intercept_order": 30,
+        "opaque_wall": 1193,
+        "plane_layers": 2192,
+        "player_movement": 302,
+        "ray_determinants": 1027,
+        "ray_fixeddiv": 390,
+        "sampler_text": 64,
+        "sampling": 1165,
+        "screen_layers": 320,
+        "screen_projection": 1451,
+        "ticker": 815,
+        "wall_distance_and_endpoint_scale": 801,
+        "weapon": 4,
+        "world_overlays": 922
+      },
+      "native_barrel": null,
+      "native_collision_trials": 10,
+      "native_dependent_writes": 0,
+      "native_health_events": [],
+      "native_indexed_bytes": 4000,
+      "native_ordered_writes": 5103,
+      "native_rng_draws": 60,
+      "native_thinker_dispatches": 336,
+      "native_wall_hits": 7,
+      "poststate_sha256": "316d0272b717502196b3310cc5de2e4f7df183456b9a93a8abed9e7509d3e9c8",
+      "puff_stock_to_native_ids": {
+        "330": 331,
+        "331": 332,
+        "332": 333,
+        "333": 334,
+        "334": 335,
+        "335": 336,
+        "336": 330
+      },
+      "remaining_positions_before_unmeasured_work": 1834,
+      "separately_measured_stage_positions": 15166,
+      "shells_after_discharge": 9,
+      "text_snapshot_sha256": "a2e6615d9b3bdc578b2081f1b277fcc0e17de058eba97a092e531226f0a95b7a",
+      "ticker_positions": 815,
+      "ticker_seconds_after_load": 2.925429900176823
+    },
+    "yaw-attack": {
+      "combat_cut_sha256": "4ed4a2aa6f8f32ff71e19d06c37667d6b4d271eb41644236d9b7186b91aeb437",
+      "discharge_positions": 3275,
+      "discharge_seconds_after_load": 5.28764809994027,
+      "draw_release_to_indexed_and_text_seconds": 21.4537958,
+      "indexed_sha256": "10a8a8b69356785f05d237869fb9e36ff95a03e43d98d34b572afc2758788d5b",
+      "measured_positions_by_role": {
+        "actor_projection": 883,
+        "blockmap_cells": 40,
+        "bsp_dispatch": 966,
+        "bsp_selector": 3,
+        "clip": 1506,
+        "composite_text": 72,
+        "hitscan": 1296,
+        "intercept_order": 24,
+        "opaque_wall": 1234,
+        "plane_layers": 1978,
+        "player_movement": 302,
+        "ray_determinants": 1638,
+        "ray_fixeddiv": 273,
+        "sampler_text": 64,
+        "sampling": 1162,
+        "screen_layers": 320,
+        "screen_projection": 1451,
+        "ticker": 843,
+        "translucency": 24,
+        "wall_distance_and_endpoint_scale": 1311,
+        "weapon": 4,
+        "world_overlays": 1434
+      },
+      "native_barrel": {
+        "friction": 59392,
+        "momx": -167136,
+        "momy": -80702,
+        "x": -42127465,
+        "y": -33643482
+      },
+      "native_collision_trials": 11,
+      "native_dependent_writes": 8,
+      "native_health_events": [
+        [
+          "FP_HEALTH",
+          193,
+          5
+        ],
+        [
+          "FP_HEALTH",
+          193,
+          -5
+        ]
+      ],
+      "native_indexed_bytes": 4000,
+      "native_ordered_writes": 4986,
+      "native_rng_draws": 62,
+      "native_thinker_dispatches": 336,
+      "native_wall_hits": 5,
+      "poststate_sha256": "05c91dbdeed6945233e7575f6b1f6116bd107f2051c34371cfdc108d6e9c4caf",
+      "puff_stock_to_native_ids": {
+        "330": 333,
+        "331": 334,
+        "332": 335,
+        "333": 336,
+        "334": 331,
+        "335": 330,
+        "336": 332
+      },
+      "remaining_positions_before_unmeasured_work": 172,
+      "separately_measured_stage_positions": 16828,
+      "shells_after_discharge": 9,
+      "text_snapshot_sha256": "cfa470e121ab8567922d12ab54863d380bbc3ac7074b92872394793302cca44a",
+      "ticker_positions": 843,
+      "ticker_seconds_after_load": 3.1429771999828517
+    }
+  },
+  "command_release_to_publication_verified": false,
+  "cpu_route": {
+    "first_unmodeled_stock_actor": {
+      "actor": 29,
+      "callback": "A_Chase",
+      "display": 1021
+    },
+    "fresh_source_comparison_displays": [
+      1020,
+      1148
+    ],
+    "projectile": {
+      "armor_absorbed": 1,
+      "damage": 9,
+      "explosion_display": 1148,
+      "explosion_state": 100,
+      "health": [
+        67,
+        59
+      ],
+      "impact_display": 1144,
+      "launch_display": 1136,
+      "shooter": 29,
+      "thinker": 334
+    },
+    "scope": "Source-engine ancestry regenerates surrounding actor state. CPU projectile carry evolves the same actor after launch.",
+    "stock_execution_verified": false,
+    "text_capacity_preflight": {
+      "context_positions": 2048,
+      "first_overflow_display": 1029,
+      "positions_at_display_1148": 10150,
+      "scope": "Pinned tokenizer on native reference frame hashes",
+      "test_corpus_sha256": "cad66b5868c17f98f6daf0432ba6316cc4e3f23fd122874f931666baa956c8df"
+    }
+  },
+  "frame": 1024,
+  "frontier_research": {
+    "cli_marked_partial_at_deadline": true,
+    "conversation_id": "6545fa42-f94c-46bf-ba2c-adff75ddd6e1",
+    "review_model": "gemini-4-neon-xhigh",
+    "tool_calls": 0
+  },
+  "gpu": "NVIDIA GeForce GTX 1080",
+  "linked_model": {
+    "bus_ready_seconds": 1.813590900041163,
+    "draft_count": 96,
+    "ffn_capacity": 9216,
+    "ffn_rows": 8612,
+    "model_sha256": "109278a4d112dc1cd263ac780288c6a890bcad149c9b6ae80561f8c2ddd3e3ee",
+    "position_total_both_branches": 6312,
+    "primary_shard_sha256": "fd3da4f76e8c3226f6e9090297341376adb84e29954ebcfeab9b96c27be1ba6b",
+    "register_pairs": 921,
+    "row_sha256": "f8df4e19ba4bcf3610d8294240621b77e40c3562f56fac7654d59d57a4b6df54",
+    "untouched_bonsai_same_history": true
+  },
+  "receipt_sha256": {
+    "collision_native": "aac0f7dc595842d8656f3668713ecbc2f486183ceac3e2698ecc167c645e8991",
+    "cpu_imp_launch": "d6a9b19d15a650180ee452665c33c4f8bb73930371c857a20e030c819e6f5050",
+    "cpu_projectile_controls": "7bf9b79198dfe92f7303949e9c079bb4b4fed569d8ad0f2f4fe5c2d27acc7d8d",
+    "cpu_projectile_flight": "390dd4e8a246ca2e462175290ab4a28dc24bf81aa772c6025e7365f46b9567c8",
+    "cpu_source_comparison": "da6c977015a87a6f33589aa9c69b3e104a02abcbdd587d8cdb3d4aea0da36c0f",
+    "cpu_source_display_1136": "44f5592e1ce990fc278cadb8a62681148773b9ec8ed99641db629542987ae068",
+    "gnx": "96f4f3298fae39bdaba2929bf4760255ff21275d49420fd78214101e4f208dc7",
+    "independent_ray_reuse": "3a891d7f3c5c5b4ed6125291bbd643c6705007319bd1d5b334c273069663fd64",
+    "linked_device": "706f34fdc5d62287e104ef224ef46bb2dc83242960a3e07dfe0099001a76bf2c",
+    "linked_shot": "2a47f60bdb997876f44d1d21fc322ed3351b0df5dbeef73945f318072531f344",
+    "prior_position_ledger": "0ca69d5d49986762b681f7f1d0fc90cd5abe74415fa41502ec3f350b031928e0",
+    "publication": "e77f16188e15f8a2dd2bce2254b62d80588b5d8e8cb5eda0d00aa68f16568c03",
+    "ticker": "514386cc2b21dd6037e212f3e7ffcfec38e1e8da2f7c5228ad9543a85e5ba400",
+    "ticker_windup_link": "b6b1e9a4781baa516e1cc71670de45dbf091cf2afca26d81eed739dd888d1fee"
+  },
+  "runtime": "stock Prism b12128",
+  "runtime_revision": "d7b28968306207fd176e7ff10796ccb6be607865",
+  "schema": "qwen-it-run-doom.e1m4-linked-discharge-v1",
+  "scope": "One checkpoint for live weapon admission and discharge. Fresh ticker and sampler in separate stock workers. Retained draw producers and host actor work remain.",
+  "stock_base": "Bonsai 2 4B",
+  "target": {
+    "positions": 17000,
+    "seconds": 90
+  },
+  "turned_intra_discharge_positions_saved": 273
+}

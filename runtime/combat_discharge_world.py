@@ -11,6 +11,8 @@ import struct
 from unittest.mock import patch
 
 from runtime import combat_attack_tic, combat_discharge_callbacks as callbacks, combat_weapon, navigation_native
+from runtime import combat_collision_stock
+from runtime import combat_sight_stock
 from runtime.stock_session import require
 
 
@@ -167,7 +169,7 @@ def puff_z(actor, invoke=None):
     return {"z": z}
 
 
-def barrel_xy(world, actor, source, lumps, chase):
+def barrel_xy(world, actor, source, lumps, chase, invoke=None):
     require(actor["type"] == 30 and actor["z"] == actor["floorz"] == actor["dropoffz"]
             and actor["flags"] & (1 << 20) and not actor["momz"], "Barrel left the admitted corpse movement branch")
     require(all(-30 * UNIT <= actor[k] <= 15 * UNIT for k in ("momx", "momy"))
@@ -175,7 +177,8 @@ def barrel_xy(world, actor, source, lumps, chase):
     before = actor.copy()
     actors = chase.actors_from(world)
     terrain = chase.read_world(world, lumps, actors)
-    x, y = (actor[axis] + actor["mom" + axis] for axis in "xy")
+    motion = combat_collision_stock.barrel_motion(actor, invoke) if invoke is not None else None
+    x, y = (motion[axis] if motion is not None else actor[axis] + actor["mom" + axis] for axis in "xy")
     trial = {"x": x, "y": y}
     require(terrain.position(actor, x, y, trial) and not trial["contacts"]
             and trial["floorz"] == actor["z"], "Barrel movement needs an unadmitted collision response")
@@ -184,7 +187,7 @@ def barrel_xy(world, actor, source, lumps, chase):
     actor.update(x=x, y=y, **{key: trial[key] for key in ("subsector", "floorz", "ceilingz", "dropoffz")})
     chase.relink(world, actors, actor, before, terrain, trial)
     for axis in ("momx", "momy"):
-        actor[axis] = chase.probe.fixed_mul(actor[axis], actor["friction"])
+        actor[axis] = motion[axis] if motion is not None else chase.probe.fixed_mul(actor[axis], actor["friction"])
     actor["friction"] = source.friction
 
 
@@ -240,7 +243,7 @@ def idle_look(world, actor, target, angles, check_sight, approx_distance, invoke
     actor["lastlook"] = lastlook
 
 
-def ticker_kernels(closure, pre, *, stock_callbacks=False):
+def ticker_kernels(closure, pre, *, stock_callbacks=False, stock_sight=False, stock_collision=False):
     """Build the source kernels and the two entry routes of the thinker batch."""
     base = closure.base
     thinker = import_module("thinker_program")
@@ -269,10 +272,19 @@ def ticker_kernels(closure, pre, *, stock_callbacks=False):
             ("idle_look", callbacks.look_kernel(base.STOCK), callbacks.LOOK_OUTPUT),
         ):
             parts.append((name, kernel, ((name, callbacks.STAGES, fields),)))
+    if stock_sight:
+        for name, build, stages, fields in (
+            ("sight_gate", combat_sight_stock.gate_kernel, combat_sight_stock.GATE_STAGES, combat_sight_stock.GATE_OUTPUT),
+            ("sight_slope", combat_sight_stock.slope_kernel, combat_sight_stock.SLOPE_STAGES, combat_sight_stock.SLOPE_OUTPUT),
+        ):
+            parts.append((name, build(base.STOCK), ((name, stages, fields),)))
+    if stock_collision:
+        parts.extend(combat_collision_stock.kernels(base.STOCK))
     return program, definitions, parts
 
 
-def ticker_cut(closure, pre, cut, movement_evidence, discharge_evidence, *, kernels=None, backend=None):
+def ticker_cut(closure, pre, cut, movement_evidence, discharge_evidence, *, kernels=None, backend=None,
+               collision_journal=None):
     """Retire the ordered thinker chain and publish gameplay and clocks from kernel packets."""
     base, continuation = closure.base, closure.continuation
     chase = import_module("admit_1003").chase
@@ -306,16 +318,25 @@ def ticker_cut(closure, pre, cut, movement_evidence, discharge_evidence, *, kern
         def values(name, words):
             if name == "strobe" or name in callbacks.PORTS:
                 callback_positions[name] += len(ports[name][1])
+            if name in combat_sight_stock.PORTS or name in combat_collision_stock.PORTS:
+                callback_positions[name] += len(ports[name][1])
             return thinker.unpack_packet(packet(name, words), len(ports[name][2]))
 
         def thinker_packet(_kernel, stages, _fields, words, _reverse):
             return packet("thinker" if stages == thinker.STAGES else "thinker_resume", words)
 
         def check_sight(live, actor, target):
+            if "sight_gate" in ports:
+                require(all(live["sector_extra"][str(obj["sector"])]["heightsec"] == -1 for obj in (actor, target)),
+                        "Line of sight needs height transfers")
+                return combat_sight_stock.check(live, actor, target, ray, look, values)
             return sight_check(live, actor, target, ray, look.los_projection)
 
         callback_rng = (patch.object(chase, "LoggedRNG", callbacks.chase_rng(chase.LoggedRNG, base.rng, values))
                         if "chase_rng" in ports else nullcontext())
+        collision = (patch.object(chase.probe.Map, "position", combat_collision_stock.position(
+            values, chase.probe, collision_journal if not reverse else None))
+                     if "collision_box" in ports else nullcontext())
 
         def callback(request, live):
             actor = live["thinkers"][str(request.actor)]["state"]
@@ -323,7 +344,7 @@ def ticker_cut(closure, pre, cut, movement_evidence, discharge_evidence, *, kern
             if request.action == "P_ZMovement" and request.actor in discharge_evidence["puff_ids"]:
                 return thinker.CallbackResult({request.actor: puff_z(actor, values if "puff_z" in ports else None)})
             if request.action == "P_XYMovement" and request.actor in discharge_evidence["hit_ids"]:
-                barrel_xy(live, actor, source, lumps, chase)
+                barrel_xy(live, actor, source, lumps, chase, values if "barrel_motion" in ports else None)
             elif request.action == "A_Look":
                 idle_look(live, actor, player, angles, check_sight, chase.probe.approx_distance,
                           values if "idle_look" in ports else None)
@@ -349,7 +370,7 @@ def ticker_cut(closure, pre, cut, movement_evidence, discharge_evidence, *, kern
                 raise thinker.UnsupportedCallback(request)
             return thinker.CallbackResult()
 
-        with patch.object(program, "backend", thinker_packet):
+        with collision, patch.object(program, "backend", thinker_packet):
             trace = thinker.run_thinkers(world, callback, program=program, reverse=reverse, completed_player=completed)
         tail = clock.decode(values("clock", clock_words), definitions)
         banks = base.rng.input_state(world["rng"])

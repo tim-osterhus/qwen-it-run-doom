@@ -14,7 +14,9 @@ from unittest.mock import patch
 
 import numpy as np
 
-from runtime import combat_carry as carry, combat_discharge_callbacks as callbacks, combat_discharge_chain as chain
+from runtime import combat_attack_tic, combat_carry as carry, combat_discharge_callbacks as callbacks
+from runtime import combat_collision_stock as collision, combat_sight_stock as sight
+from runtime import combat_discharge_chain as chain
 from runtime import combat_discharge_world as world
 from runtime import combat_discharge_stock as hits, combat_windup_ticker_stock as windup
 from runtime import interactive_player, interactive_ticker as ticker, stock_launcher as stock
@@ -24,10 +26,12 @@ from runtime.stock_session import digest, encode, read, require, save_exact
 FRAME = carry.DISCHARGE_FRAME
 SCHEMA = "e1m4-discharge-ticker-stock-v2"
 SOURCE_CALLBACKS = ("A_Look", "A_Chase", "P_XYMovement")
+ADDED_PORTS = (*callbacks.PORTS, *sight.PORTS, *collision.PORTS)
 
 
-def compile_ticker(closure, pre):
-    kernels = world.ticker_kernels(closure, pre, stock_callbacks=True)
+def compile_ticker(closure, pre, *, stock_sight=False, stock_collision=False):
+    kernels = world.ticker_kernels(closure, pre, stock_callbacks=True, stock_sight=stock_sight,
+                                   stock_collision=stock_collision)
     bundle, packing = (import_module(name) for name in ("chase_bundle", "ticker_bundle"))
 
     class TerminalTicker(bundle.ChaseBundle):
@@ -40,7 +44,7 @@ def compile_ticker(closure, pre):
     return TerminalTicker(), kernels
 
 
-def load_cases(closure, carry_root, inputs, proof):
+def load_cases(closure, carry_root, inputs, proof, linked_shots=None):
     pins = proof["receipt_sha256"]
     composed, shot, motion = (inputs / folder for folder in ("composed-stock-checked", "stock-isolated-1024", "stock-motion"))
     sealed = chain.pinned(composed / "comparison.json", pins["composed_comparison"])
@@ -48,6 +52,15 @@ def load_cases(closure, carry_root, inputs, proof):
     require(digest((shot / "discharge.f16.bin").read_bytes()) == hits_receipt["stock_f16_sha256"]
             == hits_receipt["expected_all_groups_f16_sha256"], "The retained physical discharge packets changed")
     load_hits = chain.read_stock_hits(shot, carry_root)
+    if linked_shots is not None:
+        linked_raw = (linked_shots / "linked.verified.json").read_bytes()
+        linked = read(linked_shots / "linked.verified.json")
+        require(linked["schema"] == "stock-linked-shotgun-v1" and linked["stock_execution_verified"]
+                and linked["runtime_revision"] == stock.REVISION, "Linked discharge needs a physical stock receipt")
+        device = chain.pinned(linked_shots / "transport.verified.json", linked["transport_receipt_sha256"])
+        require(device["stock_execution_verified"] and device["untouched_bonsai_same_history"]
+                and device["base_checkpoint_sha256"] == stock.BASE_CHECKPOINT_SHA256,
+                "Linked discharge changed pinned stock language")
     source, _, _ = closure.source_inputs()
     cases = {}
     for label, title in zip(carry.ROUTES, ("straight", "turned"), strict=True):
@@ -62,6 +75,15 @@ def load_cases(closure, carry_root, inputs, proof):
             for key in ("player-cut", "events", "movement", "post", "ticker")
         )
         hits_cut, events = load_hits(label, pre, None)
+        if linked_shots is not None:
+            linked_case = linked["cases"][label]
+            require(linked_case["pre_sha256"] == candidate["pre_sha256"], "Linked shot belongs to a sibling carry")
+            fresh_cut = chain.pinned(linked_shots / f"{label}.cut.json", linked_case["cut_sha256"])
+            fresh_events = chain.pinned(linked_shots / f"{label}.events.json", linked_case["events_sha256"])
+            require((fresh_cut, fresh_events) == (hits_cut, events)
+                    and linked_case["weapon_terminal"] == evidence["weapon_terminal"],
+                    "Linked discharge changed the sealed gameplay cut or weapon terminal")
+            hits_cut, events = fresh_cut, fresh_events
         motion_pin = pins[f"{title}_move"]
         receipt = chain.pinned(inlet / "stock-player.json", motion_pin)
         phase = chain.pinned(directory / "weapon-cut.json", receipt["weapon_phase_sha256"])
@@ -85,7 +107,8 @@ def load_cases(closure, carry_root, inputs, proof):
                                  "post_player_sha256": receipt["post_player_sha256"],
                                  "physical_player_row_sha256": receipt["physical_kv_row_sha256"],
                                  "player_receipt_sha256": motion_pin, "weapon_phase_sha256": receipt["weapon_phase_sha256"],
-                                 "hits_receipt_sha256": pins["same_checkpoint_discharge"],
+                                 "hits_receipt_sha256": pins["same_checkpoint_discharge"] if linked_shots is None
+                                 else digest(linked_raw),
                                  "events_sha256": candidate["outputs_sha256"]["events"]}}
     return cases, sealed
 
@@ -97,13 +120,14 @@ def packet(width, fields, decoded):
     return row
 
 
-def evaluate(closure, kernels, case, backend):
-    post, trace = world.ticker_cut(closure, *case["inputs"], kernels=kernels, backend=backend)
+def evaluate(closure, kernels, case, backend, *, collision_journal=None):
+    post, trace = world.ticker_cut(closure, *case["inputs"], kernels=kernels, backend=backend,
+                                   collision_journal=collision_journal)
     expected_post, expected_trace = case["expected"]
     telemetry = {"positions", "total_positions", "ffn_rows"}
     semantics, reference = ({key: value for key, value in report.items() if key not in telemetry}
                             for report in (trace, expected_trace))
-    unchanged_positions = {name: charged for name, charged in trace["positions"].items() if name not in callbacks.PORTS}
+    unchanged_positions = {name: charged for name, charged in trace["positions"].items() if name not in ADDED_PORTS}
     require(encode(post) == encode(expected_post) and encode(semantics) == encode(reference)
             and unchanged_positions == expected_trace["positions"],
             "Terminal ticker differs from the sealed CPU world or event order")
@@ -274,6 +298,24 @@ def physical_run(closure, program, kernels, cases, output):
         require(f"using device CUDA0 ({hits.GPU})".encode() in log.read_bytes(), "Ticker did not use the pinned GTX 1080")
     save_exact(output / "ticker.snapshot.bin", snapshot)
     exact_f16 = windup.compare_packets(api, program, snapshot, terminals, prefix)
+    callback_work = {"puff_z": "fixed-point Z integration",
+                     "idle_look": "actor reset, sound target and sight request policy",
+                     "chase_rng": "ordered RNG draws and carried seed updates"}
+    look_host = "bearing, approximate distance, BSP sight and reference links"
+    chase_host = "sight, movement decisions, collision and reference links"
+    barrel_host = "barrel trial, friction and link updates"
+    if "sight_gate" in program.ports:
+        callback_work.update(sight_gate="REJECT, line occlusion and aperture tightening",
+                             sight_slope="FixedDiv and slope clipping")
+        look_host = "bearing, approximate distance, sight candidate traversal, stamps and reference links"
+        chase_host = "missile sight scheduling, movement decisions, collision and reference links"
+    if "collision_box" in program.ports:
+        callback_work.update(collision_box="strict actor and linedef bounds and move clearance",
+                             collision_diagonal="contact for the admitted diagonal slope",
+                             barrel_motion="trial XY and friction-scaled momentum")
+        sight_host = "missile sight scheduling" if "sight_gate" in program.ports else "sight"
+        chase_host = f"{sight_host}, direction policy, collision candidate walks, sector heights and reference links"
+        barrel_host = "collision candidate walks, sector heights, stamps and link updates"
     report = {"schema": SCHEMA, "frame": FRAME, "stock_execution_verified": True,
               "runtime": stock.RUNTIME, "runtime_revision": stock.REVISION, "gpu": hits.GPU,
               "prism_libraries": library_pins, "transport_sha256": executable_pin, "context": capacity,
@@ -285,36 +327,112 @@ def physical_run(closure, program, kernels, cases, output):
               "stock_bus_sha256": digest(observed_path.read_bytes()), "untouched_bus_sha256": digest(control.read_bytes()),
               "parked_text_unchanged": True, "untouched_bonsai_same_history": True,
               "stock_ports": list(program.ports), "host_source_callbacks": SOURCE_CALLBACKS,
-              "stock_callback_work": {"puff_z": "fixed-point Z integration",
-                                      "idle_look": "actor reset, sound target and sight request policy",
-                                      "chase_rng": "ordered RNG draws and carried seed updates"},
-              "host_callback_work": {"A_Look": "bearing, approximate distance, BSP sight and reference links",
-                                     "A_Chase": "sight, movement decisions, collision and reference links",
-                                     "P_XYMovement": "barrel trial, friction and link updates"},
+              "stock_callback_work": callback_work,
+              "host_callback_work": {"A_Look": look_host, "A_Chase": chase_host, "P_XYMovement": barrel_host},
               "whole_frame_stock_verified": False, "model_export_seconds": exported - started,
               "bus_ready_seconds": ready - opened, "bus_wall_seconds": finished - opened, "cases": branch_reports}
     return report, publications
 
 
+def replay_collision(closure, program, kernels, cases, study, output, native_root):
+    """Consume retained physical terminals in thinker order and compare detailed native trials."""
+    receipt_path = output / "ticker.verified.json"
+    receipt = read(receipt_path)
+    snapshot = (output / "ticker.snapshot.bin").read_bytes()
+    require(receipt["schema"] == SCHEMA and receipt["frame"] == FRAME and receipt["stock_execution_verified"]
+            and receipt["runtime_revision"] == stock.REVISION and receipt["base_checkpoint_sha256"] == stock.BASE_CHECKPOINT_SHA256
+            and receipt["stock_ports"] == list(program.ports) and receipt["row_sha256"] == program.wire["row_sha256"]
+            and digest(snapshot) == receipt["snapshot_sha256"], "Collision replay uses a different stock ticker")
+    meta, _, values = closure.base.STOCK.dispatch.physical.read_snapshot(snapshot)
+    wire = program.wire["request"]
+    require(len(meta) == receipt["retained_packets"] and digest(values.tobytes()) == receipt["exact_f16_sha256"],
+            "Retained ticker F16 packets changed")
+    ordered = iter(zip(meta, values[:, wire["group"]], strict=True))
+    charge = 0
+
+    def backend(name, _words):
+        nonlocal charge
+        retained = next(ordered, None)
+        require(retained is not None, f"Collision replay exhausted the physical {name} packets")
+        header, row = retained
+        port = program.ports[name]
+        charge += len(port.stages)
+        require(header[[0, 4]].tolist() == [charge - 1, program.circuit.actions[port.stages[-1]]]
+                and row[wire["tag_channel"]] == 1, f"Collision replay found a different physical {name} packet")
+        tag = len(port.output)
+        result = np.zeros_like(row)
+        result[:tag], result[tag] = row[:tag], 1
+        return result
+
+    results = {}
+    for label, case in cases.items():
+        pins, trials = receipt["cases"][label], []
+        require(case["pins"] == pins["inputs_sha256"] and charge == pins["first_position"],
+                f"Collision replay ingress changed for {label}")
+        post, trace = evaluate(closure, kernels, case, backend, collision_journal=trials)
+        require(digest(encode(post)) == pins["poststate_sha256"] and digest(encode(trace)) == pins["ticker_sha256"],
+                f"Collision replay published a different world for {label}")
+        pre, cut, evidence, events = case["inputs"]
+        directory = native_root / label
+        native = world.compare_native(study, pre, cut, post, trace, events, directory, weapon_evidence=evidence)
+        window, native_pin = combat_attack_tic.native_window(directory, FRAME)
+        native_trials = collision.compare_trials(trials, window[FRAME], native["puff_native_ids"])
+        barrel = post["thinkers"][str(events["hit_ids"][0])]["state"] if events["hit_ids"] else None
+        results[label] = {"native_trace_sha256": native_pin, "poststate_sha256": pins["poststate_sha256"],
+                          "ordered_trials": len(trials), "actor_candidates": sum(len(row["things"]) for row in trials),
+                          "line_candidates": sum(len(row["lines"]) for row in trials),
+                          "trial_reasons": dict(Counter(row["reason"] for row in trials)),
+                          "trial_journal_sha256": carry.publish(output / label / "collision.trials.json", trials),
+                          "native_move_journal_sha256": digest(encode(native_trials)),
+                          "positions_by_port": {name: count for name, count in pins["positions_by_port"].items()
+                                                if name in collision.PORTS},
+                          "barrel": {key: barrel[key] for key in ("x", "y", "momx", "momy", "friction")}
+                          if barrel else None}
+    require(next(ordered, None) is None and charge == receipt["positions"], "Collision replay did not consume the full ticker")
+    report = {"schema": "e1m4-discharge-stock-collision-native-v1",
+              "physical_ticker_receipt_sha256": digest(receipt_path.read_bytes()),
+              "terminal_f16_sha256": receipt["exact_f16_sha256"], "native_trials_match_exactly": True, "cases": results}
+    carry.publish(output / "collision-native.verified.json", report)
+    return report
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("mode", choices=("check", "run"))
-    for name in ("study", "archive", "carry", "inputs", "native-root"):
+    parser.add_argument("mode", choices=("check", "run", "replay-collision"))
+    for name in ("study", "archive", "carry", "inputs"):
         parser.add_argument(f"--{name}", required=True, type=Path)
     parser.add_argument("--output", type=Path)
+    parser.add_argument("--native-root", type=Path)
+    parser.add_argument("--detailed-native-root", type=Path, help="Use the attack and yaw-attack observer directories")
     parser.add_argument("--prior-ticker-chain", type=Path, help="Bind the verified physical windup carry after the run")
+    parser.add_argument("--stock-sight", action="store_true", help="Run admitted sight decisions on stock")
+    parser.add_argument("--stock-collision", action="store_true", help="Run admitted collision and barrel decisions on stock")
+    parser.add_argument("--linked-shots", type=Path, help="Bind the fresh physical weapon and discharge cuts")
     args = parser.parse_args()
-    if args.mode == "run" and args.output is None:
-        parser.error("--output is required for run")
+    if args.mode != "check" and args.output is None:
+        parser.error("--output is required for stock run or replay")
+    if args.mode == "replay-collision" and args.detailed_native_root is None:
+        parser.error("--detailed-native-root is required for collision replay")
+    if args.mode != "replay-collision" and args.native_root is None:
+        parser.error("--native-root is required for ticker check or run")
     os.environ.update(OPENBLAS_NUM_THREADS="1", OMP_NUM_THREADS="1")
     platform.uname()
-    if args.mode == "check":
+    if args.mode != "run":
         sys.addaudithook(ticker.forbid_processes)
     interactive_player.load_research(args.study, args.archive, compiler=True)
     closure = ticker.research(args.study, args.archive)
     proof = read(stock.ROOT / "evidence/stock-hardware/e1m4-first-discharge.json")
-    cases, sealed = load_cases(closure, args.carry, args.inputs, proof)
-    program, kernels = compile_ticker(closure, next(iter(cases.values()))["inputs"][0])
+    cases, sealed = load_cases(closure, args.carry, args.inputs, proof, linked_shots=args.linked_shots)
+    if args.mode == "replay-collision":
+        ports = read(args.output / "ticker.verified.json")["stock_ports"]
+        require("collision_box" in ports, "Retained ticker did not invoke the stock collision ports")
+        program, kernels = compile_ticker(closure, next(iter(cases.values()))["inputs"][0],
+                                          stock_sight="sight_gate" in ports, stock_collision=True)
+        report = replay_collision(closure, program, kernels, cases, args.study, args.output, args.detailed_native_root)
+        print(f"Verified {sum(case['ordered_trials'] for case in report['cases'].values())} ordered physical collision trials")
+        return
+    program, kernels = compile_ticker(closure, next(iter(cases.values()))["inputs"][0], stock_sight=args.stock_sight,
+                                      stock_collision=args.stock_collision)
     qualify(closure, program, kernels, cases)
     if args.mode == "run":
         report, publications = physical_run(closure, program, kernels, cases, args.output.resolve())
