@@ -1,0 +1,198 @@
+{
+  "base_checkpoint_sha256": "d406b1e912c0d2a4c124ad10bf38a76ae662fdc4d24b176451403dc7b7f30409",
+  "configuration": [
+    "fused-clip",
+    "lean-workers",
+    "projection-two-load"
+  ],
+  "device": "NVIDIA GeForce GTX 1080",
+  "frames": [
+    {
+      "carry_sha256": "34892be1e4777d56634451c24c87e4a6b88cf57803d5ed63545109b8bc05329c",
+      "clip": {
+        "bus_sha256": "2d89694d8e0d0d3857d7972669c70b133a3e07cb8ef2a6302c58231eb3411098",
+        "byte_exact_terminal_payload_sha256": "f47a69f73df7c1f50726000cacdb1d1247160b8f8c52ceff02ebda8f4f6897ff",
+        "clip_positions": 1467,
+        "commit_samples": 16,
+        "context": 4096,
+        "context_seconds": 8.1932,
+        "dispatch_positions": 672,
+        "executed_positions": 2139,
+        "ffn_rows": 9194,
+        "manifest_sha256": "eaa7747d20a35294a7b02ce744f403d7c26edd7b8daaa45f42c99710ac33df3e",
+        "model_sha256": "4fbb2ea16ba1c2381209aa1973026291cbc299cfed98f37c71b4fa42954ddcb8",
+        "parked_text_unchanged": true,
+        "sampled_clip_window_commit_peak_bytes": 46738219008,
+        "snapshot_sha256": "945c377252ae3af32cbeec1ff4694dfcc187931853541466fe6a11dfa2968691",
+        "terminals": 81,
+        "transport_sha256": "3f33dda4e4f21e116e56db16fbbd8c8627077b96c5afffa7f9c4a3720768a7d1"
+      },
+      "command_hex": "32000000",
+      "frame": 1021,
+      "native_comparison_sha256": "2fdc98d5ca7c423fdac0ef69cf5362efca294381dbd6b1771b3ee412264f9267",
+      "order": {
+        "actor_entries": 38,
+        "dispatch_order_sha256": "b8a67a2f8887b3baa67171c3bd04d834ea6b6ef9485ed528434ebd3cd621bbe1",
+        "ordered_callbacks": 28,
+        "psprite_callbacks": 1,
+        "psprite_entries": 1,
+        "thinker_dispatches": 329
+      },
+      "parallel_projection_and_scale": true,
+      "positions": 12786,
+      "prestate_sha256": "f7cf6fdd5c5cd21077ecf75c69b7932aff9d0f18a798ff4ee7456809b46bc500",
+      "prewarm_ticker": true,
+      "proof_sha256": "b2e2d769891e89ed58640940b40f4f16d606eba6ed68c7e25f05107fca6925fa",
+      "reference_player_and_sampler_logit_handoffs_matched": true,
+      "render": {
+        "draws": 443,
+        "draws_sha256": "a171602e12cfa88f9f4d04218275b6f0c6d2d3ce12606a95eddda43442b3eb60",
+        "indexed_bytes": 4000,
+        "indexed_sha256": "61bff701efb5221d7cb6b89ee36514faa19a5ce1420a3fde6e3ea735a76713df",
+        "ordered_destinations": 4000,
+        "stores": 5012,
+        "stores_sha256": "64e218318275c57653234628d3b590a9bbefbec91d30e3edcfea47941e6fbfcf"
+      },
+      "rng_draws": 14,
+      "seconds_to_indexed": 75.7481726,
+      "state": {
+        "demo": true,
+        "gameplay_clocks": true,
+        "line_stamps": true,
+        "rng_carry": true,
+        "scratch": true,
+        "tail": true,
+        "typed_world": [
+          "map",
+          "player",
+          "sentinel",
+          "thinkers",
+          "block_heads",
+          "sectors",
+          "sides"
+        ]
+      },
+      "target_met": true
+    },
+    {
+      "carry_sha256": "0003c36c8cd77657266fcb426cdce6089684988a4c10af604585459a2d074f6b",
+      "clip": {
+        "bus_sha256": "6a8f92bbfc56aca260050e457d58f5eb027d1a913735d74a5aa293471c04c7b0",
+        "byte_exact_terminal_payload_sha256": "622dbc4d94f59d11e86b49af681c2b10726897b3901a91d8c837d6eea5f4843b",
+        "clip_positions": 1413,
+        "commit_samples": 17,
+        "context": 4096,
+        "context_seconds": 8.68849,
+        "dispatch_positions": 631,
+        "executed_positions": 2044,
+        "ffn_rows": 9014,
+        "manifest_sha256": "1066d375876deabd71cf5172e84acb341a7b43f0c708fe2316b90b2adc37bf05",
+        "model_sha256": "7e9015151842bdfa5db3506ca536098f233afbde7bb6b7ab9562035c799127b8",
+        "parked_text_unchanged": true,
+        "sampled_clip_window_commit_peak_bytes": 47053864960,
+        "snapshot_sha256": "4a5069900578ed25ae879f8eb4e1f369648b1a010de8cf82f00001f2d5ef11a6",
+        "terminals": 78,
+        "transport_sha256": "3f33dda4e4f21e116e56db16fbbd8c8627077b96c5afffa7f9c4a3720768a7d1"
+      },
+      "command_hex": "00000500",
+      "frame": 1022,
+      "native_comparison_sha256": "712cd78f405c1dc662f94e3997bded3cc96f99cf1d4a118914c065aac3ef328d",
+      "order": {
+        "actor_entries": 31,
+        "dispatch_order_sha256": "b8a67a2f8887b3baa67171c3bd04d834ea6b6ef9485ed528434ebd3cd621bbe1",
+        "ordered_callbacks": 14,
+        "psprite_callbacks": 1,
+        "psprite_entries": 1,
+        "thinker_dispatches": 329
+      },
+      "parallel_projection_and_scale": false,
+      "positions": 11970,
+      "prestate_sha256": "34892be1e4777d56634451c24c87e4a6b88cf57803d5ed63545109b8bc05329c",
+      "prewarm_ticker": false,
+      "proof_sha256": "31ae43666a53d3ce6a9240120a90652616972ced52fe7f1fd0beea4239c6cdc4",
+      "reference_player_and_sampler_logit_handoffs_matched": true,
+      "render": {
+        "draws": 442,
+        "draws_sha256": "588951ae688e2206c29fc67c615e5a7774e04fd9bcc2227934fe02cc294eed69",
+        "indexed_bytes": 4000,
+        "indexed_sha256": "07c1d0f9b79243c7fdfe2acabecd9edbf37fb0f647bd819500d8463be6256bf6",
+        "ordered_destinations": 4000,
+        "stores": 4952,
+        "stores_sha256": "f27599c4718e1f07afdea9813ce8a50a7eb2823ae37a724d7e7ac74a8fb42d72"
+      },
+      "rng_draws": 5,
+      "seconds_to_indexed": 83.3884096,
+      "state": {
+        "demo": true,
+        "gameplay_clocks": true,
+        "line_stamps": true,
+        "rng_carry": true,
+        "scratch": true,
+        "tail": true,
+        "typed_world": [
+          "map",
+          "player",
+          "sentinel",
+          "thinkers",
+          "block_heads",
+          "sectors",
+          "sides"
+        ]
+      },
+      "target_met": true
+    }
+  ],
+  "frontier_research": {
+    "fable": {
+      "model": "claude-fable-5-2",
+      "result_sha256": "feebf7c57430ec79e28df51d54fafe8cb320af783aecbb49e1c25b45166ead18"
+    },
+    "gnx": {
+      "model": "gemini-4-neon-xhigh",
+      "result_sha256": "1089c0aba902b6f898d97454a1bcd7d681b5aebbf0326ef95a3a1842ee5518a9"
+    }
+  },
+  "native_trace_sha256": "1c8b1951b6a0a4cbed20c4c420604f23c826a4a1bb4f5616ca76f17507eff98c",
+  "rejected_attempts": [
+    {
+      "frame": 1021,
+      "fused_clip_context_completed": true,
+      "sampler_preflight_deferred": true,
+      "seconds_to_indexed": 107.12666
+    },
+    {
+      "accepted_carry_unchanged": true,
+      "failed_stage": "Overlapping projection and scale context allocation before clip",
+      "frame": 1022,
+      "sampled_peak_system_commit_bytes": 51234115584
+    },
+    {
+      "accepted_carry_unchanged": true,
+      "failed_stage": "Player context allocation with ticker resident before clip",
+      "frame": 1022,
+      "sampled_peak_system_commit_bytes": 51441065984
+    },
+    {
+      "accepted_carry_unchanged": true,
+      "frame": 1022,
+      "fused_clip_context_completed": true,
+      "seconds_to_indexed": 106.0468874
+    }
+  ],
+  "runtime": "stock Prism b12128",
+  "runtime_revision": "d7b28968306207fd176e7ff10796ccb6be607865",
+  "schema": "qwen-it-run-doom.stock-fused-clip-hardware.v1",
+  "stock_execution_verified": true,
+  "target": {
+    "positions": 17000,
+    "seconds": 90
+  },
+  "telemetry": {
+    "guarded_turn_sampled_peak_device_memory_mib": 5862,
+    "guarded_turn_sampled_peak_system_commit_bytes": 51011215360,
+    "guarded_turn_sampled_peak_system_ram_bytes": 25002749952,
+    "previous_failed_turn_commit_limit_bytes": 51458682824,
+    "previous_failed_turn_sampled_system_commit_bytes": 51453865984,
+    "scope": "System-wide samples from separate runs, with timing aligned to clip receipt windows within one sample."
+  }
+}

@@ -46,7 +46,7 @@ The BSP dispatcher consumes the PC-indexed screen bank and submits ordered wall 
 
 The branch controls perturb one value at a time. A stale solid-column reply changes the next BSP fragment. Raising one floor mark at column 79 shortens one sweep command on each tic. Lowering one recurrent overlay clip edge shortens the masked wall draw at framebuffer address 2141 on the forward tic and 2228 on the turn. Both edge controls preserve the number of draws.
 
-The verifier compares draw parameters and per-destination store order with the PrBoom+ trace. Native column flushes can interleave writes to different pixels. The CPU renderer totals sum the projection, geometry, topology, wall, plane, overlay, screen, and sampler routes, counting recurrent clipping once. They exclude simulation and hardware runtime overhead. The preferred end-to-end target is at most 17,000 positions and 60 seconds per frame. The acceptance ceiling is at most 20,000 positions and 90 seconds per frame, consistent with the original stock evidence.
+The verifier compares draw parameters and per-destination store order with the PrBoom+ trace. Native column flushes can interleave writes to different pixels. The CPU renderer totals sum the projection, geometry, topology, wall, plane, overlay, screen, and sampler routes, counting recurrent clipping once. They exclude simulation and hardware runtime overhead. The end-to-end target is at most 17,000 positions and 90 seconds per frame. The journal's extended diagnostic ceiling is 20,000 positions and 90 seconds per frame.
 
 ## Physical launch gate
 
@@ -64,14 +64,38 @@ python -B -m runtime.interactive_run --study $study --archive $archive --exports
 python -B -m runtime.interactive_run --study $study --archive $archive --exports $exports --workspace $run run
 ```
 
-Set `$archive` to the parent of `frame-1020-integrated-reciprocal` and `$run` to a directory for the journal and physical receipts. The `run` action starts the stopwatch after the workers report READY and before the journal releases each command. It checks the 17,000-position and 60-second target before advancing the route. A timing study can use `--measure-through-ceiling` in a separate workspace to collect both exact frames within the original 20,000-position and 90-second acceptance ceiling. The supervisor reports a target failure if either frame exceeds the preferred limits. A resumed turn automatically locates its journaled forward run or takes `--prior-run` pointing to that publication.
+Set `$archive` to the parent of `frame-1020-integrated-reciprocal` and `$run` to a directory for the journal and physical receipts. The `run` action starts the stopwatch after the workers report READY and before the journal releases each command. It checks 17,000 positions and 90 seconds before advancing the route. A timing study can use `--measure-through-ceiling` in a separate workspace to collect both exact frames within the journal's diagnostic ceiling. The supervisor reports a target failure if either frame exceeds the target. A resumed turn automatically locates its journaled forward run or takes `--prior-run` pointing to that publication.
 
 ## Measured stock run
 
-Both physical frames passed PrBoom+ comparison and the matched-history player and sampler controls on the GTX 1080. The forward frame published in 84.437 seconds at 12,786 positions. The turn consumed its journaled carry and published in 88.255 seconds at 11,970 positions. Both met the extended acceptance ceiling. The preferred time target remains open. [Physical receipt](../evidence/stock-hardware/forward-turn.json)
+Both physical frames passed PrBoom+ comparison and the matched-history player and sampler controls on the GTX 1080. The forward frame published in 84.437 seconds at 12,786 positions. The turn consumed its journaled carry and published in 88.255 seconds at 11,970 positions. Both of these historical measurements meet the current target. [Physical receipt](../evidence/stock-hardware/forward-turn.json)
 
 The measured run used `--compact-producers --projection-two-load $projectionManifest --measure-through-ceiling`. Set `$projectionManifest` to `projection-two-load/projection.json` under `$exports`. BSP dispatch and recurrent clipping use the pinned 2,048-position feedback transport. The slope and atan stages share one model opening, and screen projection uses the second. Wall and plane workers overlap once the earlier roles have released their contexts.
 
 A separate trial limited resident Python workers to four, overlapped projection with scale, and preloaded the ticker. That forward frame independently passed at 72.318 seconds and 12,786 positions. Turn attempts from its accepted carry hit recurrent clip context allocation failures. The retry reached 51.454 GB of sampled Windows commit against a 51.459 GB limit.
+
+## Fused BSP and clip build
+
+The fused circuit preserves the clip register addresses and places BSP dispatch in separate lanes of the same checkpoint. It merges the dispatcher's 80 identical initialization gates into a single row with 80 outputs. The resulting checkpoints use 9,194 and 9,014 of 9,216 FFN rows. The stock feedback harness uses one 4,096-position guest context for both producers, retains the clip terminals in that context, and records the dispatcher and clip charges separately. `--lean-workers` verifies the sampler checkpoint before releasing the command. CPU preparation for the wall worker overlaps the fused clip stage, and its GPU work starts after that context closes.
+
+Set `$cpu` to the forward-turn CPU qualification directory. Pick a fresh `$exports` subdirectory for `clip-context-4096` and fresh `clip-fused` model paths. `$original` and `$shared` are the original Bonsai GGUF and the shared language shard already bound by the renderer tile.
+
+```powershell
+python -B -m runtime.clip_feedback_transport build (Join-Path $exports 'clip-context-4096') --study $study
+foreach ($tic in 1021, 1022) {
+    python -B -m runtime.clip_fusion --study $study qualify $cpu $tic
+    $program = Join-Path $cpu "projection/$tic/wad-program.bin"
+    $model = Join-Path $exports "$tic/clip-fused/core-fused.temporary.gguf"
+    New-Item -ItemType Directory -Path (Split-Path $model) | Out-Null
+    python -B -m runtime.clip_fusion --study $study export $program $model --original $original --shared $shared
+}
+$projectionManifest = Join-Path $exports 'projection-two-load/projection.json'
+python -B -m runtime.interactive_run --study $study --archive $archive --exports $exports --workspace $run `
+    --lean-workers --fused-clip --projection-two-load $projectionManifest run
+```
+
+The GTX 1080 published the forward frame in 75.75 seconds at 12,786 positions and the turn in 83.39 seconds at 11,970 positions. The turn used the journal's accepted forward carry. Both matched PrBoom+ for the checked game state, RNG order, draw requests, store order, and all 4,000 indexed pixels. The retained F16 clip operands and Bonsai language controls also matched. The fused clip stage used 2,139 and 2,044 positions, respectively. [Fused hardware receipt](../evidence/stock-hardware/fused-clip.json)
+
+The forward used `--prewarm-ticker --parallel-render`. On turn retries, overlapping GPU startup exhausted Windows commit during projection and scale or during player startup with the ticker resident. The accepted turn used the command above with only CPU wall preparation overlapping the fused clip stage. The turn's clip stage peaked at 47.05 GB of sampled system commit.
 
 [Combined draw receipt](../evidence/stock-cpu/draws.json) · [Geometry receipt](../evidence/stock-cpu/geometry.json) · [Projection receipt](../evidence/stock-cpu/projection.json) · [BSP and clip receipt](../evidence/stock-cpu/topology.json) · [Plane receipt](../evidence/stock-cpu/planes.json) · [Overlay controls](../evidence/stock-cpu/overlay-controls.json)

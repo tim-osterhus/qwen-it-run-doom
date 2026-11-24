@@ -42,6 +42,20 @@ def worker_plan(paths, head, resolve):
     return spec, components
 
 
+def fused_clip_inputs(study, exports, tic, resolve):
+    from runtime.clip_feedback_transport import CAP, EXE, MANIFEST as TRANSPORT_MANIFEST, checked_bus
+
+    manifest = resolve((exports / str(tic) / "clip-fused/core-fused.temporary.manifest.json").as_posix(),
+                       model_storage=True)
+    executable = checked_bus(exports / "clip-context-4096" / EXE, study=study)
+    transport = resolve((executable.parent / TRANSPORT_MANIFEST).as_posix(), model_storage=True)
+    raw = manifest.read_bytes()
+    binding = {"manifest_sha256": stock.digest(raw), "transport_sha256": stock.digest(executable.read_bytes()),
+               "model_sha256": json.loads(raw)["sha256"], "context": CAP}
+    pins = {manifest.as_posix(): binding["manifest_sha256"], transport.as_posix(): stock.digest(transport.read_bytes())}
+    return binding, pins, ("--fused-clip", manifest, "--clip-feedback-transport", executable)
+
+
 def history_sources(study, archive, head, prior_run=None):
     images = Path.home() / ".codex/qwenpu-step4b-evidence"
     root = study.parent
@@ -164,6 +178,10 @@ def run_frame(route, study, archive, exports, workspace, prior_run, renderer_fla
     if two_load is not None:
         resolved = route.journal.compare.pinned_path(two_load.as_posix(), model_storage=True)
         spec["components"][two_load.as_posix()] = stock.digest(resolved.read_bytes())
+    if options.fused_clip:
+        spec["fused_clip"], pins, flags = fused_clip_inputs(study, exports, tic, route.journal.compare.pinned_path)
+        spec["components"].update(pins)
+        renderer_flags = (*renderer_flags, *flags)
     history = history_sources(study, archive, history_head, prior_run)
     driver = archived_driver(study)
     plan_path = workspace / f"stock-plan-{tic}.json"
@@ -184,7 +202,7 @@ def run_frame(route, study, archive, exports, workspace, prior_run, renderer_fla
                                 components, renderer_flags, options.early_projection, options.prewarm_ticker, two_load)
         if not options.measure_through_ceiling:
             stock.require(proof["meets_performance_target"],
-                          "The publication exceeded the requested 17,000-position or 60-second target")
+                          "The publication exceeded the requested 17,000-position or 90-second target")
         result = route.accept(output, workspace / "accepted")
     except BaseException:
         if issued is not None:
@@ -226,6 +244,8 @@ def run_stock_frame(driver, study, archive, output, paths, prior_run, head, hist
         identities = {role: ready for role, (_, _, ready) in workers.items()}
         stock.verify_ready({"immutable_ready": identities}, components,
                            {"runtime_plan_sha256": stock.digest(spec_path.read_bytes())})
+        stock.require(identities["renderer"].get("fused_clip") == spec.get("fused_clip"),
+                      "Held renderer does not use the issued fused clip checkpoint")
         if two_load is not None:
             expected = spec["components"][two_load.as_posix()]
             roles = ("renderer", "projection") if early else ("renderer",)
@@ -302,6 +322,7 @@ def main():
     cli.add_argument("--parallel-render", action="store_true")
     cli.add_argument("--serial-render", action="store_true")
     cli.add_argument("--compact-producers", action="store_true")
+    cli.add_argument("--fused-clip", action="store_true", help="Use one stock context for live BSP dispatch and clip")
     cli.add_argument("--lean-workers", action="store_true")
     cli.add_argument("--projection-two-load", type=Path)
     cli.add_argument("--measure-through-ceiling", action="store_true",
@@ -318,6 +339,8 @@ def main():
         cli.error("Serial rendering requires one ready producer at a time")
     if args.lean_workers and args.prewarm_screen:
         cli.error("Lean rendering does not keep the screen worker resident before its stage")
+    if args.fused_clip and args.compact_producers:
+        cli.error("Use one stock feedback transport for clip")
     study, archive = (path.resolve(strict=True) for path in (args.study, args.archive))
     exports, workspace = args.exports.resolve(), args.workspace.resolve()
     if args.projection_two_load is not None:
@@ -330,13 +353,18 @@ def main():
         head = stock.starting_head(plan.ROOT)
         history = history_sources(study, archive, head)
         manifests = {}
+        fused = {}
         for tic in (1021, 1022):
             paths = component_paths(exports, tic)
             if all(path.is_file() for path in paths.values()):
                 _, _, manifests[tic] = pinned_manifests(paths, tic, journal.compare.pinned_path)
-        print(json.dumps({"anchor": head["frame"], "verified_history": len(history),
-                          "bound_components": {tic: {role: info[0] for role, info in roles.items()} for tic, roles in manifests.items()},
-                          "missing_tics": sorted({1021, 1022} - manifests.keys())}, indent=2))
+            if args.fused_clip:
+                fused[tic], _, _ = fused_clip_inputs(study, exports, tic, journal.compare.pinned_path)
+        report = {"anchor": head["frame"], "verified_history": len(history), "missing_tics": sorted({1021, 1022} - manifests.keys()),
+                  "bound_components": {tic: {role: info[0] for role, info in roles.items()} for tic, roles in manifests.items()}}
+        if args.fused_clip:
+            report["fused_clip"] = fused
+        print(json.dumps(report, indent=2))
         return
     workspace.mkdir(parents=True, exist_ok=True)
     database = workspace / "session.sqlite"

@@ -146,6 +146,23 @@ def verified_components(spec, frame, resolve):
             and renderer.get("schema") in ("step4b-stock-renderer-tile-v1", "step4b-stock-renderer-tile-v2")
             and isinstance(renderer.get("pins"), dict) and renderer["pins"],
             "Worker component metadata lacks stock model and tile bindings")
+    if (fused := spec.get("fused_clip")) is not None:
+        from runtime.clip_feedback_transport import CAP, MANIFEST as TRANSPORT_MANIFEST
+
+        pins = {}
+        for filename in ("core-fused.temporary.manifest.json", TRANSPORT_MANIFEST):
+            names = [name for name in spec["components"] if PureWindowsPath(name).name == filename]
+            require(len(names) == 1, f"Expected one pinned {filename}")
+            name, = names
+            raw = resolve(name, model_storage=True).read_bytes()
+            require(digest(raw) == spec["components"][name], f"Pinned {filename} differs from the plan")
+            pins[filename] = digest(raw), json.loads(raw)
+        manifest_sha, manifest = pins["core-fused.temporary.manifest.json"]
+        _, transport = pins[TRANSPORT_MANIFEST]
+        require(fused == {"manifest_sha256": manifest_sha, "transport_sha256": transport["adapter_sha256"],
+                          "model_sha256": manifest["sha256"], "context": CAP}
+                and transport["context"] == CAP and manifest["program_sha256"] == renderer["program_sha256"],
+                "Fused clip bindings differ from the issued stock tile and transport")
     return components
 
 
@@ -222,7 +239,21 @@ def verify_language(run, frame, proof):
             "Retained sampler state or logit handoff differs from the matched-history reference")
 
 
-def verify_renderer(run, frame, proof, program_sha):
+def verify_fused_clip(opaque, core, binding, renderer_positions):
+    raw = (opaque / "core.bus.json").read_bytes()
+    dispatch, clip = core["dispatch_positions"], core["clip_positions"]
+    positions = dispatch + clip
+    complete = event(raw, "complete")
+    require(dispatch == renderer_positions["dispatch_positions"] > 0
+            and clip == renderer_positions["clip_positions"] > 0 and positions <= binding["context"]
+            and event(raw, "context")["n_ctx"] == binding["context"]
+            and complete["charged_positions"] == positions and complete["parked_text_unchanged"] is True
+            and core["fused_feedback"] == (binding | {"bus_sha256": digest(raw), "executed_positions": positions})
+            and not (opaque / "core-clip.bus.json").exists(),
+            "Physical fused renderer did not publish both routes from one bound stock context")
+
+
+def verify_renderer(run, frame, proof, program_sha, fused_clip=None):
     """Bind retained physical topology publications to their sampler input."""
     render = run / "render"
     opaque = render / "opaque-stage"
@@ -245,9 +276,13 @@ def verify_renderer(run, frame, proof, program_sha):
             and plane["clip_cache_sha256"] == world["pins"]["clip_cache"] == digest(clips),
             "Planes and overlays do not reference the same physical clip journal")
     silhouette = read(render / "silhouette.json")
-    published = [(opaque, "core", core["dispatch_positions"]), (opaque, "core-clip", core["clip_positions"]),
-                 *((planes, role, plane["stages"][role]["positions"]) for role in ("directory", "sweep")),
+    published = [*((planes, role, plane["stages"][role]["positions"]) for role in ("directory", "sweep")),
                  (render, "silhouette", silhouette["positions"])]
+    if fused_clip is None:
+        require("fused_feedback" not in core, "Unissued fused clip publication")
+        published.extend(((opaque, "core", core["dispatch_positions"]), (opaque, "core-clip", core["clip_positions"])))
+    else:
+        verify_fused_clip(opaque, core, fused_clip, read(render / "renderer-trial.json")["positions"])
     for directory, role, positions in published:
         complete = event((directory / f"{role}.bus.json").read_bytes(), "complete")
         require(complete["charged_positions"] == positions > 0 and complete["parked_text_unchanged"] is True,
@@ -354,9 +389,13 @@ class Route:
         check_frame_budget(proof)
 
         compare, continuation = self.journal.compare, self.journal.continuation
-        components = verified_components(json.loads(plan_bytes), frame, compare.pinned_path)
+        spec = json.loads(plan_bytes)
+        components = verified_components(spec, frame, compare.pinned_path)
         verify_ready(start, components, pending["input"])
-        verify_renderer(run, frame, proof, components["renderer"][1]["program_sha256"])
+        fused_clip = spec.get("fused_clip")
+        require(start["immutable_ready"]["renderer"].get("fused_clip") == fused_clip,
+                "Held renderer does not match the issued fused clip binding")
+        verify_renderer(run, frame, proof, components["renderer"][1]["program_sha256"], fused_clip)
         verify_language(run, frame, proof)
         trace = self.root / "evidence/trace.native.log.gz"
         require(digest(trace.read_bytes()) == TRACE_SHA256, "The pinned PrBoom+ trace changed")

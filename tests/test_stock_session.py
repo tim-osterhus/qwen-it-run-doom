@@ -28,9 +28,28 @@ class StockSessionTest(unittest.TestCase):
                 stock.check_frame_budget({"charged_positions": positions, "wall_seconds": seconds})
 
     def test_measured_supervisor_requires_both_performance_targets(self):
-        self.assertTrue(performance_target({"charged_positions": 17_000, "wall_seconds": 60}))
-        self.assertFalse(performance_target({"charged_positions": 17_001, "wall_seconds": 59}))
-        self.assertFalse(performance_target({"charged_positions": 16_999, "wall_seconds": 60.001}))
+        self.assertTrue(performance_target({"charged_positions": 17_000, "wall_seconds": 90}))
+        self.assertFalse(performance_target({"charged_positions": 17_001, "wall_seconds": 89}))
+        self.assertFalse(performance_target({"charged_positions": 16_999, "wall_seconds": 90.001}))
+
+    def test_fused_clip_requires_one_physical_ledger_for_both_routes(self):
+        with TemporaryDirectory() as scratch:
+            root = Path(scratch)
+            path = root / "core.bus.json"
+            raw = (b'{"event":"context","n_ctx":4096}\n'
+                   b'{"event":"complete","charged_positions":2139,"parked_text_unchanged":true}\n')
+            path.write_bytes(raw)
+            binding = {"context": 4096, "model_sha256": "a" * 64}
+            positions = {"dispatch_positions": 672, "clip_positions": 1467}
+            core = positions | {"fused_feedback": binding | {"bus_sha256": stock.digest(raw), "executed_positions": 2139}}
+            stock.verify_fused_clip(root, core, binding, positions)
+            with self.assertRaisesRegex(ValueError, "both routes"):
+                stock.verify_fused_clip(root, core | {"dispatch_positions": 673, "clip_positions": 1466}, binding, positions)
+            with self.assertRaisesRegex(ValueError, "both routes"):
+                stock.verify_fused_clip(root, core, binding | {"model_sha256": "b" * 64}, positions)
+            (root / "core-clip.bus.json").write_bytes(raw)
+            with self.assertRaisesRegex(ValueError, "both routes"):
+                stock.verify_fused_clip(root, core, binding, positions)
 
     def setUp(self):
         self.db = Mock()

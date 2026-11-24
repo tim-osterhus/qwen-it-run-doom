@@ -372,24 +372,22 @@ def compact_feedback(dispatch, executable, capacity):
         yield
 
 
-def lean_prefetch(role, parallel, serial):
+def lean_prefetch(role, parallel, serial, *, fused_clip=False):
+    # A fused clip owns one guest context. Only the CPU wall preparation can overlap it.
+    if role == "clip":
+        return ("wall",) if fused_clip else ()
     if serial:
         return {
-            "scale": ("wall", "planes"),
-            "clip": ("world",),
-            "wall": ("screen",),
+            "wall": ("planes", "screen"),
             "planes": ("actor",),
             "world": ("order",),
             "actor": ("posts",),
             "order": ("sampler",),
         }.get(role, ())
     return {
-        "projection": () if parallel else ("screen",),
-        "scale": ("wall", "planes"),
-        "clip": ("world",),
-        "wall": ("screen",) if parallel else ("actor",),
-        "world": ("actor", "order") if parallel else ("order",),
-        "actor": ("posts",),
+        "wall": ("world", "screen") if parallel else ("world", "actor"),
+        "world": ("actor", "order"),
+        "actor": ("order", "posts"),
         "order": ("sampler",),
     }.get(role, ())
 
@@ -459,6 +457,12 @@ def run_worker(args):
     with ExitStack() as stack:
         stack.enter_context(admission_patches(probe))
         stack.enter_context(model_storage(probe.stock, args.tile / ".models", tile["model_storage"]))
+        if args.fused_clip is not None:
+            from runtime import interactive_clip
+
+            require(args.role == "clip", "Fused stock feedback belongs to the clip worker")
+            stack.enter_context(interactive_clip.mount(probe.stock.wall, args.fused_clip, args.clip_feedback_transport,
+                                                       args.study))
         if args.compact_producers:
             from projection_transport import CAP, checked_bus
 
@@ -550,6 +554,17 @@ def hold(args):
     manifest = args.tile / "stock-tile.json"
     manifest_sha = digest(manifest)
     two_load_sha = digest(args.projection_two_load) if args.projection_two_load is not None else None
+    fused_clip = None
+    if args.fused_clip is not None:
+        from runtime.clip_feedback_transport import CAP, checked_bus as checked_clip_bus
+
+        executable = checked_clip_bus(args.clip_feedback_transport, study=args.study)
+        fused = read(args.fused_clip)
+        require(fused["program_sha256"] == tile["program_sha256"], "Fused clip belongs to a different WAD program")
+        fused_clip = {"manifest_sha256": digest(args.fused_clip), "transport_sha256": digest(executable),
+                      "model_sha256": fused["sha256"], "context": CAP}
+    # Finish the sampler's immutable checkpoint verification before the timed command.
+    ready_roles = (*LEAN_READY, "sampler") if fused_clip is not None else LEAN_READY
     holders = {}
     holder_lock = Lock()
 
@@ -558,7 +573,7 @@ def hold(args):
             self.role = role
             self.process = None
             self.prepared = False
-            self.late = args.lean_workers and role not in LEAN_READY
+            self.late = args.lean_workers and role not in ready_roles
             self.error = output / f"{role}.worker.stderr.log"
             self.log = stack.enter_context((output / f"{role}.worker.log").open("x", encoding="utf-8"))
             self.errors = stack.enter_context(self.error.open("xb"))
@@ -575,6 +590,8 @@ def hold(args):
                 command += ("--projection-two-load", str(args.projection_two_load))
             if args.compact_producers and role == "clip":
                 command += ("--compact-producers",)
+            if args.fused_clip is not None and role == "clip":
+                command += ("--fused-clip", str(args.fused_clip), "--clip-feedback-transport", str(args.clip_feedback_transport))
             if self.late:
                 command += ("--late-spec-sha256", digest(spec), "--late-tile-sha256", manifest_sha)
             self.command = command
@@ -607,7 +624,8 @@ def hold(args):
             self.prime()
             self.ready()
             if args.lean_workers:
-                for role in lean_prefetch(self.role, args.parallel_render, args.serial_render):
+                for role in lean_prefetch(self.role, args.parallel_render, args.serial_render,
+                                          fused_clip=fused_clip is not None):
                     holders[role].prime(optional=True)
             elapsed = super().run(opening, start, binding, shared=shared)
             return perf_counter() - began if args.lean_workers else elapsed
@@ -636,6 +654,8 @@ def hold(args):
         require(digest(manifest) == manifest_sha, "Renderer tile changed during preflight")
         if args.projection_two_load is not None:
             require(digest(args.projection_two_load) == two_load_sha, "Projection variant changed during preflight")
+        if fused_clip is not None:
+            require(digest(args.fused_clip) == fused_clip["manifest_sha256"], "Fused clip manifest changed during preflight")
         immutable |= {"tile_sha256": manifest_sha, "program_sha256": tile["program_sha256"], "frame": live["frame"],
                       "cpu_preflight_only": args.cpu_preflight, "overlap_screen_scale": args.overlap_screen_scale,
                       "prewarmed_screen_bus": args.prewarm_screen, "early_projection": args.early_projection,
@@ -643,8 +663,10 @@ def hold(args):
                       "projection_two_load_sha256": two_load_sha,
                       "compact_producers": ["core", "core-clip"] if args.compact_producers else [],
                       "compact_feedback_sha256": digest(defaults.projection_bus) if args.compact_producers else None}
+        if fused_clip is not None:
+            immutable["fused_clip"] = fused_clip
         if args.lean_workers:
-            immutable |= {"ready_workers": LEAN_READY, "deferred_workers": [role for role in workers if role not in LEAN_READY],
+            immutable |= {"ready_workers": ready_roles, "deferred_workers": [role for role in workers if role not in ready_roles],
                           "lean_worker_limit": LEAN_MAX_HOLDERS}
         (defaults.output / "renderer-immutable-preflight.json").write_bytes(
             (json.dumps(immutable, indent=2) + "\n").encode("utf-8"))
@@ -699,6 +721,8 @@ def main():
     held.add_argument("--parallel-render", action="store_true", help="Pair independent stock renderer producers")
     held.add_argument("--serial-render", action="store_true", help="Run stock producer roles one at a time")
     held.add_argument("--projection-two-load", type=Path)
+    held.add_argument("--fused-clip", type=Path)
+    held.add_argument("--clip-feedback-transport", type=Path)
     held.add_argument("--compact-producers", action="store_true", help="Use the pinned compact stock dispatch and clip bus")
     held.add_argument("--lean-workers", action="store_true", help="Prepare late producers with a bounded number of holders")
     worker = commands.add_parser("_worker")
@@ -710,6 +734,8 @@ def main():
     worker.add_argument("--prewarm-screen", action="store_true")
     worker.add_argument("--early-projection", action="store_true")
     worker.add_argument("--projection-two-load", type=Path)
+    worker.add_argument("--fused-clip", type=Path)
+    worker.add_argument("--clip-feedback-transport", type=Path)
     worker.add_argument("--compact-producers", action="store_true")
     worker.add_argument("--late-spec-sha256")
     worker.add_argument("--late-tile-sha256")
@@ -719,6 +745,11 @@ def main():
             setattr(args, key, value.resolve())
     if args.command in ("hold", "_worker") and args.cpu_preflight and args.prewarm_screen:
         parser.error("Screen bus prewarm requires physical stock runtime access")
+    if args.command in ("hold", "_worker"):
+        if (args.fused_clip is None) != (args.clip_feedback_transport is None):
+            parser.error("Fused clip requires its checkpoint manifest and feedback launcher")
+        if args.fused_clip is not None and args.compact_producers:
+            parser.error("Use one stock feedback transport for clip")
     if args.command == "hold" and args.prewarm_screen and args.early_projection:
         parser.error("Use one prewarm strategy per renderer")
     if args.command == "hold" and args.prewarm_screen and args.lean_workers:
