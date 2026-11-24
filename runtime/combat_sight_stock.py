@@ -19,6 +19,7 @@ GATE_OUTPUT = ("reject", "blocked", *BOTTOM, *TOP)
 # The whole quotient has four octal digits. The fixed-point fraction has
 # five more octal digits followed by one binary digit.
 DIGITS = tuple(f"digit_{i}" for i in range(4))
+WHOLE_LIMIT = 8 ** len(DIGITS)
 DIVISION = tuple((8, "whole", digit) for digit in DIGITS) + ((8, "fraction", None),) * 5 + (
     (2, "fraction", None),
 )
@@ -96,11 +97,22 @@ def slope_kernel(stock):
 
 
 def slope_words(numerator, denominator, top):
-    require(0 < denominator < UNIT and 0 < numerator < 4096 * denominator and 0 < top < 1 << 31,
+    require(0 < denominator < UNIT and 0 <= numerator < WHOLE_LIMIT * denominator and 0 < top < 1 << 31,
             "Live sight slope left the positive fixed-point division domain")
     return {"divisor": denominator, "remainder": numerator >> 12, "top_high": top >> 16,
             "top_low": top & 65535} | {name: (numerator >> shift) & 7 for name, shift in zip(
                 DIGITS, (9, 6, 3, 0), strict=True)}
+
+
+def slope(invoke, numerator, denominator, top):
+    require(0 < denominator < UNIT and 0 < numerator < (1 << 14) * denominator and 0 < top < 1 << 31,
+            "Live sight slope needs a positive, unsaturated FixedDiv")
+    # P_InterceptVector can produce a small denominator. Carry exact whole
+    # multiples of the four-octal-digit window outside the stock divider.
+    carry, remainder = divmod(numerator, WHOLE_LIMIT * denominator)
+    prefix = carry * WHOLE_LIMIT * UNIT
+    clipped, *digits = invoke("sight_slope", slope_words(remainder, denominator, max(1, top - prefix)))
+    return bool(clipped or prefix >= top), prefix + int.from_bytes(bytes(digits), "little")
 
 
 def line_candidates(ray, trace, target, side_of):
@@ -207,11 +219,9 @@ def check(world, actor, target, ray, look, invoke):
             end, floor, ceiling, fraction = batch[i]
             clipped = False
             if packet[BOTTOM[i]]:
-                clipped, *digits = invoke("sight_slope", slope_words(floor, fraction, los["top_slope"]))
-                los["bottom_slope"] = int.from_bytes(bytes(digits), "little")
+                clipped, los["bottom_slope"] = slope(invoke, floor, fraction, los["top_slope"])
             if packet[TOP[i]]:
-                above, *digits = invoke("sight_slope", slope_words(ceiling, fraction, max(1, los["bottom_slope"] + 1)))
-                los["top_slope"] = int.from_bytes(bytes(digits), "little")
+                above, los["top_slope"] = slope(invoke, ceiling, fraction, max(1, los["bottom_slope"] + 1))
                 clipped = not above
             if clipped:
                 stamps = stamps[:end]

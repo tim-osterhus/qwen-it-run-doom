@@ -189,6 +189,18 @@ def event(data, name):
     return found[0]
 
 
+def feedback_complete(data):
+    rows = [json.loads(line) for line in data.splitlines() if line.startswith(b"{")]
+    require([row["event"] for row in rows] == ["context", "parked", "complete", "handoff"],
+            "Stock feedback bus lifecycle differs")
+    context, parked, complete, handoff = rows
+    require(type(complete["charged_positions"]) is int and 0 < complete["charged_positions"] <= context["n_ctx"]
+            and complete["parked_text_unchanged"] is True and complete["deferred_language_handoff"] is False
+            and parked["text"]["position"] > 0 and handoff["text_after_result"]["position"] > parked["text"]["position"],
+            "Stock feedback bus positions or text handoff differs")
+    return complete
+
+
 def check_original(path):
     launch = read(path)
     argv = launch["argv"]

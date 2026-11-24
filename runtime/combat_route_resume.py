@@ -5,7 +5,7 @@ from pathlib import Path
 import subprocess
 import sys
 
-from runtime.combat_route_segment import physical_release
+from runtime.combat_route_segment import load_research, measure, physical_release
 from runtime.stock_session import digest, encode, read, require, save_exact
 
 
@@ -17,6 +17,8 @@ def resume(args):
     physical_release(parent / "simulation", first - 1)
     output.mkdir(parents=True, exist_ok=False)
     accepted = []
+    research = load_research(args.study, args.archive)
+    snapshot_cache = {}
     common = ["--study", str(args.study), "--archive", str(args.archive)]
     for display in range(first, args.through + 1):
         work = output / str(display)
@@ -28,17 +30,16 @@ def resume(args):
             "--models", str(args.models), "--shared-language", str(args.shared_language), "--output", str(prepared),
             *shared_ticker,
         ], check=True)
-        subprocess.run([
-            sys.executable, "-B", "-m", "runtime.combat_route_segment", *common,
-            "--prepared", str(prepared / "prepared.json"), "--state-reference", str(args.state_reference),
-            "--draw-reference", str(args.draw_reference), "--renderer-work", str(work.with_name(f"{display}-transport")),
-            "--output", str(work), "--render-history", str(parent / "history.verified.json"),
-            "--south-planes-manifest", str(args.south_planes_manifest), "--extended-text",
-        ], check=True)
+        measure(args.study, args.archive, prepared / "prepared.json", args.state_reference, args.draw_reference,
+                work.with_name(f"{display}-transport"), work, render_history=parent / "history.verified.json",
+                south_planes_manifest=args.south_planes_manifest, extended_text=True, research=research,
+                snapshot_cache=snapshot_cache)
         result = physical_release(work / "simulation", display)
         accepted.append({"frame": display, "positions": result["charged_positions"],
                          "seconds_to_indexed": result["release_to_indexed_seconds"],
                          "release_sha256": digest((work / "release.verified.json").read_bytes())})
+        print(f"Display {display} used {result['charged_positions']} positions in "
+              f"{result['release_to_indexed_seconds']:.2f} s", flush=True)
         parent = work.resolve(strict=True)
     receipt = {"schema": "e1m4-stock-route-checkpoint-v1", "first": first, "last": args.through,
                "frames": accepted, "accepted_head": str(parent)}

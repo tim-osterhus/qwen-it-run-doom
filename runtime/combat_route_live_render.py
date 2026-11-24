@@ -15,15 +15,16 @@ from unittest.mock import patch
 
 from runtime import combat_discharge_sampler_stock as sampler, combat_frame_handoff, combat_publish_stock
 from runtime import combat_discharge_render as renderer, combat_route_ancestry as ancestry
+from runtime import combat_route_hud
 from runtime import combat_route_carry as route, combat_route_south_geometry, combat_route_south_planes, stock_launcher
 from runtime.combat_discharge_stock import GPU
 from runtime.stock_session import digest, encode, read, require, save_exact
-from stock_draw.qualify import bind_state, cpu_only, sample
+from stock_draw.qualify import cpu_only, sample
 from verify_evidence import store_order
 
 
 FIRST = 1021
-LAST = 1051
+LAST = 1089
 SCHEMA = "e1m4-route-render-cpu-v1"
 
 
@@ -51,13 +52,15 @@ def published_ticker(directory, frame, prior):
     return post, proof, post_pin
 
 
-def draw_inputs(draw, post, *, include_planes=True):
+def draw_inputs(draw, post, *, include_planes=True, hud_messages=None):
     """Build the current live descriptors with the route's screenblocks 11 widget."""
     require(FIRST <= post["frame"] == post["epoch"] <= LAST, f"Route renderer needs display {FIRST}–{LAST}")
-    state, widget = bind_state(post, read(renderer.WIDGET))
+    if hud_messages is None and post["tail_entry"].get("hud_message") is not None:
+        hud_messages = combat_route_hud.pickup_messages(draw.adapter.bind_ingress()[0])
+    state, widget = combat_route_hud.bind_state(post, read(renderer.WIDGET), hud_messages or {})
     frontend = import_module(draw.generate.__module__)
     plane_scope = nullcontext() if include_planes else patch.object(frontend.LayerRenderer, "draw_planes", lambda _: None)
-    with plane_scope:
+    with plane_scope, combat_route_hud.draw_scope(frontend):
         result = renderer.source_draws(draw, state, widget)
     phases = draw.adapter.PHASES
     opaque = [row for row in result.runs if row["path"] not in phases]
@@ -73,13 +76,14 @@ def cpu_candidates(study, tickers, output):
     reports = []
     draw = renderer.load_draw(study)
     catalog, atlas = draw.adapter.bind_ingress()
+    hud_messages = combat_route_hud.pickup_messages(catalog)
     source_sampler = import_module("qualify_overlay_lazy")
     for frame, directory in enumerate(tickers, FIRST):
         post, proof, pin = published_ticker(directory, frame, prior)
         started = perf_counter()
         candidate = output / str(frame)
         candidate.mkdir()
-        state, opaque, overlays = draw_inputs(draw, post)
+        state, opaque, overlays = draw_inputs(draw, post, hud_messages=hud_messages)
         report = sample(draw.adapter, source_sampler, draw, catalog, atlas, opaque, overlays, state, candidate)
         report |= {"frame": frame, "poststate_sha256": pin, "ticker_directory": str(directory),
                    "ticker_sha256": proof["ticker_sha256"],
@@ -157,7 +161,9 @@ def prepare(study, archive, work, *, south_planes_manifest=None, south_geometry=
     with patch.multiple(overlay, PROBE=text_probe, bind_launch=history.bind_launch):
         binding = overlay.bind_launch(overlay.CHECKPOINT)
     south_planes = None if south_planes_manifest is None else combat_route_south_planes.prepare(study, south_planes_manifest)
-    return SimpleNamespace(draw=draw, adapter=draw.adapter, assets=draw.adapter.bind_ingress(), overlay=overlay,
+    assets = draw.adapter.bind_ingress()
+    hud_messages = combat_route_hud.pickup_messages(assets[0])
+    return SimpleNamespace(draw=draw, adapter=draw.adapter, assets=assets, hud_messages=hud_messages, overlay=overlay,
                            history=history, prior=prior, binding=binding, program=program,
                            program_sha256=digest(program.read_bytes()), south_planes=south_planes,
                            south_geometry=south_geometry, text_probe=text_probe, text_limit=text_limit)
@@ -195,7 +201,7 @@ def geometry_draw_inputs(prepared, post, pin, output):
     """Produce and consume the geometry terminal banks for this sampler's draws."""
     frame = post["frame"]
     require(FIRST <= frame == post["epoch"] <= LAST, f"Route renderer needs display {FIRST}–{LAST}")
-    state, widget = bind_state(post, read(renderer.WIDGET))
+    state, widget = combat_route_hud.bind_state(post, read(renderer.WIDGET), prepared.hud_messages)
     target = output / "south-geometry"
     target.mkdir()
     positions, stages = {}, {"poststate_sha256": pin}
@@ -203,7 +209,9 @@ def geometry_draw_inputs(prepared, post, pin, output):
     geometry = south.produce(prepared.south_geometry, state, target, positions, stages)
     plane_scene = (None if prepared.south_planes is None else
                    combat_route_south_planes.input_scene(prepared.south_planes, state))
-    opaque, overlays = south.terminal_draws(prepared.draw, state, widget, geometry, plane_scene=plane_scene)
+    frontend = import_module(prepared.draw.generate.__module__)
+    with combat_route_hud.draw_scope(frontend):
+        opaque, overlays = south.terminal_draws(prepared.draw, state, widget, geometry, plane_scene=plane_scene)
     scene, core, prefix, _, _, _, scales, *_ = geometry
     core_path = prefix.with_suffix(".verified.json")
     effects_path = target / "effects.json"
@@ -235,7 +243,8 @@ def publish(prepared, post, output, previous_frames=None, *, opening_charge=0, p
     geometry_report = plane_report = plane_scene = None
     positions = {}
     if prepared.south_geometry is None:
-        state, opaque, overlays = draw_inputs(prepared.draw, post, include_planes=prepared.south_planes is None)
+        state, opaque, overlays = draw_inputs(prepared.draw, post, include_planes=prepared.south_planes is None,
+                                             hud_messages=prepared.hud_messages)
     else:
         state, opaque, overlays, plane_scene, geometry_report = geometry_draw_inputs(prepared, post, pin, output)
         positions.update(geometry_report["positions"])

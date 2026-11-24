@@ -52,12 +52,13 @@ INPUTS = tuple(name for slot in range(BATCH) for name in slot_inputs(slot))
 OUTPUTS = tuple(name for slot in range(BATCH) for name in slot_outputs(slot))
 
 
-def operands(slot, ray, segment):
+def operands(slot, ray, segment, *, short_sides_checked=False):
     x, y, dx, dy = ray
     ax, ay, bx, by = segment
     lx, ly = bx - ax, by - ay
     deltas = (ax - x, ay - y, bx - x, by - y)
-    require(max(abs(dx), abs(dy)) > 16 * UNIT, "Stock segment service requires a long ray")
+    require(max(abs(dx), abs(dy)) > 16 * UNIT or short_sides_checked,
+            "Stock segment service requires a long ray or separate short-ray side checks")
     require(all(-(1 << 31) <= value < 1 << 31 for value in (dx, dy, lx, ly, -deltas[1], *deltas)),
             "Stock segment service requires signed 32-bit ray and segment deltas")
     values = (dx, dy, dx >> 8, dy >> 8, *(value >> 8 for value in deltas),

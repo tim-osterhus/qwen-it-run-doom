@@ -16,8 +16,10 @@ import numpy as np
 
 from runtime import combat_discharge_player_stock, combat_discharge_ticker_stock, combat_discharge_world
 from runtime import combat_route_ancestry, combat_route_carry, combat_route_projectile, combat_sight_stock
+from runtime import combat_route_door_live, combat_route_door_transport, combat_route_east_player, combat_route_wall_slide
+from runtime import combat_route_hud, combat_route_spos_transport
 from runtime import interactive_player, interactive_ticker, navigation_native, stock_launcher
-from runtime.stock_session import digest, encode, read, require, save_exact
+from runtime.stock_session import digest, encode, feedback_complete, read, require, save_exact
 from stock_draw.qualify import cpu_only
 
 
@@ -37,6 +39,11 @@ SOUTH_RELINK_CLOCKS = range(1029, 1032)
 SOUTH_RELINK_CELLS = ((14, 12), (14, 13))
 AFTER_RELINK_DISPLAY = 1033
 AFTER_RELINK_CLOCKS = range(1032, 1034)
+EAST_CLOCK_DISPLAY = 1057
+EAST_CLOCKS = range(EAST_CLOCK_DISPLAY - 1, 1071)
+DOOR_DISPLAY = combat_route_east_player.USE_DISPLAY
+WEST_CLOCK_DISPLAY = 1081
+WEST_CLOCKS = range(WEST_CLOCK_DISPLAY - 1, 1104)
 DEEPER_SOUTH_DISPLAY = 1035
 DEEPER_SOUTH_CLOCKS = range(1034, 1037)
 ITEM_SCAN_DISPLAY = 1038
@@ -50,10 +57,23 @@ FAR_ITEM_RELINK_CELLS = ((14, 10), (14, 11))
 SOUTH_ITEM = 56
 ITEM_OVERLAP = "Live item overlaps the certified player movement box"
 SOUTH_MOMENTUM_FLOORS = ((-4, -2), (-12, -9))
-CAPPED_ROUTE = range(CAPPED, FAR_ITEM_RELINK_DISPLAY + len(FAR_ITEM_RELINK_CLOCKS))
+EAST_ROUTE = range(combat_route_east_player.TURN, 1090)
+CAPPED_ROUTE = range(CAPPED, EAST_ROUTE.stop)
+
+
+def capped_command(display):
+    if display in EAST_ROUTE:
+        return combat_route_east_player.command_for(display)
+    return FOLLOWUP_COMMAND
 
 
 def south_model_display(display):
+    if display >= WEST_CLOCK_DISPLAY:
+        return WEST_CLOCK_DISPLAY
+    if display >= DOOR_DISPLAY:
+        return DOOR_DISPLAY
+    if display in EAST_ROUTE:
+        return EAST_CLOCK_DISPLAY if display >= EAST_CLOCK_DISPLAY else combat_route_east_player.TURN
     if display >= FAR_ITEM_RELINK_DISPLAY:
         return FAR_ITEM_RELINK_DISPLAY
     if display >= ITEM_RELINK_DISPLAY:
@@ -230,6 +250,10 @@ def route_motion_ingress(cpu, display, legacy=None):
             scope.enter_context(patch.object(cpu.relink, "operand", pack))
             if legacy is not None:
                 scope.enter_context(patch.object(legacy, "operand", pack))
+        if display in EAST_ROUTE:
+            scope.enter_context(combat_route_east_player.extra_thing_ingress(cpu, display, legacy))
+        if display == DOOR_DISPLAY:
+            scope.enter_context(combat_route_east_player.usedown_ingress(cpu, legacy))
         yield
 
 
@@ -455,7 +479,7 @@ def headless_parent(closure, anchor, parent):
         frame = proof.get("display", CAPPED)
         require(frame in CAPPED_ROUTE and proof["schema"] == f"e1m4-route-{frame}-headless-stock-v1"
                 and proof["renderer_publication"] is False, "Expected a verified capped route ticker")
-        command = FOLLOWUP_COMMAND
+        command = capped_command(frame)
         player = read(parent / "player.stock.json")
         pinned(parent / "player.stock.json", proof["player_sha256"])
         pre_pin = player["source_state_sha256"]
@@ -474,8 +498,13 @@ def headless_parent(closure, anchor, parent):
         pinned(parent / row, player["physical_kv_row_sha256"])
         pinned(parent / "post-player.stock.json", player["post_player_state_sha256"])
         pinned(parent / "ticker.f16.bin", proof["ticker_f16_sha256"])
-        bus = closure.base.STOCK.dispatch.receipt(parent / "ticker-stock.bus.json")
-        require(bus["complete"]["parked_text_unchanged"] and bus["complete"]["charged_positions"] == proof["ticker_positions"],
+        ticker_bus = (parent / "ticker-stock.bus.json").read_bytes()
+        bus = feedback_complete(ticker_bus)
+        bus_pin = proof.get("ticker_bus_sha256")
+        companion = combat_route_spos_transport.audited_charge(parent, frame, proof)
+        require((bus_pin is None or digest(ticker_bus) == bus_pin)
+                and bus["charged_positions"] == proof.get("ticker_base_positions", proof["ticker_positions"])
+                and bus["charged_positions"] + companion == proof["ticker_positions"],
                 "The capped parent lacks a complete physical ticker ledger")
         face = ticker["status_face"]
     else:
@@ -483,9 +512,16 @@ def headless_parent(closure, anchor, parent):
         face = ticker["journals"]["tail"]["face"]
     basis = read(post)
     previous = anchor if frame == DISPLAY else read(pre)
+    shape = combat_route_door_live.ticker_shape(previous, read(parent / "post-player.stock.json")) if frame == DOOR_DISPLAY else previous
+    if frame == combat_route_spos_transport.DISPLAY:
+        births = combat_discharge_world.spos_births(previous, basis, ticker["spos_attacks"])
+        shape = previous | {"thinkers": previous["thinkers"] | births}
     with patch.object(closure.continuation, "FRAMES", (frame,)):
-        closure.continuation.verify_ticker(previous, basis, effective_command=stock_launcher.command_fields(command.hex()),
-                                          physical_face=face)
+        options = {"effective_command": stock_launcher.command_fields(command.hex()), "physical_face": face}
+        if frame >= DOOR_DISPLAY:
+            combat_route_hud.verify_ticker(closure.continuation.verify_ticker, shape, basis, **options)
+        else:
+            closure.continuation.verify_ticker(shape, basis, **options)
     if frame in CAPPED_ROUTE:
         combat_discharge_world.verify_seed_journal(previous["rng"], basis["rng"], ticker["trace"]["rng_journal"])
     origin = {"authority": "physical-ticker-headless-display-cut", "source_sha256": {
@@ -648,9 +684,11 @@ def run_headless(legacy, closure, anchor, manifest_path, reference, study, outpu
         "ticker_sha256": digest(ticker_receipt.read_bytes()), "native_comparison": native}))
 
 
-def launch_headless_player(legacy, closure, ingress, expected_pre, data, image, artifact, basis_files, manifest, output):
+def launch_headless_player(legacy, closure, ingress, expected_pre, data, image, artifact, basis_files, manifest, output, *,
+                           slide_inputs=None, use_receipt=None):
     display = ingress["epoch"]
-    output.mkdir(parents=True, exist_ok=False)
+    if use_receipt is None:
+        output.mkdir(parents=True, exist_ok=False)
     pre_path = output / "pre.json"
     save_exact(pre_path, expected_pre)
     prefix = output / f"player-{display}"
@@ -660,6 +698,9 @@ def launch_headless_player(legacy, closure, ingress, expected_pre, data, image, 
             "Stock player assets changed after preflight")
     pins = data["pins"] | {str(input_path): digest(image), str(pre_path): digest(expected_pre),
                            str(artifact): manifest["command_sha256"], str(basis_files[1]): digest(basis_files[1].read_bytes())}
+    if use_receipt is not None:
+        use_post = output / "use-post.stock.json"
+        pins[str(use_post)] = use_receipt["post_use_state_sha256"]
     argv = (legacy.EXE, "--run", legacy.stock.RUNTIME, data["primary"], "cuda-fa", prefix,
             data["wire"]["draft_count"], 0, "-", input_path)
     start = perf_counter_ns()
@@ -669,8 +710,9 @@ def launch_headless_player(legacy, closure, ingress, expected_pre, data, image, 
     player, row = legacy.decode_player(prefix, events, data["wire"])
     parked = legacy.event(events, "text_after_tic")
     numeric = closure.player.uncapped.numerical_row_sha256(row)
+    prefix_charge = player["charged_positions"]
     require(parked["parked_text"] == legacy.event(events, "config")["parked_text"]
-            and player["charged_positions"] == parked["charged_positions"] == manifest["player_positions"]
+            and prefix_charge == parked["charged_positions"] == manifest.get("player_prefix_positions", manifest["player_positions"])
             and numeric == manifest["player_numeric_row_sha256"], "Headless physical player row or parked text differs")
     if display < CLOCK_WRAP_DISPLAY:
         effects = legacy.read_effects(row, data["plan"])
@@ -681,6 +723,27 @@ def launch_headless_player(legacy, closure, ingress, expected_pre, data, image, 
         effects = closure.player.packet_words(values, data["plan"]["effects"]["packet"])
     cut = legacy.scatter(ingress, player, effects, data["plan"])
     save_exact(output / player["physical_kv_row"], row)
+    if slide_inputs is not None:
+        study, binding, expected = slide_inputs
+        cut, movement, final_row, slide = combat_route_wall_slide.physical(
+            closure, study, ingress, cut, player, row, output, binding, expected)
+        final_name = "player-slide.kv.f16.bin"
+        save_exact(output / final_name, final_row)
+        player |= {"prefix_charged_positions": prefix_charge, "prefix_row": player["physical_kv_row"],
+                   "prefix_row_sha256": digest(row), "prefix_receipt_sha256": digest(prefix.with_suffix(".json").read_bytes()),
+                   "prefix_only_fields": ["position", "publication_qpc", "qpc_frequency_hz", "cache_path", "cache_sha256",
+                                          "player_numeric_row_sha256", "effects", "thrusts", "actions", "action_seconds"],
+                   "charged_positions": prefix_charge + slide["charged_positions"], "slide": slide,
+                   "physical_kv_row": final_name, "physical_kv_row_sha256": digest(final_row),
+                   "packets": player["packets"] | {"movement": movement, "movement_validcount": {"validcount": cut["validcount"]}}}
+        require(player["charged_positions"] == manifest["player_positions"], "Incomplete physical player position ledger")
+    if use_receipt is not None:
+        use_charge = use_receipt["charged_positions"]
+        player |= {"prefix_charged_positions": prefix_charge, "charged_positions": prefix_charge + use_charge,
+                   "prefix_receipt_sha256": digest(prefix.with_suffix(".json").read_bytes()),
+                   "use_receipt_sha256": digest((output / "use.stock.json").read_bytes()),
+                   "movement_ingress_sha256": use_receipt["post_use_state_sha256"]}
+        require(player["charged_positions"] == manifest["player_positions"], "Incomplete physical Use position ledger")
     saved = closure.continuation.encode(cut)
     save_exact(output / "post-player.stock.json", saved)
     player_receipt = output / "player.stock.json"
@@ -695,7 +758,7 @@ def launch_headless_player(legacy, closure, ingress, expected_pre, data, image, 
     return ingress, cut, completed, player, player_receipt, start, saved
 
 
-def compare_headless(study, reference, ingress, post, status):
+def compare_headless(study, reference, ingress, post, status, *, use=None):
     display = ingress["epoch"]
     trace_pin = read(combat_route_carry.FIXTURE)["continuous_capture"]["logs"]["trace"]["sha256"]
     pinned(reference, trace_pin)
@@ -703,20 +766,67 @@ def compare_headless(study, reference, ingress, post, status):
     check = navigation_native._oracle(study)
     oracle = check.native
     tables = oracle.oracle.TIC["parse_tables"](rows, check.window.load_rom())
-    oracle.compare_snapshot(ingress, rows, "tick-before", tables)
-    oracle.compare_snapshot(post, rows, "tick-after", tables)
+    combat_route_door_live.compare_snapshot(oracle, ingress, rows, "tick-before", tables)
+    combat_route_door_live.compare_snapshot(oracle, post, rows, "tick-after", tables)
     oracle.compare_demo(post, rows, "tick-after", display)
     oracle.compare_view(post, rows)
     stop = next(i for i, event in enumerate(rows) if event[:2] == ["FS_RNG", "tick-after"])
     native_rng = oracle.compare_rng(ingress, post, rows[:stop], tables)
     expected_rng = [list(map(int, row[1:4] + row[-1:])) for row in rows[:stop] if row[0] == "FS_RAND"]
     require(status["trace"]["rng_events"] == expected_rng, "Headless stock RNG order differs from native")
-    result = {"trace_sha256": trace_pin, "rng_draws": native_rng, **check.compare_order(
-        status, rows, check.source_action_names(), display, status["trace"]["psprite_entries"])}
+    movers = status.get("door_movers", [])
+    order = (combat_route_door_live.compare_dispatch(check, status, rows, display, movers) if movers else
+             check.compare_order(status, rows, check.source_action_names(), display, status["trace"]["psprite_entries"]))
+    result = {"trace_sha256": trace_pin, "rng_draws": native_rng, **order}
+    if movers:
+        observations = read(combat_route_carry.FIXTURE)["observations"]["use"]["first_and_last_door_tick_rows"]
+        result["native_typed_door_rows"] = combat_route_door_live.compare_movers(ingress, post, movers, use, observations)
+        result["door_movers"] = [{key: mover[key] for key in ("id", "sector", "terminal")}
+                                 | {"ordered_height_rows": len(mover["visits"])} for mover in movers]
+    if use is not None:
+        specials = [f"FP_SPECIAL {ingress['boundary']['leveltime']} " + " ".join(map(str, event[1:]))
+                    for event in use["events"] if event[0] == "SPECIAL"]
+        fixture = read(combat_route_carry.FIXTURE)
+        native_specials = [row for row in fixture["observations"]["ordered_event_rows_in_command_window"]
+                           if row.startswith(f"FP_SPECIAL {ingress['boundary']['leveltime']} ")]
+        before_xy = rows[:rows.index(["FS_CALL", "before", "1", "mobj"])]
+        native_cells = [list(map(int, row[2:])) for row in before_xy if row[:2] == ["TT_CELL", "line"]]
+        intercepts = [event for event in use["events"] if event[0] == "INTERCEPT"]
+        require(specials == native_specials and len(specials) == 1 and use["usedown"] == [0, 1]
+                and len(movers) == 1 and use["birth"] and use["birth"]["id"] == movers[0]["id"]
+                and use["validcount"] == ingress["validcount"] + 1 and use["epoch"] == ingress["epoch"]
+                and use["birth"]["state"]["next_dispatch"] == ingress["epoch"] and use["cells"] == native_cells
+                and use["lines"] and intercepts and intercepts[-1][1] == use["birth"]["state"]["line"]
+                and all(event[1] in use["lines"] for event in intercepts),
+                "Native Use activation, door allocation or latch differs")
+        result["use"] = {"line": use["birth"]["state"]["line"], "actor": use["birth"]["id"],
+                         "usedown": use["usedown"], "validcount": use["validcount"]}
+    if attacks := status.get("spos_attacks"):
+        result["spos_attacks"] = []
+        for attack in attacks:
+            observed = combat_route_projectile.callback(rows, attack["actor"])
+            paths, cells, draws = [], [], []
+            for row in observed:
+                if row[:2] == ["TT_CELL", "thing"]:
+                    cells.append(list(map(int, row[2:])))
+                elif row[0] == "FS_RAND":
+                    draws.append(list(map(int, row[1:4] + row[-1:])))
+                    if cells:
+                        paths.append(cells)
+                        cells = []
+            if cells:
+                paths.append(cells)
+            require(encode(paths) == encode(attack["paths"]) and draws == attack["rng_events"]
+                    and all(any(call["actor"] == who and call["epoch"] == display and call["action"] == "P_ZMovement"
+                                for call in status["callbacks"]) for who in attack["puff_ids"]),
+                    "Native shotgun guy paths, RNG or same-tic puff dispatch differs")
+            result["spos_attacks"].append({"actor": attack["actor"], "draws": len(draws),
+                                           "path_lengths": list(map(len, paths)), "puff_ids": attack["puff_ids"]})
     if display > CAPPED:
         check.validate_links(ingress)
         check.validate_links(post)
-        result["tail"] = check.compare_tail(ingress, post, rows, historical=False)
+        tail_pre, tail_post = map(combat_route_door_live.native_sector_metadata, (ingress, post)) if movers else (ingress, post)
+        result["tail"] = check.compare_tail(tail_pre, tail_post, rows, historical=False)
         require(post["scratch"]["line_stamps_sha256_i32le"] == check.stamps_hash(post["line_stamps"]), "Bad line stamp hash")
         display_cut = post["boundary"] | {key: post["publication"][f"{key}_next"] for key in ("gametic", "maketic")}
         require(display_cut == oracle.oracle.numeric("BOUNDARY", check.window.one(rows, "FS_BOUNDARY", "display-after")),
@@ -781,6 +891,10 @@ def south_certificate(cpu, display, tables):
     require({cell for x, y in corners for cell in world.cells(x, y, 48 * unit)} == set(thing_cells),
             "South route thing cells changed")
     for line in {index for cell in line_cells for index in cpu.extended.cell_lines(world, cell)}:
+        if display in combat_route_wall_slide.DISPLAYS and line == combat_route_wall_slide.WALL:
+            # The prefix publishes thrust/camera. The live player trial
+            # checks this wall before any movement is scattered.
+            continue
         x, y, end_x, end_y, *_ = world.lines[line]
         require(x0 - radius >= max(x, end_x) or x1 + radius <= min(x, end_x)
                 or y0 - radius >= max(y, end_y) or y1 + radius <= min(y, end_y), "South route contacts a map line")
@@ -844,7 +958,9 @@ def capped_movement(cpu, display):
                 bounds = (-549, -545, -655, -623)
             if display >= ITEM_RELINK_DISPLAY:
                 bounds = (-552, -547, -731, -653)
-            if display >= FAR_ITEM_RELINK_DISPLAY:
+            if display in combat_route_wall_slide.DISPLAYS:
+                bounds = (-553, -549, -825, -805)
+            elif display >= FAR_ITEM_RELINK_DISPLAY:
                 bounds = (-553, -549, -809, -729)
             box = tuple(word * cpu.UNIT for word in bounds)
             x_min = box[0] // cpu.UNIT
@@ -997,6 +1113,11 @@ def capped_profile(cpu, ingress):
     source = cpu.source_move(ingress, FOLLOWUP_COMMAND, tables)
     anchors = tuple(word & ~255 for word in source["thrusts"][-1])
     min_bob = sum((word + 255) ** 2 >> 16 for word in anchors) >> 2
+    if display == combat_route_wall_slide.SHORT_DISPLAY:
+        with capped_movement(cpu, display), capped_camera(cpu, ingress, tables, range(display - 1, display)):
+            yield {"momentum_cell_anchors": anchors, "minimum_unclamped_bob": min_bob, "source_trial": source["trial"],
+                   "compiler_anchors": anchors}
+        return
     require(all(word < 0 for word in anchors) and min_bob >= 16 * cpu.UNIT,
             "Live momentum cell is outside the saturated camera-bob branch")
     compile_player = cpu.compile_player
@@ -1019,6 +1140,9 @@ def capped_profile(cpu, ingress):
         momentum_floors = ((-4, -1), (-16, -9))
     if display >= FAR_ITEM_RELINK_DISPLAY:
         clocks = FAR_ITEM_RELINK_CLOCKS
+    if display == combat_route_wall_slide.DISPLAY:
+        clocks = range(display - 1, display)
+        momentum_floors = ((-4, -1), (-17, -9))
 
     def capped(clock, *_args, **_kwargs):
         with patch.object(cpu, "restrict_clock", lambda *_: None):
@@ -1046,24 +1170,31 @@ def capped_profile(cpu, ingress):
         yield proof
 
 
-def capped_control(cpu, player, ingress, proof):
+def capped_control(cpu, player, ingress, proof, *, command=FOLLOWUP_COMMAND):
     """Keep the command and momentum but move the trial outside the certified box."""
-    axis = 0 if ingress["epoch"] >= SOUTH_RELINK_DISPLAY else 1
-    lowest = player.plan["corridor_fx16"][2 * axis]
+    display = ingress["epoch"]
+    saturated = display in EAST_ROUTE and display >= combat_route_east_player.SATURATED_DISPLAYS.start
+    axis = 0 if display >= SOUTH_RELINK_DISPLAY and not saturated else 1
+    bounds = player.plan["corridor_fx16"]
+    upper = display in EAST_ROUTE and display != combat_route_east_player.TURN
+    if display >= combat_route_east_player.WEST_TURN:
+        upper = proof["source_trial"][axis] > ingress["player"]["xy"[axis]]
+    edge = bounds[2 * axis + upper]
     key = "xy"[axis]
     displacement = cpu.UNIT // 2 if ingress["epoch"] >= DEEPER_SOUTH_DISPLAY else cpu.UNIT
     if ingress["epoch"] >= ITEM_RELINK_DISPLAY:
         displacement = 1
-    position = {key: lowest + displacement}
+    position = {key: edge + (-displacement if upper else displacement)}
     record = ingress["thinkers"]["1"]
     actor = record["state"] | position
     actor["subsector"] = player.tables.world.locate(actor["x"], actor["y"])
     control = ingress | {"player": ingress["player"] | position, "thinkers": ingress["thinkers"] | {
         "1": record | {"state": actor}}}
-    trial = cpu.source_move(control, FOLLOWUP_COMMAND, player.tables)["trial"]
-    require(trial[axis] < lowest, "Spatial control no longer reaches beyond the movement certificate")
+    trial = cpu.source_move(control, command, player.tables)["trial"]
+    require((trial[axis] > edge if upper else trial[axis] < edge),
+            "Spatial control no longer reaches beyond the movement certificate")
     with route_motion_ingress(cpu, ingress["epoch"]):
-        emitted = player.evaluate(control, FOLLOWUP_COMMAND)["emitted"]
+        emitted = player.evaluate(control, command)["emitted"]
     guards = emitted["guards"]
     require(emitted["terminal"] == "fault" and emitted["packets"] is None and guards["mv_move0"]["mv_bad"] == 0
             and guards["mv_decide"]["mv_bad"] > 0, "Out-of-domain trial did not fault at movement clearance")
@@ -1076,7 +1207,7 @@ def capped_control(cpu, player, ingress, proof):
         unchanged = encode(overlap)
         try:
             with route_motion_ingress(cpu, ingress["epoch"]):
-                player.evaluate(overlap, FOLLOWUP_COMMAND)
+                player.evaluate(overlap, command)
         except ValueError as error:
             require(str(error) == ITEM_OVERLAP and encode(overlap) == unchanged,
                     "Moved item control did not reject before updating the carry")
@@ -1088,9 +1219,9 @@ def capped_control(cpu, player, ingress, proof):
                     "control": {f"ingress_{key}": position[key], "source_trial": trial, "terminal": emitted["terminal"], "guards": guards}}
 
 
-def verify_capped_player(cpu, player, ingress, movement):
+def verify_capped_player(cpu, player, ingress, movement, *, command=FOLLOWUP_COMMAND):
     if ingress["epoch"] < LOWER_SOUTH_DISPLAY:
-        return player.verify(ingress, FOLLOWUP_COMMAND, movement)
+        return player.verify(ingress, command, movement)
     effects = movement["effects"]
     require(effects["thing_y_mask"] in (1, 4, 5, 8, 12, 24), "Lower south movement emitted an unknown thing-cell mask")
     engine = cpu.engine
@@ -1108,7 +1239,7 @@ def verify_capped_player(cpu, player, ingress, movement):
     narrowed = movement | {"effects": effects | {"thing_y_mask": effects["thing_y_mask"] & 3}}
     cells = tuple(map(tuple, player.plan["effects"]["line_cells"]))
     with patch.multiple(cpu, engine=check_lower_cells, CELLS=cells):
-        return player.verify(ingress, FOLLOWUP_COMMAND, narrowed)
+        return player.verify(ingress, command, narrowed)
 
 
 @contextmanager
@@ -1128,6 +1259,12 @@ def capped_ticker_scope(closure, ingress):
             window = range(1032, 1040)
         if ingress["epoch"] >= ITEM_RELINK_DISPLAY:
             window = range(1032, 1056)
+        if ingress["epoch"] >= EAST_CLOCK_DISPLAY:
+            window = EAST_CLOCKS
+        if ingress["epoch"] >= DOOR_DISPLAY:
+            window = range(1064, 1080)
+        if ingress["epoch"] >= WEST_CLOCK_DISPLAY:
+            window = WEST_CLOCKS
 
         def selected_clock(handler):
             def call(*args, **kwargs):
@@ -1139,9 +1276,10 @@ def capped_ticker_scope(closure, ingress):
             yield
 
 
-def capped_ticker(closure, ingress, cut, row_pin, kernels, backend):
-    require(ingress["epoch"] in CAPPED_ROUTE and cut["demo"]["command"] == stock_launcher.command_fields(FOLLOWUP_COMMAND.hex()),
-            "Capped route ticker requires the tested forward command")
+def capped_ticker(closure, ingress, cut, row_pin, kernels, backend, *, door=None, spos=None):
+    require(ingress["epoch"] in CAPPED_ROUTE
+            and cut["demo"]["command"] == stock_launcher.command_fields(capped_command(ingress["epoch"]).hex()),
+            "Capped route ticker requires the admitted command")
     actor_unchanged = ingress["thinkers"]["1"]["state"]["state"] == cut["thinkers"]["1"]["state"]["state"]
     unchanged = {"events": [], "puff_ids": [], "hit_ids": [], "death_entries": []}
     guard = combat_discharge_world.require
@@ -1152,25 +1290,44 @@ def capped_ticker(closure, ingress, cut, row_pin, kernels, backend):
         return guard(condition, message)
 
     with patch.object(combat_discharge_world, "require", check):
-        return combat_discharge_world.ticker_cut(closure, ingress, cut, {"movement_row_sha256": row_pin}, unchanged,
-                                                kernels=kernels, backend=backend)
+        shape = combat_route_door_live.ticker_shape(ingress, cut) if door is not None else ingress
+        return combat_discharge_world.ticker_cut(closure, shape, cut, {"movement_row_sha256": row_pin}, unchanged,
+                                                kernels=kernels, backend=backend, door_binding=door, spos=spos)
+
+
+def door_ingress(ingress):
+    require(ingress["epoch"] == DOOR_DISPLAY and "next_thinker_id" not in ingress,
+            "Initial door command needs the accepted allocation-free route prefix")
+    return ingress | {"next_thinker_id": max(map(int, ingress["thinkers"])) + 1}
+
+
+def door_pose(ingress, command):
+    fields = stock_launcher.command_fields(command.hex())
+    require(fields == {"forwardmove": 0, "sidemove": 0, "angleturn": 0, "buttons": 2},
+            "The door pre-XY binding needs the stationary-angle Use command")
+    return ingress["thinkers"]["1"]["state"], fields["buttons"]
+
+
+def route_ticker_parts(door):
+    return [part for part in door.ports.parts() if part[0] == combat_route_door_live.DOOR_PORT] if door is not None else ()
 
 
 def ticker_circuit_sha256(program):
     return digest(encode({"rows": program.circuit.rows, "wire": program.wire}))
 
 
-def reuse_south_ticker(closure, program, previous, manifest, display, cell, pin, trace, charge, *, shared=None):
+def reuse_south_ticker(closure, program, previous, manifest, display, cell, pin, trace, charge, *, shared=None, door=None):
     donor_display = south_model_display(display)
     donor_path = shared if shared is not None else manifest.with_name(f"ticker-{donor_display}.manifest.json")
     previous_graph, _ = combat_discharge_ticker_stock.compile_ticker(closure, previous, stock_sight=True,
-        stock_collision=True, stock_chase=True, stock_replan=True)
+        stock_collision=True, stock_chase=True, stock_replan=True, extra_parts=route_ticker_parts(door))
     circuit = ticker_circuit_sha256(program)
     donor = read(donor_path)
     require(previous["epoch"] == display - 1 and circuit == ticker_circuit_sha256(previous_graph)
             and interactive_ticker.same_wire(previous_graph, donor["model"]), "Lower south ticker circuit changed across displays")
     if shared is not None:
-        require(display == FAR_ITEM_RELINK_DISPLAY and donor["frame"] == ITEM_RELINK_DISPLAY
+        require(display in (FAR_ITEM_RELINK_DISPLAY, *combat_route_wall_slide.DISPLAYS, combat_route_east_player.TURN)
+                and donor["frame"] == ITEM_RELINK_DISPLAY
                 and "shared_model_manifest" not in donor, "Expected the original row-11 ticker model publication")
         donor |= {"shared_model_manifest": str(donor_path.resolve()),
                   "shared_model_manifest_sha256": digest(donor_path.read_bytes())}
@@ -1186,12 +1343,28 @@ def reuse_south_ticker(closure, program, previous, manifest, display, cell, pin,
 def prepare_capped(legacy, closure, anchor, parent, assets, reference, study, output, *, shared_language=None, shared_ticker=None):
     ingress, _, basis_files = headless_parent(closure, anchor, parent)
     display = ingress["epoch"]
+    command = capped_command(display)
     source_demo = read(combat_route_carry.FIXTURE)["demo1"]
-    require(display in CAPPED_ROUTE and source_demo["command_packets_hex"][display - DISPLAY] == FOLLOWUP_COMMAND.hex(),
+    require(display in CAPPED_ROUTE and source_demo["command_packets_hex"][display - DISPLAY] == command.hex(),
             "Physical parent does not lead to an admitted capped route command")
+    output.mkdir(parents=True, exist_ok=False)
+    assets.mkdir(parents=True, exist_ok=True)
+    door = combat_route_door_live.DoorLive(study) if display >= DOOR_DISPLAY else None
+    use_binding = None
+    player_ingress = ingress
+    if display == DOOR_DISPLAY:
+        ingress = door_ingress(ingress)
+        pose, buttons = door_pose(ingress, command)
+        player_ingress, use_binding = combat_route_door_transport.prepare(
+            closure, door, ingress, pose, buttons, output, assets / "use.gguf", shared_language)
+    elif display == combat_route_east_player.WEST_TURN:
+        player_ingress = combat_route_east_player.release_use_latch(ingress, command)
     cpu = closure.player
-    with capped_profile(cpu, ingress) as proof:
-        player = cpu.Player(display - 1)
+    east = display in EAST_ROUTE
+    profile = combat_route_east_player.profile if east else capped_profile
+    with profile(cpu, player_ingress) as proof:
+        compiler_anchors = proof.get("compiler_anchors")
+        player = cpu.Player(display - 1, compiler_anchors, coasting=compiler_anchors is None)
     retained = {}
     run = cpu.run_player
 
@@ -1200,17 +1373,53 @@ def prepare_capped(legacy, closure, anchor, parent, assets, reference, study, ou
         return run(*args, **kwargs)
 
     with route_motion_ingress(cpu, display), patch.object(cpu, "run_player", capture):
-        movement = player.execute(ingress, player.artifact(ingress, FOLLOWUP_COMMAND))
-    require(movement["emitted"]["terminal"] == "tic_start", "Capped forward command left its admitted movement branch")
-    verify_capped_player(cpu, player, ingress, movement)
+        movement = player.execute(player_ingress, player.artifact(player_ingress, command))
+    require(movement["emitted"]["terminal"] == "tic_start", "Capped command left its admitted movement branch")
+    is_slide = display in combat_route_wall_slide.DISPLAYS
+    if not is_slide:
+        verify_capped_player(cpu, player, player_ingress, movement, command=command)
     numeric = cpu.uncapped.numerical_row_sha256(retained[False]["bytes"])
     require(numeric == cpu.uncapped.numerical_row_sha256(retained[True]["bytes"]), "Capped CPU player F16 row differs by accumulation order")
     cut = movement["post"] | {"demo": {k: movement["post"]["demo"][k] for k in ("lump", "offset", "command")}}
+    player_charge = movement["emitted"]["charged_prefix_cold"]
+    row_pin = movement["physical_row_sha256"]
+    slide_artifacts = {}
+    if is_slide:
+        program, fraction = combat_route_wall_slide.build(study, closure)
+        prefix = cut
+        args = (study, ingress, prefix, movement["emitted"], program, fraction)
+        cut, slide_journal, slide_calls = combat_route_wall_slide.calls_for(*args, program.cpu)
+        require((cut, slide_journal, slide_calls) == combat_route_wall_slide.calls_for(
+            *args, partial(program.cpu, reverse=True)), "Player slide differs by CPU accumulation order")
+        controls = combat_route_wall_slide.controls(*args, cut, slide_journal)
+        slide_charge = sum(call["positions"] for call in slide_calls)
+        row_pin = digest(encode(slide_calls[-1]["terminal"]))
+        slide_artifacts = {"slide-journal.cpu.json": encode(slide_journal), "slide-ports.cpu.json": encode(slide_calls),
+                           "slide-controls.cpu.json": encode(controls)}
+    else:
+        slide_charge = 0
     if display > CAPPED:
-        proof = capped_control(cpu, player, ingress, proof)
-    output.mkdir(parents=True, exist_ok=False)
-    assets.mkdir(parents=True, exist_ok=True)
-    player_plan = assets / "player/player-plan.json"
+        proof = capped_control(cpu, player, player_ingress, proof, command=command)
+    if is_slide:
+        slide_model = assets / "slide.gguf"
+        slide_shards = slide_model.with_suffix(".shards.json")
+        slide_shard_sha = (digest(slide_shards.read_bytes()) if slide_shards.exists()
+                           else combat_route_wall_slide.export_model(program, slide_model, shared_language))
+        slide_binding = {"model": str(slide_model), "shards_sha256": slide_shard_sha,
+                         "wire_sha256": digest(encode(program.wire)), "charged_positions": slide_charge}
+    player_donor, player_dir = south_model_display(display), "player"
+    if east:
+        player_donor = display
+        if display in combat_route_east_player.SATURATED_DISPLAYS:
+            player_donor = combat_route_east_player.SATURATED_DISPLAYS.start
+        elif display in combat_route_east_player.LATE_DISPLAYS:
+            player_donor = combat_route_east_player.LATE_DISPLAYS.start
+        elif display in combat_route_east_player.WEST_SATURATED:
+            player_donor = combat_route_east_player.WEST_SATURATED.start
+        player_dir = f"player-{player_donor}"
+    elif display == combat_route_wall_slide.SHORT_DISPLAY:
+        player_dir = f"player-{display}"
+    player_plan = assets / player_dir / "player-plan.json"
     graph = player.plan["graph_sha256"]
 
     def check_graph(layout, frame, _branch):
@@ -1221,16 +1430,17 @@ def prepare_capped(legacy, closure, anchor, parent, assets, reference, study, ou
                 and shared_language.is_file(), "Capped assets need the shared stock language file under the same model storage")
     if not player_plan.exists():
         with ExitStack() as scopes:
-            scopes.enter_context(capped_profile(cpu, ingress))
-            scopes.enter_context(patch.multiple(interactive_player, profile=lambda *_: (None, True), check_graph=check_graph))
-            scopes.enter_context(patch.object(stock_launcher, "route_command", return_value=FOLLOWUP_COMMAND.hex()))
+            scopes.enter_context(profile(cpu, player_ingress))
+            scopes.enter_context(patch.multiple(interactive_player,
+                               profile=lambda *_: (compiler_anchors, compiler_anchors is None), check_graph=check_graph))
+            scopes.enter_context(patch.object(stock_launcher, "route_command", return_value=command.hex()))
             if shared_language is not None:
                 scopes.enter_context(patch.object(cpu.baseline.previous.weapon_origin, "STORAGE", shared_language.parent))
             interactive_player.export(legacy, cpu, display, player_plan.parent)
     else:
         donor = read(player_plan)
         if donor["first_tic"] != display:
-            require(donor["first_tic"] == south_model_display(display)
+            require(donor["first_tic"] == player_donor
                     and donor["graph_sha256"] == graph, "Player reuse left the certified lower south graph")
             shared_plan = donor | {"first_tic": display, "last_tic": display, "clock": display - 1,
                                   "bob_clock_range": [display - 1, display - 1]}
@@ -1243,16 +1453,22 @@ def prepare_capped(legacy, closure, anchor, parent, assets, reference, study, ou
     artifact = output / "command.json"
     raw = encode({"schema": import_module("command_port").COMMAND_SCHEMA, "stock_plan_sha256": digest(player_plan.read_bytes()),
                   "carried_frame": legacy.CARRIED, "tic": display, "original_hex": ingress["demo"]["bytes"],
-                  "replacement_hex": FOLLOWUP_COMMAND.hex()})
+                  "replacement_hex": command.hex()})
     save_exact(artifact, raw)
-    _, image = player_inputs(legacy, cpu, ingress, player_plan, artifact, digest(raw), command=FOLLOWUP_COMMAND, graph=graph)
+    _, image = player_inputs(legacy, cpu, player_ingress, player_plan, artifact, digest(raw), command=command, graph=graph)
     save_exact(output / "player.input.bin", image)
     cell = interactive_ticker.player_cell(cut)
     ticker_manifest = assets / f"ticker/ticker-{display}.manifest.json"
     pin = ingress["provenance"]["source_sha256"]["ticker_publication"]
+    spos = None
+    if display == combat_route_spos_transport.DISPLAY:
+        attack, attack_program = combat_route_spos_transport.build(study, closure)
+        attack_invoke, attack_calls = combat_route_spos_transport.cpu_backend(attack_program)
+        spos = attack, attack_invoke
     with capped_ticker_scope(closure, ingress):
-        program, kernels = combat_discharge_ticker_stock.compile_ticker(closure, ingress, stock_sight=True, stock_collision=True,
-                                                                       stock_chase=True, stock_replan=True)
+        program, kernels = combat_discharge_ticker_stock.compile_ticker(
+            closure, ingress, stock_sight=True, stock_collision=True, stock_chase=True, stock_replan=True,
+            extra_parts=route_ticker_parts(door))
         calls = []
 
         def backend(name, words):
@@ -1261,7 +1477,7 @@ def prepare_capped(legacy, closure, anchor, parent, assets, reference, study, ou
             calls.append([name, words, decoded])
             return combat_discharge_ticker_stock.packet(closure.base.STOCK.dispatch.stock.HEAD, program.ports[name].output, decoded)
 
-        post, journal = capped_ticker(closure, ingress, cut, movement["physical_row_sha256"], kernels, backend)
+        post, journal = capped_ticker(closure, ingress, cut, row_pin, kernels, backend, door=door, spos=spos)
         charge = sum(len(program.ports[name].stages) for name, _, _ in calls)
         journal["trace"]["psprite_entries"] = [[1, 0, cut["player"]["weapon_state"]]] if movement["effects"]["clear_attackdown"] else []
         journal_raw = encode(journal)
@@ -1270,7 +1486,7 @@ def prepare_capped(legacy, closure, anchor, parent, assets, reference, study, ou
             if shared_ticker is not None or (donor_display < display and
                     ticker_manifest.with_name(f"ticker-{donor_display}.manifest.json").is_file()):
                 reuse_south_ticker(closure, program, read(basis_files[0]), ticker_manifest, display, cell, pin,
-                                   digest(journal_raw), charge, shared=shared_ticker)
+                                   digest(journal_raw), charge, shared=shared_ticker, door=door)
             else:
                 with ExitStack() as scopes:
                     if shared_language is not None:
@@ -1279,30 +1495,47 @@ def prepare_capped(legacy, closure, anchor, parent, assets, reference, study, ou
         spec = {"candidate_sha256": {"ticker": digest(journal_raw)}, "native_comparison": {"ticker_positions": charge}}
         load_ticker(closure.base, program, ticker_manifest, pin, basis_files, spec, display=display)
     expected = {"pre.json": closure.continuation.encode(ingress), "player.cpu.json": closure.continuation.encode(cut),
-                "ticker-post.cpu.json": closure.continuation.encode(post), "ticker.cpu.json": journal_raw, "ticker-ports.cpu.json": encode(calls)}
+                "ticker-post.cpu.json": closure.continuation.encode(post), "ticker.cpu.json": journal_raw, "ticker-ports.cpu.json": encode(calls),
+                **slide_artifacts}
     for name, data in expected.items():
         save_exact(output / name, data)
-    native = compare_headless(study, reference, ingress, post, journal)
-    manifest = {"schema": f"e1m4-route-{display}-headless-prepared-v1", "command": FOLLOWUP_COMMAND.hex(),
+    native = compare_headless(study, reference, ingress, post, journal,
+                              use=read(output / "use-journal.cpu.json") if use_binding is not None else None)
+    if is_slide:
+        native["player_slide"] = combat_route_wall_slide.compare(reference, ingress, cut, slide_journal)
+    use_charge = use_binding["charged_positions"] if use_binding is not None else 0
+    manifest = {"schema": f"e1m4-route-{display}-headless-prepared-v1", "command": command.hex(),
         "parent": str(parent), "parent_stock_sha256": digest((parent / "stock.verified.json").read_bytes()),
-        "graph_sha256": graph, "player_numeric_row_sha256": numeric, "player_positions": movement["emitted"]["charged_prefix_cold"],
+        "graph_sha256": graph, "player_numeric_row_sha256": numeric, "player_positions": player_charge + slide_charge + use_charge,
         "ticker_positions": charge, "artifacts_sha256": {name: digest(data) for name, data in expected.items()},
         "command_sha256": digest(raw), "packed_input_sha256": digest(image), "player": str(player_plan),
         "player_sha256": digest(player_plan.read_bytes()), "ticker": str(ticker_manifest), "ticker_sha256": digest(ticker_manifest.read_bytes()),
         "renderer_publication": False, "native_comparison": native}
     if display > CAPPED:
         manifest |= {"display": display, "movement_certificate": proof}
+    if is_slide:
+        manifest |= {"player_prefix_positions": player_charge, "player_slide": slide_binding}
+    if use_binding is not None:
+        manifest |= {"player_prefix_positions": player_charge, "player_use": use_binding}
+    if display == combat_route_east_player.WEST_TURN:
+        manifest["player_ingress_sha256"] = digest(closure.continuation.encode(player_ingress))
+    if spos is not None:
+        manifest["spos"] = combat_route_spos_transport.export(
+            closure, attack_program, ingress, attack_calls, output / "spos", shared_language=shared_language)
     save_exact(output / "prepared.json", encode(manifest))
 
 
 def run_capped(legacy, closure, anchor, manifest_path, reference, study, output, *, after_ticker=None):
     manifest = read(manifest_path)
     display = manifest.get("display", CAPPED)
+    command = capped_command(display)
     require(display in CAPPED_ROUTE and manifest["schema"] == f"e1m4-route-{display}-headless-prepared-v1"
-            and manifest["command"] == FOLLOWUP_COMMAND.hex(), "Prepared capped route display or command differs")
+            and manifest["command"] == command.hex(), "Prepared capped route display or command differs")
     parent = Path(manifest["parent"])
     pinned(parent / "stock.verified.json", manifest["parent_stock_sha256"])
     ingress, _, basis_files = headless_parent(closure, anchor, parent)
+    if display == DOOR_DISPLAY:
+        ingress = door_ingress(ingress)
     bundle = manifest_path.parent
     artifacts = {name: pinned(bundle / name, sha) for name, sha in manifest["artifacts_sha256"].items()}
     expected_pre = artifacts["pre.json"]
@@ -1312,21 +1545,45 @@ def run_capped(legacy, closure, anchor, manifest_path, reference, study, output,
     for name, path in (("player", player_plan), ("ticker", ticker_manifest)):
         pinned(path, manifest[f"{name}_sha256"])
     artifact = bundle / "command.json"
-    data, image = player_inputs(legacy, closure.player, ingress, player_plan, artifact, manifest["command_sha256"],
-                                command=FOLLOWUP_COMMAND, graph=manifest["graph_sha256"])
+    door = combat_route_door_live.DoorLive(study) if display >= DOOR_DISPLAY else None
+    use_receipt = None
+    player_ingress = ingress
+    use_binding = manifest.get("player_use")
+    require((display == DOOR_DISPLAY) == (use_binding is not None), "Prepared door command lost its live Use binding")
+    if use_binding is not None:
+        output.mkdir(parents=True, exist_ok=False)
+        pose, buttons = door_pose(ingress, command)
+        expected_use = {name: pinned(bundle / name, pin) for name, pin in use_binding["artifacts_sha256"].items()}
+        player_ingress, use_receipt = combat_route_door_transport.physical(
+            closure, door, ingress, pose, buttons, output, use_binding, expected_use)
+    elif display == combat_route_east_player.WEST_TURN:
+        player_ingress = combat_route_east_player.release_use_latch(ingress, command)
+        require(digest(closure.continuation.encode(player_ingress)) == manifest["player_ingress_sha256"],
+                "West turn lost the prepared Use latch transition")
+    data, image = player_inputs(legacy, closure.player, player_ingress, player_plan, artifact, manifest["command_sha256"],
+                                command=command, graph=manifest["graph_sha256"])
     require(image == pinned(bundle / "player.input.bin", manifest["packed_input_sha256"]), "Prepared capped stock input differs")
+    slide_inputs = ((study, manifest["player_slide"], artifacts) if display in combat_route_wall_slide.DISPLAYS else None)
     ingress, cut, _, player, player_receipt, start, saved = launch_headless_player(
-        legacy, closure, ingress, expected_pre, data, image, artifact, basis_files, manifest, output)
-    require(cut["demo"]["command"] == player["packets"]["commands"] == stock_launcher.command_fields(FOLLOWUP_COMMAND.hex()),
+        legacy, closure, player_ingress, expected_pre, data, image, artifact, basis_files, manifest, output,
+        slide_inputs=slide_inputs, use_receipt=use_receipt)
+    require(cut["demo"]["command"] == player["packets"]["commands"] == stock_launcher.command_fields(command.hex()),
             "Capped player command differs from the physical publication")
     charge = manifest["ticker_positions"]
     executable, _, capacity = interactive_ticker.compact_transport(closure, charge)
     base, pin = closure.base, ingress["provenance"]["source_sha256"]["ticker_publication"]
     prefix = output / "ticker-stock"
     calls = []
+    attack_binding = manifest.get("spos")
+    require((display == combat_route_spos_transport.DISPLAY) == (attack_binding is not None),
+            "Prepared hitscan display lost its live companion")
+    if attack_binding is not None:
+        attack, attack_program = combat_route_spos_transport.build(study, closure)
+    attack_receipt = {}
     with capped_ticker_scope(closure, ingress):
-        program, kernels = combat_discharge_ticker_stock.compile_ticker(closure, ingress, stock_sight=True, stock_collision=True,
-                                                                       stock_chase=True, stock_replan=True)
+        program, kernels = combat_discharge_ticker_stock.compile_ticker(
+            closure, ingress, stock_sight=True, stock_collision=True, stock_chase=True, stock_replan=True,
+            extra_parts=route_ticker_parts(door))
         spec = {"candidate_sha256": {"ticker": digest(artifacts["ticker.cpu.json"])}, "native_comparison": {"ticker_positions": charge}}
         _, _, model, stamps, _ = load_ticker(base, program, ticker_manifest, pin, basis_files, spec, display=display)
         dispatch = base.STOCK.dispatch
@@ -1339,8 +1596,14 @@ def run_capped(legacy, closure, anchor, manifest_path, reference, study, output,
 
         try:
             with (dispatch.range_run.hardware_lock(), patch.object(dispatch, "BUS", executable),
-                  dispatch.bus(model, program.circuit, prefix, wave_size=8) as engine):
-                post, journal = capped_ticker(closure, ingress, cut, player["physical_kv_row_sha256"], kernels, backend)
+                  dispatch.bus(model, program.circuit, prefix, wave_size=8) as engine, ExitStack() as services):
+                spos = None
+                if attack_binding is not None:
+                    invoke, attack_receipt = services.enter_context(
+                        combat_route_spos_transport.physical_bus(closure, attack_program, ingress, attack_binding, output))
+                    spos = attack, invoke
+                post, journal = capped_ticker(closure, ingress, cut, player["physical_kv_row_sha256"], kernels, backend,
+                                              door=door, spos=spos)
                 snapshot = engine.snapshot()
                 positions = engine.positions
         finally:
@@ -1348,26 +1611,34 @@ def run_capped(legacy, closure, anchor, manifest_path, reference, study, output,
     elapsed = (perf_counter_ns() - start) / 1e9
     save_exact(output / "ticker.f16.bin", snapshot)
     save_exact(output / "ticker-ports.stock.json", encode(calls))
-    bus = dispatch.receipt(prefix.with_suffix(".bus.json"))
-    require(positions == charge == bus["complete"]["charged_positions"] <= capacity and bus["complete"]["parked_text_unchanged"],
+    bus_bytes = prefix.with_suffix(".bus.json").read_bytes()
+    bus = feedback_complete(bus_bytes)
+    require(positions == charge == bus["charged_positions"] <= capacity,
             "Capped ticker position ledger or parked text differs")
     require(saved == artifacts["player.cpu.json"] and encode(calls) == artifacts["ticker-ports.cpu.json"]
             and closure.continuation.encode(post) == artifacts["ticker-post.cpu.json"], "Capped physical player or ticker differs from CPU")
     journal["trace"]["psprite_entries"] = [[1, 0, cut["player"]["weapon_state"]]] if read(player_receipt)["effects"]["clear_attackdown"] else []
     save_exact(output / "post-ticker.stock.json", closure.continuation.encode(post))
     save_exact(output / "ticker.stock.json", encode(journal))
+    total_ticker = positions + attack_receipt.get("charged_positions", 0)
     if after_ticker is not None:
-        after_ticker(post, player["charged_positions"], positions)
-    native = compare_headless(study, reference, ingress, post, journal)
+        after_ticker(post, player["charged_positions"], total_ticker)
+    native = compare_headless(study, reference, ingress, post, journal,
+                              use=read(output / "use-journal.stock.json") if use_receipt is not None else None)
+    if slide_inputs is not None:
+        native["player_slide"] = combat_route_wall_slide.compare(reference, ingress, cut, read(output / "slide-journal.stock.json"))
     require(native == manifest["native_comparison"], "Capped physical native comparison differs from its preflight")
     receipt = {"schema": f"e1m4-route-{display}-headless-stock-v1", "stock_execution_verified": True,
-        "renderer_publication": False, "command": FOLLOWUP_COMMAND.hex(), "prior_physical_ticker_sha256": pin,
+        "renderer_publication": False, "command": command.hex(), "prior_physical_ticker_sha256": pin,
         "prepared_sha256": digest(manifest_path.read_bytes()), "poststate_sha256": digest((output / "post-ticker.stock.json").read_bytes()),
         "player_sha256": digest(player_receipt.read_bytes()), "ticker_sha256": digest((output / "ticker.stock.json").read_bytes()),
-        "ticker_f16_sha256": digest(snapshot), "ticker_positions": positions, "wall_seconds": elapsed,
+        "ticker_f16_sha256": digest(snapshot), "ticker_bus_sha256": digest(bus_bytes), "ticker_positions": total_ticker, "wall_seconds": elapsed,
         "native_comparison": native}
     if display > CAPPED:
         receipt["display"] = display
+    if attack_receipt:
+        receipt["ticker_base_positions"] = positions
+        receipt["spos_receipt_sha256"] = digest((output / "spos.stock.json").read_bytes())
     save_exact(output / "stock.verified.json", encode(receipt))
     return receipt
 

@@ -165,10 +165,11 @@ def scan(invoke, candidates):
             yield cell, record, mask == 15
 
 
-def position(invoke, probe, journal=None):
+def position(invoke, probe, journal=None, *, grounded_player=False):
     """Bind candidate decisions into the source trial, with host walks and links."""
     def test(terrain, actor, x, y, attempt, player=False):
-        require(not player, "Stock collision is scoped to nonplayer trials")
+        require(not player or (grounded_player and actor["z"] == actor["floorz"] and not actor["momz"]),
+                "Stock collision requires the admitted grounded player trial")
         visits = terrain.metrics["bsp_node_visits"]
         leaf = terrain.locate(x, y)
         sector = terrain.leaf_sectors[leaf]
@@ -211,6 +212,8 @@ def position(invoke, probe, journal=None):
             if not overlap or identity == actor["id"]:
                 continue
             require(not flags & probe.MF_TOUCHY, "Touchy actor contact")
+            if player:
+                require(not flags & probe.MF_SPECIAL, "Player trial needs live pickup semantics")
             if flags & probe.MF_SOLID:
                 attempt["thing_cells"] = thing_cells[:thing_cells.index(cell) + 1]
                 terrain.touched_block_cells.update(attempt["thing_cells"])
@@ -231,7 +234,8 @@ def position(invoke, probe, journal=None):
             if px != qx and py != qy and not diagonal_contact(invoke, x, y, radius, terrain.lines[identity]):
                 continue
             attempt["contacts"].append(identity)
-            if back is None or flags & (probe.ML_BLOCKING | probe.ML_BLOCKMONSTERS):
+            blocking = probe.ML_BLOCKING | (0 if player else probe.ML_BLOCKMONSTERS)
+            if back is None or flags & blocking:
                 attempt["line_cells"] = line_cells[:line_cells.index(cell) + 1]
                 terrain.touched_line_cells.update(attempt["line_cells"])
                 attempt.update(reason="blocking line", blocker=identity)
@@ -255,8 +259,9 @@ def position(invoke, probe, journal=None):
                 attempt.update(reason=reason)
                 return False
         attempt.update(reason="accepted")
-        actor.update(x=x, y=y, z=floor, floorz=floor, ceilingz=ceiling, dropoffz=dropoff,
-                     subsector=leaf, flags=actor["flags"] & ~probe.MF_INFLOAT)
+        actor.update(x=x, y=y, floorz=floor, ceilingz=ceiling, dropoffz=dropoff, subsector=leaf)
+        if not player:
+            actor.update(z=floor, flags=actor["flags"] & ~probe.MF_INFLOAT)
         return True
 
     if journal is None:

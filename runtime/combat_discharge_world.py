@@ -11,7 +11,7 @@ import struct
 from unittest.mock import patch
 
 from runtime import combat_attack_tic, combat_discharge_callbacks as callbacks, combat_weapon, navigation_native
-from runtime import combat_collision_stock
+from runtime import combat_collision_stock, combat_route_east_actor, combat_route_hud
 from runtime import combat_sight_stock
 from runtime.stock_session import require
 
@@ -101,9 +101,9 @@ def scatter_puffs(state, puffs):
     actors = [r["state"] for r in thinkers.values() if r["kind"] == "mobj" and not r["state"]["flags"] & 8]
     following = {actor["snext"] for actor in actors}
     sector_heads = {actor["sector"]: actor["id"] for actor in actors if actor["id"] not in following}
-    # The retained route has had no actor allocations or removals since the
-    # accepted anchor. Its next stable identity is one above the existing IDs.
-    next_id = max(int(identity) for identity in thinkers) + 1
+    first_free = max(map(int, thinkers)) + 1
+    next_id = state.get("next_thinker_id", first_free)
+    require(next_id >= first_free, "Puff allocation cursor predates a live thinker")
     new_ids = []
     for identity, fields in enumerate(puffs, next_id):
         tail = sentinel["prev"]
@@ -113,7 +113,21 @@ def scatter_puffs(state, puffs):
         thinkers[str(tail)]["next"] = identity
         sentinel["prev"] = sector_heads[sector] = identity
         new_ids.append(identity)
+    if "next_thinker_id" in state:
+        state["next_thinker_id"] = next_id + len(new_ids)
     return new_ids
+
+
+def spos_births(before, after, attacks):
+    ids = [identity for attack in attacks for identity in attack["puff_ids"]]
+    next_id = before["next_thinker_id"]
+    require(ids == list(range(next_id, next_id + len(ids))) and after["next_thinker_id"] == next_id + len(ids),
+            "Live hitscan allocation cursor or order differs")
+    new = {str(identity): after["thinkers"][str(identity)] for identity in ids}
+    require(before["thinkers"].keys().isdisjoint(new)
+            and all(row["kind"] == "mobj" and row["state"]["type"] == 37 for row in new.values()),
+            "Live hitscan birth did not allocate a new puff")
+    return new
 
 
 def apply_discharge(pre, combat, *, evaluate=None):
@@ -294,7 +308,7 @@ def ticker_kernels(closure, pre, *, stock_callbacks=False, stock_sight=False, st
 
 
 def ticker_cut(closure, pre, cut, movement_evidence, discharge_evidence, *, kernels=None, backend=None,
-               collision_journal=None):
+               collision_journal=None, door_binding=None, spos=None):
     """Retire the ordered thinker chain and publish gameplay and clocks from kernel packets."""
     base, continuation = closure.base, closure.continuation
     chase = import_module("admit_1003").chase
@@ -318,6 +332,12 @@ def ticker_cut(closure, pre, cut, movement_evidence, discharge_evidence, *, kern
         world = deepcopy(cut)
         draws = [event[1:] for event in discharge_evidence["events"] if event[0] == "FS_RAND"]
         callback_positions = Counter(strobe=0)
+        door_movers = []
+        attacks = []
+        puff_ids = set(discharge_evidence["puff_ids"])
+        if door_binding is not None:
+            puff_ids.update(row["id"] for row in world["thinkers"].values()
+                            if row["kind"] == "mobj" and row["state"]["type"] == 37)
 
         def packet(name, words):
             kernel, stages, fields = ports[name]
@@ -326,7 +346,7 @@ def ticker_cut(closure, pre, cut, movement_evidence, discharge_evidence, *, kern
             return thinker.cpu_packet(kernel, stages, fields, words, reverse)
 
         def values(name, words):
-            if name == "strobe" or name in callbacks.PORTS:
+            if name in ("strobe", "door_ticker") or name in callbacks.PORTS:
                 callback_positions[name] += len(ports[name][1])
             if name in combat_sight_stock.PORTS or name in combat_collision_stock.PORTS:
                 callback_positions[name] += len(ports[name][1])
@@ -351,7 +371,7 @@ def ticker_cut(closure, pre, cut, movement_evidence, discharge_evidence, *, kern
         def callback(request, live):
             actor = live["thinkers"][str(request.actor)]["state"]
             player = live["thinkers"]["1"]["state"]
-            if request.action == "P_ZMovement" and request.actor in discharge_evidence["puff_ids"]:
+            if request.action == "P_ZMovement" and request.actor in puff_ids:
                 return thinker.CallbackResult({request.actor: puff_z(actor, values if "puff_z" in ports else None)})
             if request.action == "P_XYMovement" and request.actor in discharge_evidence["hit_ids"]:
                 barrel_xy(live, actor, source, lumps, chase, values if "barrel_motion" in ports else None)
@@ -371,9 +391,10 @@ def ticker_cut(closure, pre, cut, movement_evidence, discharge_evidence, *, kern
             elif request.action == "A_Chase":
                 if "chase_entry" in ports:
                     with callback_rng:
-                        draws.extend(callbacks.run_chase(live, actor, player, source, lumps, chase, check_sight, values,
-                                                         stock_replan="chase_replan" in ports))
-                    return thinker.CallbackResult()
+                        requests, enter_state = callbacks.run_chase(live, actor, player, source, lumps, chase, check_sight,
+                                                                   values, stock_replan="chase_replan" in ports)
+                    draws.extend(requests)
+                    return thinker.CallbackResult(enter_state=enter_state)
                 # A missile probe in this cut is blocked by sight. The
                 # existing source chase covers the remainder of A_Chase.
                 missile = actor["movecount"] == 0 and source.types[actor["type"]]["missilestate"] not in chase.NULL
@@ -385,6 +406,24 @@ def ticker_cut(closure, pre, cut, movement_evidence, discharge_evidence, *, kern
                 )):
                     packet = chase.chase_callback(live, request.actor, source, lumps, entered=True)
                 draws.extend(packet["rng"])
+            elif request.action == "A_FaceTarget":
+                with callback_rng:
+                    rng = chase.LoggedRNG(source, live, [])
+                    combat_route_east_actor.face_target(
+                        live, actor, lambda origin, dest: combat_route_east_actor.source_bearing(angles, origin, dest), rng)
+                draws.extend(rng.requests)
+                live["rng"].update(rndindex=rng.state["rndindex"], prndindex=rng.state["prndindex"],
+                                   seeds=rng.state["seed"])
+            elif request.action == "A_SPosAttack" and spos is not None:
+                producer, invoke = spos
+                rng = producer.rng(live, invoke)
+                attack = producer.attack(
+                    live, actor, lambda origin, dest: combat_route_east_actor.source_bearing(angles, origin, dest), rng, invoke)
+                draws.extend(rng.requests)
+                live["rng"].update(rndindex=rng.state["rndindex"], prndindex=rng.state["prndindex"], seeds=rng.state["seed"])
+                puff_ids.update(attack["puff_ids"])
+                attacks.append({"actor": request.actor, **attack,
+                                "rng_events": [[*draw[:3], draw[-1]] for draw in rng.requests]})
             elif request.action == "T_StrobeFlash":
                 words = {key: actor[key] for key in base.strobe.STATE}
                 changed = dict(zip(base.strobe.OUTPUT, values("strobe", words), strict=True))
@@ -395,9 +434,14 @@ def ticker_cut(closure, pre, cut, movement_evidence, discharge_evidence, *, kern
                 raise thinker.UnsupportedCallback(request)
             return thinker.CallbackResult()
 
-        with collision, patch.object(program, "backend", thinker_packet):
+        def door_invoke(name, words):
+            return dict(zip(ports[name][2], values(name, words), strict=True))
+
+        scheduler = nullcontext() if door_binding is None else door_binding.scheduler(thinker, door_invoke, door_movers)
+        with collision, scheduler, patch.object(program, "backend", thinker_packet):
             trace = thinker.run_thinkers(world, callback, program=program, reverse=reverse, completed_player=completed)
-        tail = clock.decode(values("clock", clock_words), definitions)
+        clock_input = combat_route_hud.clock_ingress(clock_words) if door_binding is not None else clock_words
+        tail = clock.decode(values("clock", clock_input), definitions)
         banks = base.rng.input_state(world["rng"])
         requests = [tail["face"]["rng_request"]]
         status_rng = base.rng.decode(values("status_rng", banks | {"requested": requests[0]}))
@@ -412,6 +456,8 @@ def ticker_cut(closure, pre, cut, movement_evidence, discharge_evidence, *, kern
         tail["face"].update(priority=face["priority"], last_attackdown=face["last"] - 1,
                             facecount=face["count"], faceindex=face["index"])
         clock.commit(world, tail, status_rng)
+        if door_binding is not None:
+            combat_route_hud.commit_clock(pre["tail_entry"], world["tail_entry"])
         world["scratch"]["line_stamps_sha256_i32le"] = stamp_hash(world["line_stamps"])
         world["state_version"] = continuation.POST_VERSION
         entries = [list(event) for event in trace.state_entries]
@@ -420,27 +466,37 @@ def ticker_cut(closure, pre, cut, movement_evidence, discharge_evidence, *, kern
         positions = (dict(trace.positions) | dict(callback_positions) |
                      {"clock": len(clock.STAGES), "status_face": len(base.status_face.STAGES),
                       "status_rng": len(base.rng.STAGES)})
-        return world, {"callbacks": [asdict(c) for c in trace.callbacks], "trace": {
+        report = {"callbacks": [asdict(c) for c in trace.callbacks], "trace": {
             "dispatch_order": [list(event) for event in trace.dispatch],
             "state_entries": entries,
             "completed_player": asdict(trace.completed_player), "discarded_slots": trace.discarded_slots,
             "rng_events": [[*draw[:3], draw[-1]] for draw in draws], "rng_journal": draws,
         }, "positions": positions, "status_face": tail["face"],
             "ffn_rows": sum(len(circuit.rows) for _, circuit, _ in parts)}
+        if door_binding is not None:
+            report["door_movers"] = door_movers
+        if spos is not None:
+            report["spos_attacks"] = attacks
+        return world, report
 
     post, report = evaluate(False)
     if backend is None:
         require((post, report) == evaluate(True), "Ticker differs by CPU accumulation order")
     report["total_positions"] = sum(report["positions"].values())
     new = {str(identity): cut["thinkers"][str(identity)] for identity in discharge_evidence["puff_ids"]}
+    if spos is not None:
+        new.update(spos_births(pre, post, report["spos_attacks"]))
     require(pre["thinkers"].keys().isdisjoint(new) and pre["thinkers"].keys() | new.keys() == post["thinkers"].keys(),
             "Ticker allocations differ from the ordered discharge")
     # The shared continuation validator checks fixed record schemas. Supply
     # the admitted spawn records for shape checking across this allocation.
     shape = pre | {"thinkers": pre["thinkers"] | new}
     with patch.object(continuation, "FRAMES", (pre["epoch"],)):
-        continuation.verify_ticker(shape, post, effective_command=cut["demo"]["command"],
-                                   physical_face=report["status_face"])
+        options = {"effective_command": cut["demo"]["command"], "physical_face": report["status_face"]}
+        if door_binding is not None:
+            combat_route_hud.verify_ticker(continuation.verify_ticker, shape, post, **options)
+        else:
+            continuation.verify_ticker(shape, post, **options)
     return post, report
 
 

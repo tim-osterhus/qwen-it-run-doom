@@ -192,7 +192,7 @@ def run_chase(raw, actor, target, source, lumps, chase, check_sight, invoke, *, 
             and config["comp_dropoff"] and config["comp_staylift"]
             and config["gameskill"] < 4 and not config["fastparm"], "Unsupported stock chase compatibility")
     params = source.types[actor["type"]]
-    unsupported = (probe.MF_JUSTATTACKED | probe.MF_NOSECTOR | probe.MF_NOBLOCKMAP | probe.MF_DROPOFF |
+    unsupported = (probe.MF_NOSECTOR | probe.MF_NOBLOCKMAP | probe.MF_DROPOFF |
                    probe.MF_PICKUP | probe.MF_NOCLIP | probe.MF_FLOAT | probe.MF_TELEPORT | probe.MF_MISSILE |
                    probe.MF_SKULLFLY | probe.MF_BOUNCES | probe.MF_FRIEND)
     require(params["radius"] == actor["radius"] and params["height"] == actor["height"]
@@ -206,36 +206,58 @@ def run_chase(raw, actor, target, source, lumps, chase, check_sight, invoke, *, 
     entry = dict(zip(CHASE_OUTPUT, invoke("chase_entry", pack_chase(actor, target, params["missilestate"] not in chase.NULL)),
                      strict=True))
     live_actor.update(reactiontime=entry["next_reaction"], threshold=entry["next_threshold"],
-                      angle=word(entry, "angle"), movecount=entry["next_count"])
-    if params["meleestate"] not in chase.NULL and params["meleestate"]:
-        distance = probe.approx_distance(target["x"] - actor["x"], target["y"] - actor["y"])
-        require(distance >= probe.MELEE_RANGE - 20 * probe.UNIT + source.player_info_radius, "Live melee attack branch")
-    if entry["missile_sight"] and check_sight(raw, live_actor, target):
-        # P_CheckMissileRange evaluates sight before the JUSTHIT and
-        # reaction timer gates. A reacting actor consumes no missile RNG.
-        require(live_actor["reactiontime"] > 0 and not live_actor["flags"] & MF_JUSTHIT,
-                "Chase needs the live missile attack branch")
+                      angle=word(entry, "angle"))
+    events = []
+    rng = chase.LoggedRNG(source, raw, events)
+    after_attack = bool(live_actor["flags"] & probe.MF_JUSTATTACKED)
+    no_melee = not params["meleestate"] or params["meleestate"] in chase.NULL
+    shotgun_guy = actor["type"] == 2 and no_melee and params["missilestate"] == "S_SPOS_ATK1"
+    if after_attack:
+        require(shotgun_guy, "Chase needs a separate post-attack replan for this actor type")
+        live_actor["flags"] &= ~probe.MF_JUSTATTACKED
+    else:
+        if not no_melee:
+            distance = probe.approx_distance(target["x"] - actor["x"], target["y"] - actor["y"])
+            require(distance >= probe.MELEE_RANGE - 20 * probe.UNIT + source.player_info_radius, "Live melee attack branch")
+        if entry["missile_sight"] and check_sight(raw, live_actor, target):
+            # Sight precedes the retaliation and reaction gates. This
+            # grounded, non-friendly shotgun guy never runs P_HitFriend.
+            require(not live_actor["flags"] & MF_JUSTHIT, "Chase needs the live retaliation branch")
+            if not live_actor["reactiontime"]:
+                require(shotgun_guy, "Chase needs the live missile attack branch for this actor type")
+                distance = probe.approx_distance(target["x"] - actor["x"], target["y"] - actor["y"])
+                threshold = min(200, (distance - 192 * probe.UNIT) >> 16)
+                if rng.request("pr_missrange") >= threshold:
+                    state = source.state_ids[params["missilestate"]]
+                    require(source.state(state)[3] == "A_FaceTarget", "Shotgun guy has a different missile entry action")
+                    # A_FaceTarget reads the target and shadow flag, then
+                    # updates angle and ambush during the typed state entry.
+                    live_actor["flags"] |= probe.MF_JUSTATTACKED
+                    return finish_chase(raw, actor, live_actor, rng, state)
+        live_actor["movecount"] = entry["next_count"]
 
     actors = chase.actors_from(raw)
     terrain = chase.read_world(raw, lumps, actors)
     local_source = copy(source)
     local_source.troop = params
-    events = []
-    rng = chase.LoggedRNG(source, raw, events)
     movement = chase.Controller(local_source, terrain, rng, config, events)
-    if not entry["move_first"] or not movement.try_move(live_actor, "initial"):
+    if after_attack or not entry["move_first"] or not movement.try_move(live_actor, "initial"):
         if stock_replan:
             run_replan(movement, live_actor, target, invoke, probe.NO_DIR)
         else:
             movement.new_direction(live_actor, target)
-    if params["activesound"] not in chase.NULL:
+    if not after_attack and params["activesound"] not in chase.NULL:
         rng.request("pr_see")
     chase.stamp_attempts(raw, live_actor, movement.attempts, terrain)
     if movement.attempts and movement.attempts[-1]["reason"] == "accepted":
         chase.relink(raw, actors, live_actor, before, terrain, movement.attempts[-1])
-    actor.update(live_actor)
+    return finish_chase(raw, actor, live_actor, rng)
+
+
+def finish_chase(raw, actor, updated, rng, enter_state=None):
+    actor.update(updated)
     raw["rng"].update(rndindex=rng.state["rndindex"], prndindex=rng.state["prndindex"], seeds=rng.state["seed"])
-    return rng.requests
+    return rng.requests, enter_state
 
 
 def pack_puff_z(actor):

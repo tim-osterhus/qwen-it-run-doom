@@ -29,9 +29,11 @@ SOURCE_CALLBACKS = ("A_Look", "A_Chase", "P_XYMovement")
 ADDED_PORTS = (*callbacks.PORTS, *sight.PORTS, *collision.PORTS)
 
 
-def compile_ticker(closure, pre, *, stock_sight=False, stock_collision=False, stock_chase=False, stock_replan=False):
+def compile_ticker(closure, pre, *, stock_sight=False, stock_collision=False, stock_chase=False, stock_replan=False,
+                   extra_parts=()):
     kernels = world.ticker_kernels(closure, pre, stock_callbacks=True, stock_sight=stock_sight,
                                    stock_collision=stock_collision, stock_chase=stock_chase, stock_replan=stock_replan)
+    kernels[2].extend(extra_parts)
     bundle, packing = (import_module(name) for name in ("chase_bundle", "ticker_bundle"))
 
     class TerminalTicker(bundle.ChaseBundle):
