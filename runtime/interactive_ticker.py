@@ -1,8 +1,9 @@
-"""Export and hold the stock ticker for the admitted forward and turn."""
+"""Export and hold the stock ticker for the admitted navigation routes."""
 
 import argparse
 from contextlib import ExitStack, contextmanager
-from copy import deepcopy
+from copy import copy, deepcopy
+from importlib import import_module
 from importlib.util import module_from_spec, spec_from_file_location
 import json
 import os
@@ -56,6 +57,60 @@ def look_witness(pre, cell):
     record = pre["thinkers"]["1"]
     target = record["state"] | dict(zip("xy", (word << 16 for word in cell), strict=True))
     return pre | {"thinkers": pre["thinkers"] | {"1": record | {"state": target}}}
+
+
+def candidate(closure, basis, pre, cell, frame, branch):
+    witness = look_witness(pre, cell)
+    if (branch, frame) != ("backward", 1022):
+        return closure.Candidate(basis, witness, frame)
+
+    sight = closure.sight
+    look = sight.look
+    geometry = import_module(look.Sight.__module__)
+    target_box = look.fixed_bounds((cell[0], cell[0], cell[1], cell[1]))
+    compat_sides = look.compat_sides
+    divline_side = geometry.divline_side
+    plane = tuple(word * closure.UNIT for word in (-1312, 352, -32, 32))
+    actor = pre["thinkers"]["36"]["state"]
+    require(divline_side(actor["x"], actor["y"], plane) & 1 == 0,
+            "The backward Look actor must start on side zero of node 749")
+
+    class Partition(tuple):
+        def __getitem__(self, index):
+            part = super().__getitem__(index)
+            return Partition(part) if index == slice(None, 4) else part
+
+    class BackwardSight(look.Sight):
+        def __init__(self, lumps, world):
+            world = copy(world)
+            world.nodes = list(world.nodes)
+            require(world.nodes[749][:4] == plane, "The WAD BSP partition changed at node 749")
+            world.nodes[749] = Partition(world.nodes[749])
+            super().__init__(lumps, world)
+
+    def side(x, y, node):
+        result = divline_side(x, y, node)
+        if isinstance(node, Partition) and [x >> 16, y >> 16] == cell and result == 2:
+            # PrBoom tests the raw target side 2 against the masked actor side 0.
+            # The shared Python walk masks both sides, so use 1 to visit both children.
+            return 1
+        return result
+
+    def bsp_sides(node, bounds):
+        sides = compat_sides(node, bounds)
+        if isinstance(node, Partition) and bounds == target_box and sides == {2}:
+            return {1}
+        return sides
+
+    certify = sight.certify
+
+    def certify_backward(*args):
+        with (patch.multiple(look, Sight=BackwardSight, compat_sides=bsp_sides),
+              patch.object(geometry, "divline_side", side)):
+            return certify(*args)
+
+    with patch.object(sight, "certify", certify_backward):
+        return closure.Candidate(basis, witness, frame)
 
 
 def same_wire(program, binding):
@@ -143,6 +198,10 @@ def qualify(closure, frame, baseline):
 
 
 def export(closure, frame, baseline, output):
+    export_qualified(closure, frame, output, qualify(closure, frame, baseline))
+
+
+def export_qualified(closure, frame, output, qualified, *, branch="forward"):
     stock = closure.base.STOCK
     import ticker_late
 
@@ -153,7 +212,7 @@ def export(closure, frame, baseline, output):
     manifest = output / f"ticker-{frame}.manifest.json"
     shards = logical.with_suffix(".shards.json")
     require(not manifest.exists() and not shards.exists(), "Use a fresh ticker export path")
-    program, cell, pin, cpu_trace, positions = qualify(closure, frame, baseline)
+    program, cell, pin, cpu_trace, positions = qualified
     output.mkdir(parents=True, exist_ok=True)
 
     # The stock split writer streams the pinned Bonsai base and hardlinks its
@@ -165,6 +224,7 @@ def export(closure, frame, baseline, output):
     split = read(shards)
     require(split["verified_base_sha256"] == plan.BASE_CHECKPOINT_SHA256
             and split["shared_sha256"] == ticker_late.SHARED_LANGUAGE_SHA
+            and os.path.samefile(shared, split["language"]["path"])
             and stock.stock_models.identity(shared) == shared_identity,
             "Stock ticker shards differ from the pinned Bonsai language")
     report = closure.base.scope(program, pin) | {
@@ -175,6 +235,8 @@ def export(closure, frame, baseline, output):
         "shards_sha256": digest(shards.read_bytes()),
         "model": binding | {"logical_checkpoint": str(logical)},
     }
+    if branch == "backward":
+        report["branch"] = branch
     closure.base.save(manifest, report)
     print(json.dumps({"manifest": str(manifest), "manifest_sha256": digest(manifest.read_bytes()),
                       "stored_circuit_bytes": split["primary"]["stored_bytes"],
@@ -239,6 +301,8 @@ def hold(closure, manifest, pre_path, previous, plan_path, *, prewarm_ticker=Fal
     pre_path, previous, plan_path = (path.resolve(strict=True) for path in (pre_path, previous, plan_path))
     pre_bytes, plan_bytes = pre_path.read_bytes(), plan_path.read_bytes()
     pre, stock_plan = json.loads(pre_bytes), json.loads(plan_bytes)
+    branch = stock_plan.get("branch", "forward")
+    command = plan.route_command(frame, branch)
     manifest_sha = digest(binding_bytes)
     from step4b.freeze_window import local
 
@@ -247,9 +311,13 @@ def hold(closure, manifest, pre_path, previous, plan_path, *, prewarm_ticker=Fal
             and stock_plan["schema"] == "step4b-interactive-plan-v1"
             and stock_plan["frame"] == pre["epoch"] == frame and stock_plan["prestate_sha256"] == digest(pre_bytes)
             and stock_plan["runtime"] == plan.RUNTIME and stock_plan["runtime_revision"] == plan.REVISION
+            and spec.get("branch", "forward") == branch and stock_plan["interactive_command_domain"] == [command]
             and stock_plan["base_checkpoint_sha256"] == plan.BASE_CHECKPOINT_SHA256,
             "Ticker plan does not bind the held stage or its accepted carry")
     basis, pin, predecessor_files = physical_parent(pre, pre_bytes, previous, closure)
+    if frame == 1022:
+        require(basis["demo"]["command"] == plan.command_fields(plan.route_command(frame - 1, branch)),
+                "The ticker predecessor belongs to a different navigation branch")
     cell = spec["look_cell"]
     logical = manifest.with_suffix("").with_suffix(".gguf")
     shard_path = logical.with_suffix(".shards.json")
@@ -257,7 +325,7 @@ def hold(closure, manifest, pre_path, previous, plan_path, *, prewarm_ticker=Fal
             "Ticker split manifest differs from the bound stock model")
     shards = read(shard_path)
     with ticker_scope(closure, frame, cell) as base:
-        program = closure.Candidate(basis, look_witness(pre, cell), frame)
+        program = candidate(closure, basis, pre, cell, frame, branch)
         require(same_wire(program, model)
                 and all(spec[key] == value for key, value in base.scope(program, pin).items()
                         if key != "previous_physical_sha256")

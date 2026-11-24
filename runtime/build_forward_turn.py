@@ -27,6 +27,13 @@ def save_json(path, value):
         file.write("\n")
 
 
+def camera_domain(probe, camera, receipt):
+    domain = probe.tile(camera, probe.U)
+    if receipt.get("camera_x_half_cell"):
+        domain["x"] = probe.tile(camera, probe.U // 2)["x"]
+    return domain
+
+
 def sparse_rows(output, circuit, wire, *, compact_abi=False):
     rows = [[sorted(part.items()) for part in row] for row in circuit.rows]
     require(len(rows) == wire["ffn_rows"] <= wire["ffn_capacity"], "Stock FFN capacity exceeded")
@@ -117,7 +124,7 @@ def build_tic(probe, output, state_bytes, receipt):
     camera = {key: post["player"][key] for key in ("x", "y", "angle", "pitch", "fixedcolormap", "viewz")}
     camera["extralight"] = 0
     stock, admit = probe.stock, probe.admit
-    domain = probe.tile(camera, probe.U)
+    domain = camera_domain(probe, camera, receipt)
     output.mkdir()
     admission = output / "admission.json"
     with (patch.object(probe.fixed, "mounted_atlas", probe.with_brown144),
@@ -169,13 +176,12 @@ def build_tic(probe, output, state_bytes, receipt):
             "stages": stage_artifacts, "files_sha256": artifacts}
 
 
-def build(study, output):
+def build(study, output, evidence=ROOT / "evidence"):
     renderer = study.resolve(strict=True) / "freeplay-cpu" / "renderer"
     sys.path.insert(0, str(renderer))
     import branch_admission as probe
 
     require(Path(probe.__file__).resolve().parent == renderer, "Wrong CPU renderer compiler")
-    evidence = ROOT / "evidence"
     receipts = json.loads((evidence / "two-command.json").read_bytes())["frames"]
     output.mkdir()
     report = {"schema": "qwen-it-run-doom.cpu-geometry-build.v1", "runtime_target": "stock Prism b12128",
@@ -193,5 +199,6 @@ if __name__ == "__main__":
     cli = argparse.ArgumentParser(description=__doc__)
     cli.add_argument("--study", type=Path, required=True, help="Path to the CPU-qualified Step 4B research tree")
     cli.add_argument("--output", type=Path, required=True, help="Fresh directory for staged circuit artifacts")
+    cli.add_argument("--evidence", type=Path, default=ROOT / "evidence")
     args = cli.parse_args()
-    build(args.study, args.output)
+    build(args.study, args.output, args.evidence)

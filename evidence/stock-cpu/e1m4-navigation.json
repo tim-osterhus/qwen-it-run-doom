@@ -1,0 +1,147 @@
+{
+  "anchor_state_sha256": "f7cf6fdd5c5cd21077ecf75c69b7932aff9d0f18a798ff4ee7456809b46bc500",
+  "anchor_tic": 1020,
+  "frontier_research": {
+    "challenge": "Claude Fable 5.2 High",
+    "proposal": "Gemini 4 Neon XHigh (GNX)"
+  },
+  "new_stock_gpu_run": false,
+  "receipt_sha256": {
+    "backward_qualification": "940f6607acfb1ba93055ab37a8bbffa934c9fd8e79230175baff4f1379ed9029",
+    "backward_render_report": "11b9d4d45cfd3afb679cbf961db2ef1d5fd344d1b8d9fd28d2c75e614f56c9bd",
+    "backward_renderer_1021_cpu_startup": "608076d62611ecb5c71c97ef648249c2bde76fc6d6977de82220ae7f71d67423",
+    "backward_renderer_1022_cpu_startup": "25520b2d1d5e551ccf5c8b4be6675509fd6c3ae6ee537b03077ddf5895a481f2",
+    "backward_renderer_export": "cc7462e48e2a8972a25d49992fd63d96b885be8119a23b4957b19e32968c81b3",
+    "fable_research": "dbed191c778d300755a17858d5c112f775c0c5460d61466c17d7f1d6cbe006ff",
+    "forward_qualification": "19750587267e42148c81db2d9c4f235c016ba9339c4efb99b1df2220fe5084b2",
+    "gnx_research": "371419e4f629fab2441d41759fcae0a0bebb7f5abff27f0868813d61cc38e7b8",
+    "independent_backward_shard_review": "de207de9b2ad9244771d69e8dc02edc6e2531187e9f972d0322a79e4ae1c5a87",
+    "independent_forward_handoff_review": "f069a3feacd76a13f1c57f435b4cf5648d9826d5d0eb8befbe87aa6f618cfe30",
+    "independent_native_comparison": "9c1b18bbeacf4371957ae35739407206a6f0f6ef68e45d366cb0cb1c38423686",
+    "navigation_bundle": "df65b4fbd77e6c62f9c53c11a923ca454fcb84ff22504f1db1f249b0f395178f",
+    "odysseus_anchor": "afabde0ef2d5e254020aca2ce6e0c69052a1f6ba3d83040de478848f64969560",
+    "wall_bump_reference": "8e2569221482a8afbe9be8bd80dacd52394e7453f1d7b33d0535ac8a8beaeb34"
+  },
+  "render_scope": "80 by 50 indexed framebuffer, ordered draw operands and per-destination indexed stores",
+  "revision": "d7b28968306207fd176e7ff10796ccb6be607865",
+  "routes": {
+    "backward": {
+      "frames": [
+        {
+          "command_hex": "ce000000",
+          "cpu_positions": 12173,
+          "draws": 443,
+          "ffn_rows": {
+            "fused_clip": 9206,
+            "player": 8711,
+            "ticker": 8355
+          },
+          "frame": 1021,
+          "indexed_bytes": 4000,
+          "indexed_sha256": "6cc5e731dafe31905568aa3a244c7218722667a2541ad774631bb514fff3bbc5",
+          "ordered_callbacks": 28,
+          "ordered_destinations": 4000,
+          "player_positions": 336,
+          "position_source": "CPU guest route plus the exported wide wall reciprocal ROM seed difference",
+          "positions": 12713,
+          "poststate_sha256": "db78aa71910f8e7ef804b2adc1e40270fb2261ca8a1cffbdd438bcedf9c1efa0",
+          "prestate_sha256": "f7cf6fdd5c5cd21077ecf75c69b7932aff9d0f18a798ff4ee7456809b46bc500",
+          "renderer_positions": 11305,
+          "rng_draws": 14,
+          "stock_wall_rom_extra_positions": 540,
+          "stores": 5005,
+          "thinker_dispatches": 329,
+          "ticker_positions": 1072
+        },
+        {
+          "command_hex": "00000500",
+          "cpu_positions": 11537,
+          "draws": 454,
+          "ffn_rows": {
+            "fused_clip": 9032,
+            "player": 6907,
+            "ticker": 7750
+          },
+          "frame": 1022,
+          "indexed_bytes": 4000,
+          "indexed_sha256": "e87f6765a966e2e10ae240df889eedb3a23a1e1c38cf95af7d4fac3c417e12f7",
+          "ordered_callbacks": 14,
+          "ordered_destinations": 4000,
+          "player_positions": 302,
+          "position_source": "CPU guest route plus the exported wide wall reciprocal ROM seed difference",
+          "positions": 12077,
+          "poststate_sha256": "fd4d1804d35a0ee3af823716ce3548eda4b8d0617b2f77600a7c1ca400a56ddf",
+          "prestate_sha256": "8129c34f2083aafdd2a18c66d31ccd48c0fac56bb6317990371886f3cd8fd892",
+          "renderer_positions": 11098,
+          "rng_draws": 5,
+          "stock_wall_rom_extra_positions": 540,
+          "stores": 4985,
+          "thinker_dispatches": 329,
+          "ticker_positions": 677
+        }
+      ],
+      "native_trace_sha256": "0530f9b462190a95af0ce01017145dfe07ebc7e3e514cec276cbd0ab8813dbef"
+    },
+    "forward": {
+      "frames": [
+        {
+          "command_hex": "32000000",
+          "draws": 443,
+          "frame": 1021,
+          "historical_gtx_1080_seconds": 75.748,
+          "indexed_bytes": 4000,
+          "indexed_sha256": "61bff701efb5221d7cb6b89ee36514faa19a5ce1420a3fde6e3ea735a76713df",
+          "ordered_callbacks": 28,
+          "ordered_destinations": 4000,
+          "position_source": "accepted prior stock GTX 1080 physical receipt",
+          "positions": 12786,
+          "poststate_sha256": "3e0a0224bceb82f3c91f654fea1dd98fc7d2ce16b13aaa76208119203c38b675",
+          "prestate_sha256": "f7cf6fdd5c5cd21077ecf75c69b7932aff9d0f18a798ff4ee7456809b46bc500",
+          "rng_draws": 14,
+          "stores": 5012,
+          "thinker_dispatches": 329
+        },
+        {
+          "command_hex": "00000500",
+          "draws": 442,
+          "frame": 1022,
+          "historical_gtx_1080_seconds": 83.388,
+          "indexed_bytes": 4000,
+          "indexed_sha256": "07c1d0f9b79243c7fdfe2acabecd9edbf37fb0f647bd819500d8463be6256bf6",
+          "ordered_callbacks": 14,
+          "ordered_destinations": 4000,
+          "position_source": "accepted prior stock GTX 1080 physical receipt",
+          "positions": 11970,
+          "poststate_sha256": "b1875f6a02831368a0ac6b59e83a6a9a5904e32021375c3e729f76a53c4ba7ac",
+          "prestate_sha256": "af2243a315fb9944bd63be01a71aef875250541858031d9ed1766c4af045262c",
+          "rng_draws": 5,
+          "stores": 4952,
+          "thinker_dispatches": 329
+        }
+      ],
+      "native_trace_sha256": "1c8b1951b6a0a4cbed20c4c420604f23c826a4a1bb4f5616ca76f17507eff98c"
+    }
+  },
+  "runtime": "stock Prism b12128",
+  "schema": "qwen-it-run-doom.e1m4-navigation-evidence.v1",
+  "simulation_scope": "Typed state, links, camera, line stamps, thinker and RNG order. Native inactive respawn queue is recorded separately.",
+  "status": "cpu-qualified, device verification pending for backward",
+  "target": {
+    "positions": 17000,
+    "seconds": 90
+  },
+  "wall_bump": {
+    "collision_tics": [
+      1024,
+      1025,
+      1026
+    ],
+    "move_away_tics": [
+      1027,
+      1028,
+      1029
+    ],
+    "scope": "independent native reference",
+    "trace_sha256": "8384c6c49c4f0a9f7baa8f9feca4ecf1906b2fbd84b01a36acb7454b77366203"
+  }
+}

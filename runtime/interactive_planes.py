@@ -38,18 +38,20 @@ def load_delivery(study):
 
 
 @contextmanager
-def ray_domain(delivery, domain, frame):
+def ray_domain(delivery, domain, frame, gap_cap=None):
     fine = 1 << delivery.p.FINE_SHIFT
     lower, upper = domain["angle"]
     lo, hi = lower // fine, upper // fine
     require(lower % fine == upper % fine == 0 and hi - lo == 64 and 4096 < lo < hi < 6144,
             "Plane ray model needs one aligned yaw band in the supported quadrant")
-    with patch.multiple(delivery.rays, YAW_LO=lo, YAW_HI=hi, MAX_GAP=GAP_CAP.get(frame, 0x780000)):
+    if gap_cap is None:
+        gap_cap = GAP_CAP.get(frame, 0x780000)
+    with patch.multiple(delivery.rays, YAW_LO=lo, YAW_HI=hi, MAX_GAP=gap_cap):
         yield [lo, hi]
 
 
 def check_rows(serial, expected, yaw_band):
-    require(expected["yaw_band"] == yaw_band and expected["ray_gap_max"] == GAP_CAP[expected["frame"]],
+    require(expected["yaw_band"] == yaw_band,
             "Plane compiler domain differs from the CPU proof")
     for name, program in serial.items():
         stage = expected["stages"][name]
@@ -75,7 +77,8 @@ def export(tile, study, domain, frame, model_storage, *, reference_config=None, 
             and model_storage["language_sha256"] == old_shard["shared_sha256"]
             and model_storage["original_sha256"] == old_shard["verified_base_sha256"]
             and str(base) == old_shard["verified_base"], "Plane export uses a different language checkpoint")
-    with ray_domain(delivery, domain, frame) as yaw_band:
+    gap_cap = expected["ray_gap_max"] if expected is not None else GAP_CAP[frame]
+    with ray_domain(delivery, domain, frame, gap_cap) as yaw_band:
         serial, _ = delivery.preflight(None, verify_assets=False)
         if expected is not None:
             require(expected["frame"] == frame, "Plane CPU proof belongs to another tic")
@@ -120,7 +123,7 @@ def export(tile, study, domain, frame, model_storage, *, reference_config=None, 
     config = tile / "planes-models.json"
     save_json(config, {key: fixed_paths[name] for name, key in zip(BUS_NAMES[:2], MODEL_KEYS[:2], strict=True)}
               | {"combined_manifest": str(combined), "preflight": str(preflight), "frame": frame,
-                 "yaw_band": yaw_band, "ray_gap_max": GAP_CAP[frame]})
+                 "yaw_band": yaw_band, "ray_gap_max": gap_cap})
     return config
 
 
@@ -177,9 +180,9 @@ def prepare(args):
     domain = read(args.admission)["domain"]
     config = read(args.planes_config)
     frame = config["frame"]
-    with ray_domain(delivery, domain, frame) as yaw_band:
-        require(config["yaw_band"] == yaw_band and config["ray_gap_max"] == GAP_CAP[frame],
-                "Plane config and renderer admission domains differ")
+    gap_cap = config["ray_gap_max"]
+    with ray_domain(delivery, domain, frame, gap_cap) as yaw_band:
+        require(config["yaw_band"] == yaw_band, "Plane config and renderer admission domains differ")
         model = delivery.prepare_production(*(config[key] for key in MODEL_KEYS), prechecked=config["preflight"])
     stage = args.output / "opaque-stage"
     journal = stage / "core.verified.json"
@@ -187,7 +190,7 @@ def prepare(args):
 
     def run(_opening, _start, inputs, _task):
         require(inputs.frame == frame, "Plane tile belongs to another physical tic")
-        with (ray_domain(delivery, domain, frame),
+        with (ray_domain(delivery, domain, frame, gap_cap),
               bind_legacy_ports(inputs, domain, stage / "ticker", plane_journal=delivery.j)):
             report = delivery.produce(journal, CASE, output, model)
         _, positions = audit_publications(delivery, model.serial, model.combined, journal, output, report)

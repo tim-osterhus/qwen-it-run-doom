@@ -11,7 +11,7 @@ from unittest.mock import patch
 
 import numpy as np
 
-from runtime.build_forward_turn import ROOT, digest, require, save_json, sparse_rows
+from runtime.build_forward_turn import ROOT, camera_domain, digest, require, save_json, sparse_rows
 
 
 AXES = ("x", "y")
@@ -186,7 +186,7 @@ def build_tic(admit, stage, evaluate, linked, atan, cache, world, angles, camera
             "positions": positions, "files_sha256": {path.name: digest(path.read_bytes()) for path in sorted(output.iterdir())}}
 
 
-def build(study, output):
+def build(study, output, evidence=ROOT / "evidence"):
     renderer = study.resolve(strict=True) / "freeplay-cpu" / "renderer"
     sys.path.insert(0, str(renderer))
     import branch_admission as probe
@@ -195,7 +195,6 @@ def build(study, output):
 
     require(Path(probe.__file__).resolve().parent == renderer, "Wrong CPU renderer compiler")
     admit, stage = probe.admit, projection.stage
-    evidence = ROOT / "evidence"
     receipts = json.loads((evidence / "two-command.json").read_bytes())["frames"]
     cameras = []
     for receipt in receipts:
@@ -206,7 +205,7 @@ def build(study, output):
         require(state["epoch"] == tic and state["player"]["pitch"] == 0, f"Wrong projection camera for tic {tic}")
         cameras.append({key: state["player"][key] for key in ("x", "y", "angle", "pitch", "fixedcolormap", "viewz")}
                        | {"extralight": 0})
-    domains = [probe.tile(camera, probe.U) for camera in cameras]
+    domains = [camera_domain(probe, camera, receipt) for camera, receipt in zip(cameras, receipts, strict=True)]
     kernel = stage.slope
     slope = build_slope(kernel, domains)
     wire = slope_abi(kernel, slope)
@@ -250,5 +249,6 @@ if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--study", type=Path, required=True, help="Path to the CPU-qualified Step 4B research tree")
     parser.add_argument("--output", type=Path, required=True, help="Fresh directory for staged circuit artifacts")
+    parser.add_argument("--evidence", type=Path, default=ROOT / "evidence")
     args = parser.parse_args()
-    build(args.study, args.output)
+    build(args.study, args.output, args.evidence)

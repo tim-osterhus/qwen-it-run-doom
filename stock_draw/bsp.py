@@ -208,9 +208,10 @@ def terminal_packet(tiles, wire):
     return b"".join(packets)
 
 
-def stale_reply(dispatch, dispatcher, joined, feedback, scene, root, windows, wire, scales, packet, frame):
+def stale_reply(dispatch, dispatcher, joined, feedback, scene, root, windows, wire, scales, packet, frame,
+                control=None):
     """Clear one newly solid bit on the dispatcher reply and look for the next changed fragment."""
-    cause, column, goal = {
+    cause, column, goal = control or {
         1021: (47, 58, (1546, 55, 59)),
         1022: (20, 0, (1734, 0, 1)),
     }[frame]
@@ -240,14 +241,14 @@ def stale_reply(dispatch, dispatcher, joined, feedback, scene, root, windows, wi
         dispatch.replay(dispatcher, scene, root, windows, False, sink=sink)
     except Diverged as error:
         ordinal, changed = error.args
-        if ordinal != cause + 1 or changed != goal:
+        if ordinal != cause + 1 or changed != tuple(goal):
             raise ValueError(f"Unexpected first BSP divergence after the stale reply: {error.args}") from error
         return {"reply_fragment": cause, "reply_segment": baseline[cause - 1][0], "stale_column": column,
                 "changed_fragment": ordinal, "baseline": baseline[ordinal - 1][:3], "mutated": changed}
     raise ValueError("A stale clip reply did not change BSP traversal")
 
 
-def build_tic(state, screen, geometry, program_bytes, directory):
+def build_tic(state, screen, geometry, program_bytes, directory, *, stale_control=None):
     import frontend
     import live_clip_join as joined
     import live_dispatch as dispatch
@@ -312,7 +313,8 @@ def build_tic(state, screen, geometry, program_bytes, directory):
     frame = state["frame"]
     mutation_scene = make_scene(frontend, state, physical.basis.SOURCE, physical.basis.WAD, camera)
     packet["stale_reply_control"] = stale_reply(dispatch, dispatcher, joined, ClipFeedback(clip, joined.clips, False),
-                                                mutation_scene, root, windows, wire, geometry[0], packet, frame)
+                                                mutation_scene, root, windows, wire, geometry[0], packet, frame,
+                                                stale_control)
     for name, rows in (("dispatch", dispatch_rows), ("clip", clip_rows)):
         (directory / f"{name}.rows.json").write_bytes(rows)
     (directory / "clip-outputs.f16").write_bytes(clip_publication)

@@ -192,7 +192,7 @@ def bind_feedback(stock_dispatch, engine, dispatcher, clip):
     return dispatch, ClipFeedback()
 
 
-def qualify(cpu, frame):
+def qualify(cpu, frame, evidence=None):
     import frontend
     import live_clip_join as joined
     import numpy as np
@@ -203,9 +203,10 @@ def qualify(cpu, frame):
     from verify_evidence import pinned
     from world_ingress import physical
 
-    record, = (row for row in read(ROOT / "evidence/two-command.json")["frames"] if row["frame"] == frame)
+    evidence = ROOT / "evidence" if evidence is None else evidence
+    record, = (row for row in read(evidence / "two-command.json")["frames"] if row["frame"] == frame)
     expected, topology = read_topology(cpu / "topology", record)
-    post = pinned(ROOT / f"evidence/{frame}-post.cpu.json", record["poststate_sha256"])
+    post = pinned(evidence / f"{frame}-post.cpu.json", record["poststate_sha256"])
     state, _ = bind_state(json.loads(post), read(ROOT / "runtime/anchor/hud.widget.json"))
     (scales, _), _ = checked_geometry(cpu / "geometry", record, state)
     projection = cpu / "projection" / str(frame)
@@ -287,7 +288,7 @@ def qualify(cpu, frame):
         engine = CpuBus(Path(scratch) / "stale", False)
         traversal, feedback = bind_feedback(joined.dispatch_run, engine, dispatcher, clip)
         control = bsp.stale_reply(joined.dispatch, traversal, joined, feedback, scene(), screen["root_pc"],
-                                  windows, wire, scales, expected, frame)
+                                  windows, wire, scales, expected, frame, record.get("stale_reply_control"))
     if json.loads(json.dumps(control)) != expected["stale_reply_control"] or all_positions[0] != all_positions[1]:
         raise ValueError(f"Fused CPU replay changed the tic {frame} feedback chronology")
     return manifest | {"frame": frame, "dispatch_positions": topology["dispatcher"]["positions"],
@@ -306,6 +307,7 @@ def main():
     prove = commands.add_parser("qualify")
     prove.add_argument("cpu", type=Path)
     prove.add_argument("frame", type=int, choices=(1021, 1022))
+    prove.add_argument("--evidence", type=Path)
     write = commands.add_parser("export")
     write.add_argument("program", type=Path)
     write.add_argument("path", type=Path)
@@ -316,7 +318,7 @@ def main():
     if args.command == "qualify":
         platform.uname()
         sys.addaudithook(cpu_only)
-        result = qualify(args.cpu, args.frame)
+        result = qualify(args.cpu, args.frame, args.evidence)
     else:
         result = export(args.path, args.program.read_bytes(), original=args.original, shared=args.shared)
     print(json.dumps(result, indent=2))

@@ -18,13 +18,14 @@ from time import perf_counter, perf_counter_ns
 from types import SimpleNamespace
 from unittest.mock import patch
 
-from runtime.build_forward_turn import ROOT, require, save_json
+from runtime.build_forward_turn import ROOT, camera_domain, require, save_json
 
 
 FRAMES = (1021, 1022)
 LEAN_READY = ("projection", "scale", "clip")
 LEAN_MAX_HOLDERS = 4
 REFERENCE_TILE = "tile-1020-odysseus-qualified-reciprocal101887"
+REFERENCE_TILE_SHA256 = "ec5b84bd23c58cd4e1919d3fdf808e8fe9486f0de759e8b6013c8f01e5171a30"
 STORAGE = Path.home() / ".codex/qwenpu-step4b-evidence/model-storage"
 ARCHIVE_INPUTS = {
     "history_extension1017.py": "e1d4015ad61756aa9d9c39c65fd24d3307cc8f399989cadb9b238b716b98d6ea",
@@ -45,8 +46,12 @@ def digest(path):
 def check_archive(archive):
     for name, expected in ARCHIVE_INPUTS.items():
         require(digest(archive / name) == expected, f"Archived renderer input changed: {name}")
+    return reference_tile()
+
+
+def reference_tile():
     tile = STORAGE / REFERENCE_TILE
-    require(digest(tile / "stock-tile.json") == "ec5b84bd23c58cd4e1919d3fdf808e8fe9486f0de759e8b6013c8f01e5171a30",
+    require(digest(tile / "stock-tile.json") == REFERENCE_TILE_SHA256,
             "Archived 1020 material and model binding changed")
     return tile
 
@@ -90,7 +95,7 @@ def frame_row(path, frame):
     return row
 
 
-def geometry_plan(study, archive, cpu, frame):
+def geometry_plan(study, archive, cpu, frame, evidence=ROOT / "evidence"):
     probe = bind_sources(study, archive)
     inputs = {
         "geometry": frame_row(cpu / "geometry/build.json", frame),
@@ -99,12 +104,14 @@ def geometry_plan(study, archive, cpu, frame):
         "topology": frame_row(cpu / "topology/build.json", frame),
         "draws": frame_row(cpu / "draws/report.json", frame),
     }
-    route = frame_row(ROOT / "evidence/two-command.json", frame)
+    route = frame_row(evidence / "two-command.json", frame)
     for name, row in inputs.items():
         key = "poststate_sha256" if name == "draws" else "cpu_poststate_sha256"
-        require(row[key] == route["poststate_sha256"], f"Wrong {name} qualification for tic {frame}")
+        require(row[key] == route["poststate_sha256"] and row.get("command_hex", route["command_hex"]) == route["command_hex"],
+                f"Wrong {name} qualification for tic {frame}")
     domain = inputs["projection"]["domain"]
-    require(domain == probe.tile(inputs["geometry"]["camera"], probe.U), "CPU tile does not bind its geometry camera")
+    require(domain == camera_domain(probe, inputs["geometry"]["camera"], route),
+            "CPU tile does not bind its geometry camera")
     actor = inputs["draws"]["stages"]["world"]["actor_projection"]
     return probe, inputs, domain, actor
 
@@ -189,7 +196,7 @@ def stage_geometry(args, inputs, domain, actor, probe, reference, binding):
 
 def export_tile(args):
     start = perf_counter()
-    probe, inputs, domain, actor = geometry_plan(args.study, args.archive, args.cpu, args.frame)
+    probe, inputs, domain, actor = geometry_plan(args.study, args.archive, args.cpu, args.frame, args.evidence)
     import stock_tile
 
     reference = check_archive(args.archive)
@@ -216,6 +223,8 @@ def export_tile(args):
     stock_tile.write_tile(args.tile, admission, summary, models, actors, extended=True, planes=planes, storage=binding)
     manifest = args.tile / "stock-tile.json"
     record = read(manifest)
+    if branch := read(args.evidence / "two-command.json").get("branch"):
+        record["branch"] = branch
     record["live"] = {"frame": args.frame, "projection": str(projection), "projection_sha256": digest(projection),
                       "actor_domain": actor_domain(domain, actor, probe.admit.FINE),
                       "actor_origin_shift_units": actor["rotation_origin_shift_units"]}
@@ -708,6 +717,7 @@ def main():
     export = commands.add_parser("export")
     export.add_argument("--frame", type=int, choices=FRAMES, required=True)
     export.add_argument("--cpu", type=Path, required=True, help="Pinned CPU qualification directory")
+    export.add_argument("--evidence", type=Path, default=ROOT / "evidence")
     export.add_argument("--projection", type=Path, help="Shared physical projection manifest")
     export.add_argument("--geometry-only", action="store_true", help="Stage dispatch, wall scale, and actor models")
     export.add_argument("--tile", type=Path, required=True)

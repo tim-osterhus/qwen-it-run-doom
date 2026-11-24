@@ -28,11 +28,10 @@ def read_topology(directory, receipt):
     return json.loads(raw), record
 
 
-def build(study, output, projection, geometry):
+def build(study, output, projection, geometry, evidence=ROOT / "evidence"):
     bind_sources(study.resolve(strict=True))
     from stock_draw import bsp
 
-    evidence = ROOT / "evidence"
     hud = read(ROOT / "runtime/anchor/hud.widget.json")
     projection_rows = read(projection / "build.json")["frames"]
     route = read(evidence / "two-command.json")
@@ -57,7 +56,8 @@ def build(study, output, projection, geometry):
                 == bank_receipt["input_sha256"]["wad-program.bin"], "Topology banks disagree on the WAD program")
         directory = output / str(frame)
         directory.mkdir()
-        packet = bsp.build_tic(state, screen, banks, program, directory)
+        packet = bsp.build_tic(state, screen, banks, program, directory,
+                               stale_control=receipt.get("stale_reply_control"))
         packet["native"] = bsp.verify_native(packet, native[frame], frame)
         path = directory / PACKET
         save_json(path, packet)
@@ -82,7 +82,8 @@ if __name__ == "__main__":
     parser.add_argument("--output", type=Path, required=True)
     parser.add_argument("--projection", type=Path, required=True)
     parser.add_argument("--geometry", type=Path, required=True)
+    parser.add_argument("--evidence", type=Path, default=ROOT / "evidence")
     args = parser.parse_args()
     platform.uname()
     sys.addaudithook(cpu_only)
-    build(args.study, args.output, args.projection, args.geometry)
+    build(args.study, args.output, args.projection, args.geometry, args.evidence)

@@ -21,6 +21,11 @@ SHARED_SHA256 = "186a69dfbb33e7844249431405de505bebf6c1d1d6ae75961b355b0921b4770
 ABI_SHA256 = "d0e706d68f4de26c785fd8e669f03e4486957b95335cb989c1d6b98610504b3b"
 SCHEMA = "step4b-player-relink-plan-v1"
 FRAMES = tuple(route.CPU_PLAYER_GRAPHS)
+BACKWARD_GRAPHS = {
+    1021: "fb147f8c18bc96765fa6cf146b26e733853df18f04551e241805eabc1b9d4937",
+    1022: "51612992f3e55e85d9309f65297411edef22e6e0e7da0a5fbaab4bfb31776f0b",
+}
+BACKWARD_ANCHORS = {1021: (-250112, -267008), 1022: (-226816, -241920)}
 ABI_FIELDS = (
     "draft_count", "packed_rom_rows", "rom_seed_action", "entry_action", "entry_lanes", "actor_start_action",
     "commit_action", "movement_entry_word_order", "movement_entry_lanes", "movement_commit_action",
@@ -53,12 +58,23 @@ def load_research(study, live_directory, *, compiler=False):
     return legacy, cpu
 
 
-def check_graph(graph, frame):
-    session.require(graph["graph_sha256"] == route.CPU_PLAYER_GRAPHS[frame],
+def graph_for(frame, branch):
+    route.route_command(frame, branch)
+    return (BACKWARD_GRAPHS if branch == "backward" else route.CPU_PLAYER_GRAPHS)[frame]
+
+
+def profile(cpu, frame, branch):
+    if branch == "backward":
+        return BACKWARD_ANCHORS[frame], frame == 1022
+    return (None if frame == 1021 else cpu.TURN_ANCHORS), True
+
+
+def check_graph(graph, frame, branch="forward"):
+    session.require(graph["graph_sha256"] == graph_for(frame, branch),
                     "Compiled player graph differs from the pinned CPU graph")
 
 
-def export(legacy, cpu, frame, directory):
+def export(legacy, cpu, frame, directory, *, branch="forward"):
     directory = directory.resolve()
     shared = cpu.baseline.previous.weapon_origin.STORAGE / "language-shared.gguf"
     session.require(shared.is_file() and directory.drive.lower() == shared.drive.lower(),
@@ -66,12 +82,12 @@ def export(legacy, cpu, frame, directory):
     directory.parent.mkdir(parents=True, exist_ok=True)
     session.require(shutil.disk_usage(directory.parent).free >= 2 * 1024**3,
                     "Player split export needs two GiB of available space")
-    anchors = None if frame == 1021 else cpu.TURN_ANCHORS
+    anchors, coasting = profile(cpu, frame, branch)
     port = cpu.port
     # The compiler only inspects attention matrices when claiming unused lanes.
     with patch.object(port.stock, "matrix_rows", return_value={}):
-        program, wire, _, graph = cpu.compile_player(frame - 1, anchors)
-    check_graph(graph, frame)
+        program, wire, _, graph = cpu.compile_player(frame - 1, anchors, coasting=coasting)
+    check_graph(graph, frame, branch)
     frozen = json.loads(pinned(legacy.FROZEN_ABI, ABI_SHA256))
     wire_json = json.loads(json.dumps(wire))
     session.require(all(wire_json[key] == frozen[key] for key in ABI_FIELDS),
@@ -97,7 +113,9 @@ def export(legacy, cpu, frame, directory):
     plan |= {"schema": SCHEMA, "first_tic": frame, "last_tic": frame, "bob_clock_range": [frame - 1, frame - 1],
              "immutable_thing_ids": [port.base.COLLIDER], "runtime": route.RUNTIME,
              "runtime_revision": route.REVISION, "base_checkpoint_sha256": route.BASE_CHECKPOINT_SHA256,
-             "command_domain": [route.COMMANDS[frame - 1021]], "typed_read_decode_sha256": ABI_SHA256}
+             "command_domain": [route.route_command(frame, branch)], "typed_read_decode_sha256": ABI_SHA256}
+    if branch == "backward":
+        plan["branch"] = branch
     out = directory / "player-plan.json"
     raw = port.encode(plan)
     port.write(out, raw)
@@ -109,12 +127,13 @@ def export(legacy, cpu, frame, directory):
 
 def frame_for(legacy, player):
     frame = player.get("first_tic")
+    branch = player.get("branch", "forward")
     session.require(frame in FRAMES and player.get("last_tic") == frame and player.get("schema") == SCHEMA
-                    and player["clock"] == frame - 1 and player["graph_sha256"] == route.CPU_PLAYER_GRAPHS[frame]
+                    and player["clock"] == frame - 1 and player["graph_sha256"] == graph_for(frame, branch)
                     and player["runtime"] == route.RUNTIME and player["runtime_revision"] == route.REVISION
                     and player["base_checkpoint_sha256"] == legacy.stock.ORIGINAL_SHA == route.BASE_CHECKPOINT_SHA256
                     and legacy.stock.RUNTIME.name == "b12128-runtime"
-                    and player["command_domain"] == [route.COMMANDS[frame - 1021]]
+                    and player["command_domain"] == [route.route_command(frame, branch)]
                     and player["typed_read_decode_sha256"] == ABI_SHA256
                     and player["shards_sha256"]["language"] == SHARED_SHA256,
                     "Player plan does not admit the pinned stock command and graph")
@@ -128,6 +147,7 @@ def prepare(legacy, player_path, stock_path):
     session.require(scope.get("schema") == "step4b-interactive-plan-v1" and scope.get("frame") == frame
                     and scope.get("runtime") == route.RUNTIME and scope.get("runtime_revision") == route.REVISION
                     and scope.get("base_checkpoint_sha256") == route.BASE_CHECKPOINT_SHA256
+                    and scope.get("branch", "forward") == data["plan"].get("branch", "forward")
                     and scope.get("interactive_command_domain") == data["plan"]["command_domain"]
                     and data["pins"][str(legacy.FROZEN_ABI)] == ABI_SHA256,
                     "Stock plan does not admit the player profile and typed ABI")
@@ -232,6 +252,7 @@ def main():
     parser.add_argument("--study", type=Path, required=True)
     parser.add_argument("--live", type=Path, required=True)
     parser.add_argument("--frame", type=int, choices=FRAMES)
+    parser.add_argument("--branch", choices=("forward", "backward"), default="forward")
     parser.add_argument("--player-plan", type=Path)
     parser.add_argument("--stock-plan", type=Path)
     args = parser.parse_args()
@@ -241,7 +262,7 @@ def main():
         platform.uname()
         sys.addaudithook(block_external)
         legacy, cpu = load_research(args.study, args.live, compiler=True)
-        result = export(legacy, cpu, args.frame, args.export)
+        result = export(legacy, cpu, args.frame, args.export, branch=args.branch)
     else:
         if args.player_plan is None or args.stock_plan is None:
             parser.error("Physical player and language control require --player-plan and --stock-plan")

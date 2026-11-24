@@ -97,6 +97,20 @@ class StockSessionTest(unittest.TestCase):
             with self.assertRaisesRegex(ValueError, "outside the issued"):
                 stock.bind_worker_command(pre + b" ", data, raw, stock.digest(raw))
 
+    def test_backward_artifact_is_bound_to_the_backward_plan(self):
+        pre = Path(self.head["carry_path"]).read_bytes()
+        spec = worker_plan(self.head, 1021, "ce000000") | {"branch": "backward"}
+        data = stock.encode(spec)
+        request = {"frame": 1021, "parent": self.head["carry_sha256"], "runtime_plan_sha256": stock.digest(data),
+                   "command_offset": 4093, "command_hex": "ce000000"}
+        binding = stock.command_binding({"ticket_sha256": "a" * 64, "input": request}, stock.read(Path(self.head["carry_path"])))
+        raw = stock.encode(binding["command_artifact"])
+        self.assertEqual(stock.bind_worker_command(pre, data, raw, stock.digest(raw))["bytes"], bytes.fromhex("ce000000"))
+        self.assertEqual(binding["command"]["command"]["forwardmove"], -50)
+        sibling = stock.encode(spec | {"branch": "forward"})
+        with self.assertRaisesRegex(ValueError, "outside the issued"):
+            stock.bind_worker_command(pre, sibling, raw, stock.digest(raw))
+
     def test_cpu_plan_and_turn_on_stock_anchor_do_not_release(self):
         with TemporaryDirectory() as scratch:
             path = Path(scratch) / "stock-plan.json"

@@ -14,6 +14,7 @@ REVISION = "d7b28968306207fd176e7ff10796ccb6be607865"
 # Published by the pinned stock Bonsai run as original_checkpoint_sha256.
 BASE_CHECKPOINT_SHA256 = "d406b1e912c0d2a4c124ad10bf38a76ae662fdc4d24b176451403dc7b7f30409"
 COMMANDS = ("32000000", "00000500")
+ROUTE_COMMANDS = {"forward": COMMANDS, "backward": ("ce000000", "00000500")}
 FRAME_TARGET = {"positions": 17_000, "seconds": 90}
 FRAME_LIMITS = {"positions": 20_000, "seconds": 90}
 CPU_PLAYER_GRAPHS = {
@@ -31,6 +32,12 @@ ANCHOR_PINS = {
     COMPARISON: "3af1c1e24392f92572fc5ae6ec83030ad35d19db4dfff6e8f3e2e2d33d3a0905",
     INDEXED: "13e6a9161d595deb96503522a41d133852d356ef680ec97cb06af2085f618507",
 }
+
+
+def route_command(frame, branch="forward"):
+    if frame not in (1021, 1022) or branch not in ROUTE_COMMANDS:
+        raise ValueError("The tic or branch is outside the admitted navigation route")
+    return ROUTE_COMMANDS[branch][frame - 1021]
 
 
 def command_fields(hexword):

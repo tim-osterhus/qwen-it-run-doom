@@ -46,20 +46,22 @@ def build_tic(planes, ray, sweep, assets, angles, output, post, receipt, topolog
     old_gap = ray.MAX_GAP
     source_gaps = {(abs(height - scene.z), y) for y, _, _, height, _, _ in scene.commands if height is not None}
     beyond_old_gap = sorted(key for key in source_gaps if key[0] > old_gap)
+    gap_cap = receipt.get("ray_gap_max", GAP_CAP[tic])
+    if "ray_gap_max" not in receipt and gap_cap > old_gap:
+        require(beyond_old_gap == [(9_424_216, 34)], "Unexpected ray outside the earlier gap bound")
     arithmetic = None
     with patch.multiple(ray, YAW_LO=yaw, YAW_HI=yaw + 64):
-        if GAP_CAP[tic] > old_gap:
+        if beyond_old_gap:
             try:
                 list(ray.ray_inputs(scene))
             except AssertionError:
                 pass
             else:
                 raise ValueError("Widening control was admitted with the earlier ray bound")
-        with patch.object(ray, "MAX_GAP", GAP_CAP[tic]):
+        with patch.object(ray, "MAX_GAP", gap_cap):
             ray_circuit = ray.build(angles)
             ray_groups = list(ray.ray_inputs(scene))
-            if GAP_CAP[tic] > old_gap:
-                require(beyond_old_gap == [(9_424_216, 34)], "Unexpected ray outside the earlier gap bound")
+            if beyond_old_gap:
                 arithmetic = ray.check_arithmetic(ray_circuit, angles)
     writer = planes.build(angles, planes.mounted_flat_base(scene, assets))
     reference_factors = planes.projection_tensor(scene)
@@ -86,9 +88,9 @@ def build_tic(planes, ray, sweep, assets, angles, output, post, receipt, topolog
     writer_stage = stage(output, "writer", planes, writer, planes.abi(writer), writer_inputs, emitted)
     save_json(output / "cpu-plane-draws.json", draws)
     result = {"frame": tic, "cpu_poststate_sha256": receipt["poststate_sha256"], "yaw_band": [yaw, yaw + 64],
-              "ray_gap_max": GAP_CAP[tic], "max_observed_ray_gap": max(key[0] for key in reference_factors),
+              "ray_gap_max": gap_cap, "max_observed_ray_gap": max(key[0] for key in reference_factors),
               "ray_keys": len(reference_factors), "draws": len(draws), "cpu_rounding_orders": 2,
-              "earlier_gap_rejected": GAP_CAP[tic] > old_gap, "rays_beyond_earlier_gap": beyond_old_gap,
+              "earlier_gap_rejected": bool(beyond_old_gap), "rays_beyond_earlier_gap": beyond_old_gap,
               "widened_ray_arithmetic": arithmetic,
               "topology_sha256": topology_record["topology_sha256"], "clip_terminal_fields_sha256": clip_hash,
               "directory_and_sweep": sweep_receipt, "stages": stages | {"rays": ray_stage, "writer": writer_stage},
@@ -96,7 +98,7 @@ def build_tic(planes, ray, sweep, assets, angles, output, post, receipt, topolog
     return draws, result
 
 
-def build(study, output, topology):
+def build(study, output, topology, evidence=ROOT / "evidence"):
     plane_sources = study.resolve(strict=True).parent / "opaque3a" / "final" / "planes"
     sys.path.insert(0, str(plane_sources))
     import plane_requests as planes
@@ -107,7 +109,6 @@ def build(study, output, topology):
     sweep = PlaneSweep(plane_sources)
     angles = planes.opaque.Angles(planes.SOURCE, Counter())
     assets = Assets(planes.SOURCE, planes.WAD, planes.SUPPORT)
-    evidence = ROOT / "evidence"
     route = json.loads((evidence / "two-command.json").read_bytes())
     output.mkdir()
     results = []
@@ -139,7 +140,8 @@ if __name__ == "__main__":
     parser.add_argument("--output", type=Path, required=True)
     parser.add_argument("--topology", type=Path, required=True,
                         help="CPU topology build for the same post-tic states")
+    parser.add_argument("--evidence", type=Path, default=ROOT / "evidence")
     args = parser.parse_args()
     platform.uname()
     sys.addaudithook(cpu_only)
-    build(args.study, args.output, args.topology)
+    build(args.study, args.output, args.topology, args.evidence)

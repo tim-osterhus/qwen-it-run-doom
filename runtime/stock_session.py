@@ -16,6 +16,7 @@ from verify_evidence import canonical_draw
 
 ROOT = Path(__file__).resolve().parents[1]
 TRACE_SHA256 = "1c8b1951b6a0a4cbed20c4c420604f23c826a4a1bb4f5616ca76f17507eff98c"
+BACKWARD_TRACE_SHA256 = "0530f9b462190a95af0ce01017145dfe07ebc7e3e514cec276cbd0ab8813dbef"
 
 
 def digest(data):
@@ -99,7 +100,7 @@ def bind_worker_command(pre_bytes, plan_bytes, artifact_bytes, expected_sha):
     artifact, pre, worker = (json.loads(data) for data in (artifact_bytes, pre_bytes, plan_bytes))
     frame = pre["epoch"]
     require(frame in (1021, 1022), "Worker prestate is outside the forward and turn route")
-    command = plan.COMMANDS[frame - 1021]
+    command = plan.route_command(frame, worker.get("branch", "forward"))
     offset = 4093 + 4 * (frame - 1021)
     ticket = artifact.get("interactive_ticket_sha256")
     require(artifact.get("schema") == "step4b-interactive-command-v1"
@@ -119,10 +120,10 @@ def bind_worker_command(pre_bytes, plan_bytes, artifact_bytes, expected_sha):
             "player_plan_sha256": worker["player_plan_sha256"], "interactive_ticket_sha256": ticket}
 
 
-def next_input(head):
+def next_input(head, branch="forward"):
     frame = head["frame"] + 1
     require(frame in (1021, 1022), "Forward and turn are already accepted")
-    return frame, plan.COMMANDS[frame - 1021], 4093 + (frame - 1021) * 4
+    return frame, plan.route_command(frame, branch), 4093 + (frame - 1021) * 4
 
 
 def verified_components(spec, frame, resolve):
@@ -139,6 +140,8 @@ def verified_components(spec, frame, resolve):
         require(digest(raw) == expected, f"Worker {role} manifest differs from the plan")
         components[role] = (expected, json.loads(raw))
     player, ticker, renderer = (components[role][1] for role in ("player", "ticker", "renderer"))
+    require(all(info.get("branch", "forward") == spec.get("branch", "forward")
+                for info in (player, ticker, renderer)), "Worker components belong to another navigation branch")
     require(components["player"][0] == spec["player_plan_sha256"]
             and all(isinstance(value, str) and re.fullmatch(r"[0-9a-f]{64}", value)
                     for value in (player.get("stock_model_sha256"), ticker.get("model", {}).get("virtual_sha256"),
@@ -314,10 +317,15 @@ def verify_renderer(run, frame, proof, program_sha, fused_clip=None):
 
 
 class Route:
-    def __init__(self, journal, database, root=ROOT):
+    def __init__(self, journal, database, root=ROOT, *, branch="forward", trace=None, job_id=None):
         self.journal = journal
         self.session = journal.Session(database)
         self.root = root
+        plan.route_command(1021, branch)
+        self.branch = branch
+        self.trace = trace if trace is not None else root / "evidence/trace.native.log.gz"
+        self.trace_sha256 = TRACE_SHA256 if branch == "forward" else BACKWARD_TRACE_SHA256
+        self.job_id = job_id
 
     def open(self):
         self.session.initialize(starting_head(self.root))
@@ -325,7 +333,7 @@ class Route:
 
     def issue(self, worker_plan):
         head = self.session.head()
-        frame, command, cursor = next_input(head)
+        frame, command, cursor = next_input(head, self.branch)
         pre_bytes = Path(head["carry_path"]).read_bytes()
         require(digest(pre_bytes) == head["carry_sha256"], "The accepted carry changed on disk")
         pre = json.loads(pre_bytes)
@@ -334,7 +342,9 @@ class Route:
             pins = pre["provenance"]["source_sha256"]
             require(pins.get("frame_run") == head["stock_frame_sha256"]
                     and pins.get("renderer_indexed") == head["history"][-1][1],
-                    "The turn requires the accepted physical forward publication")
+                    f"The turn requires the accepted physical {self.branch} publication")
+            require(head.get("command_hex", plan.COMMANDS[0]) == plan.route_command(1021, self.branch),
+                    "The turn cannot consume its sibling branch's accepted state")
 
         data = worker_plan.read_bytes()
         spec = json.loads(data)
@@ -343,6 +353,7 @@ class Route:
         require(spec.get("schema") == "step4b-interactive-plan-v1"
                 and spec.get("runtime") == plan.RUNTIME and spec.get("runtime_revision") == plan.REVISION
                 and spec.get("base_checkpoint_sha256") == plan.BASE_CHECKPOINT_SHA256
+                and spec.get("branch", "forward") == self.branch
                 and spec.get("frame") == frame and spec.get("prestate_sha256") == head["carry_sha256"]
                 and spec.get("interactive_command_domain") == [command]
                 and isinstance(player_pin, str)
@@ -353,7 +364,10 @@ class Route:
                         for suffix in (f"ticker-{frame}.manifest.json", "stock-tile.json")),
                 "Worker plan does not bind the admitted stock route and its player, ticker, and renderer components")
         verified_components(spec, frame, self.journal.compare.pinned_path)
-        pending = self.session.submit(f"forward-turn-{frame}", head["carry_sha256"], command, worker_plan)
+        identifier = f"{self.branch}-turn-{frame}"
+        if self.job_id is not None:
+            identifier = f"{self.job_id}-{identifier}"
+        pending = self.session.submit(identifier, head["carry_sha256"], command, worker_plan)
         if pending["input"]["runtime_plan_sha256"] != digest(data):
             if pending["released"]:
                 self.session.fail(pending["id"], pending["attempt"])
@@ -365,7 +379,7 @@ class Route:
         status = self.session.status()
         head, pending = status["head"], status["pending"]
         require(pending is not None, "No stock command is pending")
-        frame, command, cursor = next_input(head)
+        frame, command, cursor = next_input(head, self.branch)
         pre_path = run / "pre-tic.json"
         pre_bytes = pre_path.read_bytes()
         stock_plan = run / "stock-plan.json"
@@ -397,8 +411,8 @@ class Route:
                 "Held renderer does not match the issued fused clip binding")
         verify_renderer(run, frame, proof, components["renderer"][1]["program_sha256"], fused_clip)
         verify_language(run, frame, proof)
-        trace = self.root / "evidence/trace.native.log.gz"
-        require(digest(trace.read_bytes()) == TRACE_SHA256, "The pinned PrBoom+ trace changed")
+        trace = self.trace
+        require(digest(trace.read_bytes()) == self.trace_sha256, "The pinned branch PrBoom+ trace changed")
         rows = compare.window.read_log(trace, 1020, 1022)[0][frame]
         provenance = {
             "branch_tic": frame,
@@ -413,7 +427,7 @@ class Route:
             successor = continuation.carry(pre_path, run / "post-ticker.stock.json", run / "ticker.with-hud.json",
                                            run / "render", frame=frame)
         successor["provenance"]["source_sha256"]["frame_run"] = physical["pins"]["stock_frame_sha256"]
-        comparison = native | {"stock_plan_sha256": provenance["stock_plan_sha256"], "native_trace_sha256": TRACE_SHA256}
+        comparison = native | {"stock_plan_sha256": provenance["stock_plan_sha256"], "native_trace_sha256": self.trace_sha256}
         output = output / f"{frame}-attempt-{pending['attempt']}"
         output.mkdir(exist_ok=True, parents=True)
         receipt, carry = output / "native-comparison.json", output / f"pre-tic-{frame + 1}.json"

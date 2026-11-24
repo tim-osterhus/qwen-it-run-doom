@@ -25,20 +25,22 @@ def component_paths(exports, tic):
             "renderer": directory / "renderer/stock-tile.json"}
 
 
-def pinned_manifests(paths, tic, resolve):
+def pinned_manifests(paths, tic, resolve, branch="forward"):
     pins = {path.resolve(strict=True).as_posix(): stock.digest(path.read_bytes()) for path in paths.values()}
     player = pins[paths["player"].resolve().as_posix()]
-    components = stock.verified_components({"components": pins, "player_plan_sha256": player}, tic, resolve)
+    components = stock.verified_components({"components": pins, "player_plan_sha256": player, "branch": branch}, tic, resolve)
     return pins, player, components
 
 
-def worker_plan(paths, head, resolve):
-    tic, command, _ = stock.next_input(head)
-    pins, player, components = pinned_manifests(paths, tic, resolve)
+def worker_plan(paths, head, resolve, branch="forward"):
+    tic, command, _ = stock.next_input(head, branch)
+    pins, player, components = pinned_manifests(paths, tic, resolve, branch)
     spec = {"schema": "step4b-interactive-plan-v1", "runtime": plan.RUNTIME, "runtime_revision": plan.REVISION,
             "base_checkpoint_sha256": plan.BASE_CHECKPOINT_SHA256, "frame": tic,
             "prestate_sha256": head["carry_sha256"], "interactive_command_domain": [command],
             "player_plan_sha256": player, "components": pins}
+    if branch != "forward":
+        spec["branch"] = branch
     return spec, components
 
 
@@ -74,7 +76,7 @@ def history_sources(study, archive, head, prior_run=None):
     if head["frame"] == 1021:
         stock.require(prior_run is not None
                       and stock.digest((prior_run / "frame-live.json").read_bytes()) == head["stock_frame_sha256"],
-                      "The turn requires the journaled physical forward run")
+                      "The turn requires its journaled physical predecessor")
         sources[1021] = prior_run / "render/full"
     ledger = []
     for tic, expected in head["history"]:
@@ -171,9 +173,9 @@ def parallel_projection(study, invoke, ticker_fields, player):
 
 def run_frame(route, study, archive, exports, workspace, prior_run, renderer_flags, options):
     history_head = route.session.head()
-    tic, _, _ = stock.next_input(history_head)
+    tic, _, _ = stock.next_input(history_head, route.branch)
     paths = component_paths(exports, tic)
-    spec, components = worker_plan(paths, history_head, route.journal.compare.pinned_path)
+    spec, components = worker_plan(paths, history_head, route.journal.compare.pinned_path, route.branch)
     two_load = options.projection_two_load
     if two_load is not None:
         resolved = route.journal.compare.pinned_path(two_load.as_posix(), model_storage=True)
@@ -301,7 +303,7 @@ def run_stock_frame(driver, study, archive, output, paths, prior_run, head, hist
               "stock_plan_sha256": branch["stock_plan_sha256"], "interactive_ticket_sha256": branch["interactive_ticket_sha256"],
               "meets_performance_target": performance_target(proof)}
     subprocess.run(command("player", study, archive, "--language-control", player, "--player-plan", paths["player"],
-                           "--stock-plan", spec_path), cwd=plan.ROOT, check=True, timeout=240)
+                           "--stock-plan", spec_path), cwd=plan.ROOT, check=True, timeout=240, stdout=sys.stderr)
     proof["player_language"] = stock.read(player.with_name(f"player-{tic}.language.json"))
     driver.save(output / "frame-live.json", proof)
     print(f"Tic {tic} published in {proof['wall_seconds']:.3f}s at {proof['charged_positions']} positions", flush=True)
