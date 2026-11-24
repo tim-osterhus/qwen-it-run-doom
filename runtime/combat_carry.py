@@ -278,22 +278,29 @@ def compare(study, archive, output, native_root, graph):
             "cases": cases}
 
 
-def export_shared_ticker(study, archive, carry, output):
-    """Export the common windup ticker to a CPU-verified split GGUF."""
+def export_shared_ticker(study, archive, carry, output, *, frame=CARRY_FRAMES[-1]):
+    """Export a common windup ticker to a CPU-verified split GGUF."""
     interactive_player.load_research(study, archive, compiler=True)
     closure = interactive_ticker.research(study, archive)
-    frame = CARRY_FRAMES[-1]
+    require(frame in CARRY_FRAMES, "The ticker export requires a windup frame")
     selected = None
     inputs = {}
     for label in ROUTES:
         directory = carry / label
-        prior_path = directory / f"{frame - 1}-post.cpu.json"
         pre_path = directory / f"{frame}-pre.cpu.json"
         cut_path = directory / f"{frame}-player.cpu.json"
         receipt_path = directory / f"{frame}-ticker.cpu.json"
-        basis, pre, cut, receipt = map(read, (prior_path, pre_path, cut_path, receipt_path))
-        require(pre == closure.next_state(read(directory / f"{frame - 1}-pre.cpu.json"), basis),
-                f"Tic {frame} does not carry the previous {label} basis")
+        paths = (pre_path, cut_path, receipt_path)
+        pre, cut, receipt = map(read, paths)
+        if frame == CARRY_FRAMES[0]:
+            basis, _, _ = interactive_ticker.physical_parent(
+                pre, pre_path.read_bytes(), archive / "frame-1020-integrated-reciprocal", closure)
+        else:
+            prior_path = directory / f"{frame - 1}-post.cpu.json"
+            basis = read(prior_path)
+            require(pre == closure.next_state(read(directory / f"{frame - 1}-pre.cpu.json"), basis),
+                    f"Tic {frame} does not carry the previous {label} basis")
+            paths = (prior_path, *paths)
         with ticker_program(closure, pre, basis, cut) as (program, base):
             require(program.wire["row_sha256"] == receipt["row_sha256"]
                     and len(program.circuit.rows) == receipt["ffn_rows"] <= base.STOCK.dispatch.stock.FFN,
@@ -302,7 +309,7 @@ def export_shared_ticker(study, archive, carry, output):
                 selected = program
             else:
                 require(program.wire == selected.wire, "The ticker layouts differ by attack angle")
-        inputs[label] = {path.name: digest(path.read_bytes()) for path in (prior_path, pre_path, cut_path, receipt_path)}
+        inputs[label] = {path.name: digest(path.read_bytes()) for path in paths}
 
     late = import_module("ticker_late")
     storage = late.MODEL_STORAGE.resolve(strict=True)

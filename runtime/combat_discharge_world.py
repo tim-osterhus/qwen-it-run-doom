@@ -224,8 +224,30 @@ def idle_look(world, actor, target, angles, check_sight, approx_distance):
     actor["lastlook"] = 0
 
 
-def ticker_cut(closure, pre, cut, movement_evidence, discharge_evidence):
-    """Retire the 1024 thinker chain and publish the CPU gameplay and clocks."""
+def ticker_kernels(closure, pre):
+    """Build the source kernels and the two entry routes of the thinker batch."""
+    base = closure.base
+    thinker = import_module("thinker_program")
+    clock = base.clock
+    source, _, _ = closure.source_inputs()
+    program = thinker.ThinkerProgram()
+    definitions = clock.animation_definitions(pre)
+    with patch.multiple(clock, ANIM_START=1016, ANIM_END=1024):
+        clock_program, clock_fields = clock.build(definitions, rapid_face=True)
+    parts = [("thinker", program.batch, (("thinker", thinker.STAGES, thinker.PHYSICAL_FIELDS),
+                                         ("thinker_resume", thinker.RESUME_STAGES, thinker.PHYSICAL_FIELDS)))]
+    for name, kernel, stages, fields in (
+        ("strobe", base.strobe.build(), base.strobe.STAGES, base.strobe.OUTPUT),
+        ("clock", clock_program, clock.STAGES, clock_fields),
+        ("status_rng", base.rng.build(source.rng_table), base.rng.STAGES, base.rng.OUTPUT),
+        ("status_face", base.status_face.build(), base.status_face.STAGES, base.status_face.OUTPUT),
+    ):
+        parts.append((name, kernel, ((name, stages, fields),)))
+    return program, definitions, parts
+
+
+def ticker_cut(closure, pre, cut, movement_evidence, discharge_evidence, *, kernels=None, backend=None):
+    """Retire the ordered thinker chain and publish gameplay and clocks from kernel packets."""
     base, continuation = closure.base, closure.continuation
     chase = import_module("admit_1003").chase
     thinker = import_module("thinker_program")
@@ -234,14 +256,12 @@ def ticker_cut(closure, pre, cut, movement_evidence, discharge_evidence):
     geometry = chase.read_world(cut, lumps, chase.actors_from(cut))
     ray = look.Sight(lumps, geometry)
     angles = load_angles(look.PINS)
-    program = thinker.ThinkerProgram()
-    strobe_program = base.strobe.build()
-    rng_program = base.rng.build(source.rng_table)
-    definitions = clock.animation_definitions(cut)
+    program, definitions, parts = ticker_kernels(closure, pre) if kernels is None else kernels
+    require(clock.animation_definitions(pre) == clock.animation_definitions(cut) == definitions,
+            "Ticker animations differ from the compiled source definitions")
+    ports = {name: (kernel, stages, fields) for _, kernel, routes in parts for name, stages, fields in routes}
     with patch.multiple(clock, ANIM_START=1016, ANIM_END=1024):
-        clock_program, clock_fields = clock.build(definitions, rapid_face=True)
         clock_words = clock.encode(pre, definitions) | {"health": cut["player"]["health"]}
-    face_program = base.status_face.build()
     inputs = cut["thinkers"]["1"]["state"]
     completed = thinker.CompletedPlayerThinker(pre["epoch"], pre["thinkers"]["1"]["state"]["state"],
                                                 inputs["state"], inputs["tics"], movement_evidence["movement_row_sha256"])
@@ -250,6 +270,18 @@ def ticker_cut(closure, pre, cut, movement_evidence, discharge_evidence):
         world = deepcopy(cut)
         draws = [event[1:] for event in discharge_evidence["events"] if event[0] == "FS_RAND"]
         strobe_positions = 0
+
+        def packet(name, words):
+            kernel, stages, fields = ports[name]
+            if backend is not None:
+                return backend(name, words)
+            return thinker.cpu_packet(kernel, stages, fields, words, reverse)
+
+        def values(name, words):
+            return thinker.unpack_packet(packet(name, words), len(ports[name][2]))
+
+        def thinker_packet(_kernel, stages, _fields, words, _reverse):
+            return packet("thinker" if stages == thinker.STAGES else "thinker_resume", words)
 
         def check_sight(live, actor, target):
             return sight_check(live, actor, target, ray, look.los_projection)
@@ -278,9 +310,7 @@ def ticker_cut(closure, pre, cut, movement_evidence, discharge_evidence):
                 draws.extend(packet["rng"])
             elif request.action == "T_StrobeFlash":
                 words = {key: actor[key] for key in base.strobe.STATE}
-                packet = thinker.cpu_packet(strobe_program, base.strobe.STAGES, base.strobe.OUTPUT, words, reverse)
-                values = thinker.unpack_packet(packet, len(base.strobe.OUTPUT))
-                changed = dict(zip(base.strobe.OUTPUT, values, strict=True))
+                changed = dict(zip(base.strobe.OUTPUT, values("strobe", words), strict=True))
                 require(changed == base.strobe.expected(words), "Strobe terminal differs from its source transition")
                 strobe_positions += len(base.strobe.STAGES)
                 actor.update(changed)
@@ -289,22 +319,19 @@ def ticker_cut(closure, pre, cut, movement_evidence, discharge_evidence):
                 raise thinker.UnsupportedCallback(request)
             return thinker.CallbackResult()
 
-        trace = thinker.run_thinkers(world, callback, program=program, reverse=reverse, completed_player=completed)
-        clock_result = clock_words.copy()
-        for stage, following in zip(clock.STAGES[:-1], clock.STAGES[1:], strict=True):
-            selected, clock_result = clock_program.ffn(stage, clock_result, reverse, full=True)
-            require(selected == following, "Clock route differs")
-        tail = clock.decode([clock_result.get(key, 0) for key in clock_fields], definitions)
+        with patch.object(program, "backend", thinker_packet):
+            trace = thinker.run_thinkers(world, callback, program=program, reverse=reverse, completed_player=completed)
+        tail = clock.decode(values("clock", clock_words), definitions)
         banks = base.rng.input_state(world["rng"])
         requests = [tail["face"]["rng_request"]]
-        status_rng, = base.rng.cpu(rng_program, banks, requests, reverse)
+        status_rng = base.rng.decode(values("status_rng", banks | {"requested": requests[0]}))
         require([status_rng] == base.rng.scalar(banks, requests, source.rng_table), "Status RNG terminal differs")
         bank = status_rng["effective"]
         draws.append([status_rng[key] for key in ("requested", "effective", "index")]
                      + [world["rng"]["seeds"][bank], status_rng["seed"], status_rng["value"]])
         entry = world["tail_entry"]
         face_words = base.status_face.operands(entry["status"], entry["face"], world["player"], status_rng["value"])
-        face = base.status_face.cpu(face_program, face_words, reverse)
+        face = dict(zip(base.status_face.OUTPUT, values("status_face", face_words), strict=True))
         require(face == base.status_face.reference(face_words), "Status face terminal differs")
         tail["face"].update(priority=face["priority"], last_attackdown=face["last"] - 1,
                             facecount=face["count"], faceindex=face["index"])
@@ -322,11 +349,11 @@ def ticker_cut(closure, pre, cut, movement_evidence, discharge_evidence):
             "completed_player": asdict(trace.completed_player), "discarded_slots": trace.discarded_slots,
             "rng_events": [[*draw[:3], draw[-1]] for draw in draws], "rng_journal": draws,
         }, "positions": positions, "status_face": tail["face"],
-            "ffn_rows": sum(len(circuit.rows) for circuit in (program.batch, clock_program, face_program,
-                                                              strobe_program, rng_program))}
+            "ffn_rows": sum(len(circuit.rows) for _, circuit, _ in parts)}
 
     post, report = evaluate(False)
-    require((post, report) == evaluate(True), "Ticker differs by CPU accumulation order")
+    if backend is None:
+        require((post, report) == evaluate(True), "Ticker differs by CPU accumulation order")
     report["total_positions"] = sum(report["positions"].values())
     new = {str(identity): cut["thinkers"][str(identity)] for identity in discharge_evidence["puff_ids"]}
     require(pre["thinkers"].keys().isdisjoint(new) and pre["thinkers"].keys() | new.keys() == post["thinkers"].keys(),

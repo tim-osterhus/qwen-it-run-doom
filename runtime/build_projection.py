@@ -17,6 +17,10 @@ from runtime.build_forward_turn import ROOT, camera_domain, digest, require, sav
 AXES = ("x", "y")
 TOP_BYTES = tuple(f"camera_{axis}3" for axis in AXES)
 CAMERA_FAULT = "camera_range_fault"
+# A radix-four comparison or update sums terms bounded by 7*d + 2048,
+# including the capped path's unconsumed numerator bits. With d < 2**21
+# that sum is below the 24-bit exact integer limit in either FP32 order.
+MAX_EXACT_SLOPE_DENOMINATOR = (1 << 21) - 1
 
 
 def build_slope(kernel, domains):
@@ -62,9 +66,24 @@ def camera_in_domain(camera, domain):
             "Camera escaped its admitted projection tile")
 
 
+def slope_denominator(camera, point):
+    x, y = point
+    return max(abs(x - camera["x"]), abs(y - camera["y"])) >> 8
+
+
+def require_slope_domain(domain, points):
+    denominator = max(slope_denominator({"x": x, "y": y}, point)
+                      for point, x, y in product(points, domain["x"], domain["y"]))
+    require(denominator <= MAX_EXACT_SLOPE_DENOMINATOR,
+            f"Projection denominator {denominator} exceeds the exact stock slope range")
+    return denominator
+
+
 def slope_inputs(kernel, camera, points, domain):
     camera_in_domain(camera, domain)
     require(0 < len(points) <= kernel.LANES, "Point batch outside FFN lane capacity")
+    require(all(slope_denominator(camera, point) <= MAX_EXACT_SLOPE_DENOMINATOR for point in points),
+            "Point batch exceeds the exact stock slope range")
     data = {}
     for axis in AXES:
         value = camera[axis]
@@ -119,6 +138,7 @@ def build_tic(admit, stage, evaluate, linked, atan, cache, world, angles, camera
         topology = admit.traversal.compile_topology(world, angles)
         root_pc, program = admit.compile_program(world, topology)
         points, options = admit.project_options(world, program)
+    tile_denominator = require_slope_domain(domain, points)
     require(all(len(row["options"]) == 1 for row in options.values()), "Box station is not constant in the tile")
     for row in options.values():
         if row["operation"] == admit.BOX:
@@ -179,9 +199,8 @@ def build_tic(admit, stage, evaluate, linked, atan, cache, world, angles, camera
             "camera": camera, "domain": domain, "camera_signed_top_bytes": [camera[axis] >> 24 for axis in AXES],
             "wall_points_and_box_corners": len(points), "screen_windows": len(windows),
             "legacy_denominator_max": stage.slope.MAX_DENOMINATOR,
-            "tile_denominator_max": max(max(abs(px - x), abs(py - y)) >> 8
-                                         for (px, py), x, y in product(points, domain["x"], domain["y"])),
-            "pose_denominator_max": max(max(abs(px - camera["x"]), abs(py - camera["y"])) >> 8 for px, py in points),
+            "tile_denominator_max": tile_denominator,
+            "pose_denominator_max": max(slope_denominator(camera, point) for point in points),
             "cpu_rounding_orders": 2, "corrupt_signed_byte_rejected_by_ffn": True, "outside_tile_rejected": True,
             "positions": positions, "files_sha256": {path.name: digest(path.read_bytes()) for path in sorted(output.iterdir())}}
 

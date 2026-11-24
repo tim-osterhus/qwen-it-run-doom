@@ -151,6 +151,78 @@ def prepare(graph, archive, native, diagnostic=None):
                                "cpu_evaluations": ["dense forward", "dense reverse", "sparse"]}
 
 
+def prepare_attack_fork(graph, carry):
+    """Bind device weapon decisions to the two already-carried windup worlds."""
+    from runtime import combat_attack_tic, combat_carry
+
+    wire = graph.abi()
+    cases, packets, state_pins = [], [], {}
+    frames = (*combat_carry.CARRY_FRAMES, combat_carry.DISCHARGE_FRAME)
+    anchor = launcher.read_pinned(launcher.ROOT, launcher.CARRY)
+    seal = read(carry / "comparison.json")
+    require(seal["schema"] == "doom-first-shot-carry-cpu-v1" and seal["anchor_sha256"] == sha256(anchor).hexdigest(),
+            "Weapon fork requires a sealed carry from the accepted anchor")
+    for label, trigger in combat_carry.ROUTES.items():
+        previous = initial = None
+        state_pins[label] = {}
+        branch = seal["cases"][label]
+        for frame, sealed in zip(frames, (*branch["frames"], branch["discharge"]), strict=True):
+            path = carry / label / f"{frame}-pre.cpu.json"
+            raw = path.read_bytes()
+            state = json.loads(raw)
+            pin = sha256(raw).hexdigest()
+            first = frame == frames[0]
+            require(state["epoch"] == frame == sealed["frame"] and pin == sealed["prestate_sha256"]
+                    and (not first or raw == anchor),
+                    f"Wrong {label} weapon ingress at tic {frame}")
+            command = bytes.fromhex(trigger) if first else combat_carry.COAST
+            ammo = (combat_attack_tic.INITIAL_WEAPON if first else
+                    {key: state["player"][key] for key in ("shells", "extralight")})
+            operands = weapon.carried_operands(state, command, **ammo)
+            actor = {key: operands[key] for key in ("actor_state", "actor_tics")}
+            if first:
+                initial = operands
+            else:
+                require(next_operand(initial, previous, actor) == operands,
+                        f"Weapon fields did not carry into {label} tic {frame}")
+            forward, reverse = (graph.packet(operands, reverse=order).tobytes() for order in (False, True))
+            require(forward == reverse == graph.packet(operands, full=False).tobytes(),
+                    f"Weapon CPU packet depends on evaluation order at {frame}")
+            previous = graph.decode(np.frombuffer(forward, dtype="<f2"))
+            require(previous["noise_alert"] == first and previous["discharge"] == (frame == frames[-1]),
+                    f"Unexpected device weapon request in {label} tic {frame}")
+            packet = np.zeros((graph.port.stock.GROUPS, graph.port.stock.HEAD), dtype="<f2")
+            packet[wire["request"]["group"]] = np.frombuffer(forward, dtype="<f2")
+            start = len(cases) * wire["positions"]
+            cases.append({"case": f"{label}-{frame}", "chain": label, "tic": frame, "command_hex": command.hex(),
+                          "operands": operands, "external_ticker": None if first else actor, "output": previous,
+                          "expected_f16_sha256": sha256(forward).hexdigest(), "first_position": start,
+                          "terminal_position": start + wire["positions"] - 1, "ordered_events": graph.events(previous)})
+            packets.append(packet)
+            state_pins[label][str(frame)] = pin
+    return np.stack(packets), {"abi": wire, "cases": cases, "cpu_prestate_sha256": state_pins,
+                               "scope": "Live weapon packet carry with actor inputs from the CPU-qualified ticker"}
+
+
+def compare_attack_fork(graph, proof, native_root):
+    """Open the native weapon observations only after a candidate is recorded."""
+    from runtime import combat_carry
+
+    references = {}
+    for label, folder in combat_carry.NATIVE_DIRECTORIES.items():
+        rows, trace_sha = weapon.native_rows(native_root / folder)
+        references[label] = trace_sha
+        for case in (row for row in proof["cases"] if row["chain"] == label):
+            tic = case["tic"]
+            observed = weapon.compare_native(graph, rows[tic], case["operands"], tic)
+            require(command_at(rows[tic]).hex() == case["command_hex"] and observed["output"] == case["output"]
+                    and observed["ordered_events"] == case["ordered_events"]
+                    and observed["packet_sha256"] == case["expected_f16_sha256"]
+                    == case.get("physical_f16_sha256", case["expected_f16_sha256"]),
+                    f"Native weapon or command differs for {label} tic {tic}")
+    return {"native_trace_sha256": references, "weapon_state_and_order_exact": True}
+
+
 def next_operand(base, previous, external=None):
     # During this captured windup the actor thinker contributes one tic between
     # psprite passes. The stock weapon packet owns the other carried fields.
@@ -261,24 +333,35 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--study", type=Path, required=True)
     parser.add_argument("--archive", type=Path, required=True)
-    parser.add_argument("--native", type=Path, required=True, help="Native replay of 00000001 at tic 1021")
+    native = parser.add_mutually_exclusive_group(required=True)
+    native.add_argument("--native", type=Path, help="Native replay of 00000001 at tic 1021")
+    native.add_argument("--native-fork", type=Path, help="Parent of the native attack and turn-attack captures")
+    parser.add_argument("--carry", type=Path, help="Generated two-branch carry for --native-fork")
     parser.add_argument("--diagnostic", type=Path, help="Typed imp-route anchor and external actor inputs")
     parser.add_argument("--output", type=Path, required=True)
     parser.add_argument("--physical", action="store_true")
     args = parser.parse_args()
+    if bool(args.native_fork) != bool(args.carry) or (args.native_fork and args.diagnostic):
+        parser.error("--native-fork and --carry are used together without --diagnostic")
     if not args.physical:
         sys.addaudithook(cpu_only)
     out = args.output.resolve()
     out.mkdir(parents=True, exist_ok=False)
     graph = weapon.WeaponGraph(args.study)
     diagnostic = args.diagnostic.resolve(strict=True) if args.diagnostic is not None else None
-    packets, proof = prepare(graph, args.archive.resolve(strict=True), args.native, diagnostic)
+    if args.native_fork:
+        packets, proof = prepare_attack_fork(graph, args.carry.resolve(strict=True))
+    else:
+        packets, proof = prepare(graph, args.archive.resolve(strict=True), args.native, diagnostic)
     (out / "weapon.expected.f16.bin").write_bytes(packets.tobytes())
     save_json(out / "weapon.cpu.json", proof)
     print(f"CPU qualified {len(packets)} packets at {out}", flush=True)
     if args.physical:
         report = physical(graph, packets, proof, out)
         print(f"Stock verified {len(packets)} packets at {report['positions']} positions, including matched Bonsai text")
+    if args.native_fork:
+        comparison = compare_attack_fork(graph, report if args.physical else proof, args.native_fork)
+        save_json(out / "weapon.fork-native.json", comparison)
 
 
 if __name__ == "__main__":

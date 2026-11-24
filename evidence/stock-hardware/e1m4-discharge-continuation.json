@@ -1,0 +1,262 @@
+{
+  "cases": {
+    "attack-1021": {
+      "dispatch_and_clip_wall_seconds_after_ready": 6.876168200047687,
+      "dispatcher_and_clip_ready_seconds": 5.931415300117806,
+      "isolated_measured_positions": {
+        "bsp_dispatch": 865,
+        "bsp_selector": 3,
+        "player": 302,
+        "prior_sampler": 1148,
+        "ticker": 1072,
+        "wall_clip": 1467,
+        "weapon": 4
+      },
+      "ordered_native_clip_columns": 258,
+      "poststate_sha256": "9c2821130d5356e75fb014e29f0de3ccececa66760e704b29c728331ddda671a",
+      "prior_indexed_pixels_verified": 4000,
+      "prior_indexed_sha256": "42249781c64ccafba0137eb9985e2477a21b6a31c45e013169a1ca6713609471",
+      "prior_observed_native_wall_ranges": 55,
+      "retained_clip_sha256": "888280940bbe45b1faf44292c81bcd902b10bc9d3095e353e75f0831ece932ff",
+      "ticker_wall_seconds": 3.262391399824992
+    },
+    "attack-1022": {
+      "dispatch_and_clip_wall_seconds_after_ready": 6.410957700107247,
+      "dispatcher_and_clip_ready_seconds": 3.828854599967599,
+      "isolated_measured_positions": {
+        "bsp_dispatch": 851,
+        "bsp_selector": 3,
+        "player": 302,
+        "prior_sampler": 1152,
+        "ticker": 677,
+        "wall_clip": 1338,
+        "weapon": 4
+      },
+      "ordered_native_clip_columns": 252,
+      "poststate_sha256": "cefb2f285f7665612f127c46afc6619f029075b438b782af75ec9459a6b21392",
+      "prior_indexed_pixels_verified": 4000,
+      "prior_indexed_sha256": "41a724145e12d1fab5819d675d8df64f3c54a39b629ebc078aaaed0e4b9f2651",
+      "prior_observed_native_wall_ranges": 54,
+      "retained_clip_sha256": "3775da18085734d9060de337e3cbf48b8c2d7becefcdb6739f89a1338ddde110",
+      "ticker_wall_seconds": 1.8794468000996858
+    },
+    "attack-1023": {
+      "dispatch_and_clip_wall_seconds_after_ready": 6.455120799830183,
+      "dispatcher_and_clip_ready_seconds": 4.06658610003069,
+      "isolated_measured_positions": {
+        "bsp_dispatch": 852,
+        "bsp_selector": 3,
+        "player": 302,
+        "prior_sampler": 1136,
+        "ticker": 1002,
+        "wall_clip": 1335,
+        "weapon": 4
+      },
+      "ordered_native_clip_columns": 250,
+      "poststate_sha256": "d3c6a12922bbe1375d57bfeec91634bccc59854963778be4c4874e44fd6fc4dc",
+      "prior_indexed_pixels_verified": 4000,
+      "prior_indexed_sha256": "36ffa1d8128cf30ec0aac651f53b0afbdfe369f26538f00142b7a7298a8f2962",
+      "prior_observed_native_wall_ranges": 55,
+      "retained_clip_sha256": "3f0fbfe2d1f1729011207afa9f0ec90413cb1eff8cd4e1baeae01ca72a5ac4ab",
+      "ticker_wall_seconds": 2.646106299944222
+    },
+    "attack-1024": {
+      "actor_terminal_f16_sha256": "655cb16bd83a0d7a1ef5a876a8adf414922ac3003338f3bbd63631c5bbdd8613",
+      "dispatch_and_clip_wall_seconds_after_ready": 6.431574700167403,
+      "dispatcher_and_clip_ready_seconds": 4.148337600054219,
+      "host_callbacks": {
+        "A_Chase": 7,
+        "A_Look": 13,
+        "P_ZMovement": 7
+      },
+      "isolated_measured_positions": {
+        "actor_projection": 716,
+        "bsp_dispatch": 859,
+        "bsp_selector": 3,
+        "hitscan_assisted": 1536,
+        "player": 302,
+        "prior_sampler": 1165,
+        "ticker": 399,
+        "wall_clip": 1326,
+        "weapon": 4
+      },
+      "ordered_native_clip_columns": 247,
+      "poststate_sha256": "316d0272b717502196b3310cc5de2e4f7df183456b9a93a8abed9e7509d3e9c8",
+      "prior_indexed_pixels_verified": 4000,
+      "prior_indexed_sha256": "e0cdeac87d4e25f04fcfc57815eefc0aa39a2faa9bfd0ed86a5ea1c83a839240",
+      "prior_observed_native_wall_ranges": 54,
+      "retained_clip_sha256": "af6e0cd2f46a1d38b89f0081e0c69594f85959e971a34378570468bb158b20c2",
+      "ticker_wall_seconds": 1.848301500082016,
+      "visible_actor_count": 37
+    },
+    "yaw-attack-1021": {
+      "dispatch_and_clip_wall_seconds_after_ready": 6.674363499972969,
+      "dispatcher_and_clip_ready_seconds": 4.123820600099862,
+      "isolated_measured_positions": {
+        "bsp_dispatch": 919,
+        "bsp_selector": 3,
+        "player": 302,
+        "prior_sampler": 1037,
+        "ticker": 1072,
+        "wall_clip": 1389,
+        "weapon": 4
+      },
+      "ordered_native_clip_columns": 220,
+      "poststate_sha256": "b119b5f9daf77cc6d9d196079b9b9b94fba6f5631311678066093a84763eec77",
+      "prior_indexed_pixels_verified": 4000,
+      "prior_indexed_sha256": "6804c0ac6a9e8c84d4dddac1b3ea36ba05198d96308d62277c1eab8517a0dc0e",
+      "prior_observed_native_wall_ranges": 53,
+      "retained_clip_sha256": "bcaa5b78e42b288cca854a7a458450f89bd4c6c3782a3b6d24f47ed921bea3c0",
+      "ticker_wall_seconds": 3.128620499977842
+    },
+    "yaw-attack-1022": {
+      "dispatch_and_clip_wall_seconds_after_ready": 7.032528000185266,
+      "dispatcher_and_clip_ready_seconds": 3.747044499963522,
+      "isolated_measured_positions": {
+        "bsp_dispatch": 951,
+        "bsp_selector": 3,
+        "player": 302,
+        "prior_sampler": 1075,
+        "ticker": 677,
+        "wall_clip": 1461,
+        "weapon": 4
+      },
+      "ordered_native_clip_columns": 255,
+      "poststate_sha256": "1be0c32f8e8e2a8636dd2f72222a9b0b3773bab08f28af3a723d6e04650eaf84",
+      "prior_indexed_pixels_verified": 4000,
+      "prior_indexed_sha256": "1e8e3676561fef64ec630b0f95be8625f7ded7279fb634150581e809ce0dea04",
+      "prior_observed_native_wall_ranges": 57,
+      "retained_clip_sha256": "a5a726912eca48d7d92773de75d250704d88d39360979fbaefa29cbb166b2093",
+      "ticker_wall_seconds": 1.9177788000088185
+    },
+    "yaw-attack-1023": {
+      "dispatch_and_clip_wall_seconds_after_ready": 7.526496300008148,
+      "dispatcher_and_clip_ready_seconds": 3.842453399905935,
+      "isolated_measured_positions": {
+        "bsp_dispatch": 957,
+        "bsp_selector": 3,
+        "player": 302,
+        "prior_sampler": 1122,
+        "ticker": 1002,
+        "wall_clip": 1623,
+        "weapon": 4
+      },
+      "ordered_native_clip_columns": 298,
+      "poststate_sha256": "9c500dc42cba57d7eab71bb1b4f101bb23a18a306641ce797496a89c754ccb33",
+      "prior_indexed_pixels_verified": 4000,
+      "prior_indexed_sha256": "4c64029ed42796efe84ad2730e8d7fc75ed87e49f9dc3bc068e365ce19b715b4",
+      "prior_observed_native_wall_ranges": 59,
+      "retained_clip_sha256": "e56c1f242ea0e5af06dd311882a7d5cc8026c1aba4d6386afcdfbdc23fc25bb8",
+      "ticker_wall_seconds": 2.751335899811238
+    },
+    "yaw-attack-1024": {
+      "actor_terminal_f16_sha256": "25090d3902af8074ec557f690c8cae766d00691cd8e0420bfc4e5c941fc513ed",
+      "composited_text_rebind_seconds": 54.378078600158915,
+      "composited_text_restore_sha256": "cfa470e121ab8567922d12ab54863d380bbc3ac7074b92872394793302cca44a",
+      "dispatch_and_clip_wall_seconds_after_ready": 7.184869899880141,
+      "dispatcher_and_clip_ready_seconds": 4.075652400031686,
+      "host_callbacks": {
+        "A_Chase": 7,
+        "A_Look": 13,
+        "P_XYMovement": 1,
+        "P_ZMovement": 7
+      },
+      "isolated_measured_positions": {
+        "actor_projection": 883,
+        "bsp_dispatch": 966,
+        "bsp_selector": 3,
+        "hitscan_assisted": 1296,
+        "player": 302,
+        "prior_sampler": 2206,
+        "ticker": 409,
+        "wall_clip": 1506,
+        "weapon": 4
+      },
+      "ordered_native_clip_columns": 315,
+      "poststate_sha256": "05c91dbdeed6945233e7575f6b1f6116bd107f2051c34371cfdc108d6e9c4caf",
+      "prior_indexed_pixels_verified": 4000,
+      "prior_indexed_sha256": "10a8a8b69356785f05d237869fb9e36ff95a03e43d98d34b572afc2758788d5b",
+      "prior_observed_native_wall_ranges": 58,
+      "retained_clip_sha256": "d1829c7166f33dec561ec3f418850697db33c577cbe972aecd638ce1b3bf72c4",
+      "text_successor_probe": {
+        "indexed_publication_seconds": 5.579541600000001,
+        "positions": 1165,
+        "uses_diagnostic_draw_stream": true
+      },
+      "ticker_wall_seconds": 1.8900804000440985,
+      "visible_actor_count": 56
+    }
+  },
+  "frame_target": {
+    "positions": 17000,
+    "seconds": 90
+  },
+  "frontier_counterhypothesis": {
+    "conversation_id": "c1e5ba15-beff-4adb-b82e-881be04294e0",
+    "model": "gemini-4-neon-xhigh",
+    "result_sha256": "10f96664cbb8490266b378b5f4a6acbeab05c42020c961a712939843f614de7e",
+    "stale_tag_controls": {
+      "box": {
+        "changed_fragments": false,
+        "changed_visits": false,
+        "changed_work": true,
+        "frame": "attack-1022",
+        "live": 4,
+        "pc": 1019,
+        "record": 572,
+        "stale": 0
+      },
+      "side": {
+        "changed_fragments": false,
+        "changed_visits": true,
+        "changed_work": false,
+        "frame": "attack-1022",
+        "live": 0,
+        "pc": 1023,
+        "record": 574,
+        "stale": 1
+      }
+    }
+  },
+  "gpu": "NVIDIA GeForce GTX 1080",
+  "indexed_parity_scope": "Prior physical sampler frames matched independently. This pass qualifies earlier routing and state producers.",
+  "next_route": {
+    "anchor_omits": "six queued spawn records with historic collection times",
+    "fixture": "evidence/stock-cpu/e1m4-combat-native.json",
+    "ordered_events": {
+      "1072": "door starts",
+      "1102": "crossing line 307 starts sector 33's lift",
+      "1106": "height scan collects armor after that actor's dispatch",
+      "1107": "deferred armor thinker retirement",
+      "1143": "first enemy discharge"
+    }
+  },
+  "open_producers": [
+    "ordered ray intersections and host callbacks at discharge",
+    "draw generation and live projection bank handoff",
+    "plane, texture, overlay and sampler joining under one released-frame ledger"
+  ],
+  "receipt_sha256": {
+    "actor_projection_cpu": "f6645c0622bc430d84e56c81a512f5de5bf33cc2e16640ee87aadf68ccfdfe8d",
+    "actor_projection_stock": "88ea4c8fd07d8e0eacf5d3f4c10a545a5751654bf044573c5873542f0ca6f939",
+    "bsp_and_clip": "2617e1f4cc273f8e1127d627a9155bd1d12c51d8011cd84f0ebe6573d9d2f572",
+    "bsp_causal_controls": "09e4652473c46cd90cef0ba2bd6813b46a96b74955913437d8ee55a3fdba84b6",
+    "bsp_selector": "7942b0a0dd1d7000c3b10dafa406920624415f2c993b3c928dcdbb993bbb5394",
+    "movement": "2570e882b2c67a5d5dbd4219341a7e5f2549cc37399b88141cfaa316c192588f",
+    "prior_discharge": "c87bd4d7cfadcfc72613991a32c9dcc0eaa964c21126a8d6d2abbe20c7d0ad03",
+    "slope": "14b8941e45f93720320b4a4b5c9a5c25b3ce2e29e4c0c607ad52a455c8fa20b0",
+    "terminal_carry_links": "ae004b50965672d871fb0cd3056fb6bd303e24e03a9a41060344d0ac0879888c",
+    "terminal_ticker": "48f3d3cd7b783664eec95519d89119484f082285a36c5aaf280f89b37e0f2790",
+    "ticker_to_indexed_source_render": "f55b86c32af5e96f7f7add18973d265df864966aab35f83b02b729e795ad4c8a",
+    "turned_composited_text_anchor": "836bde494ed962bc1fd47a2a490258882eaa2a603d6ab16ef82292c5c9d9c070",
+    "turned_composited_text_successor_probe": "586eda0bc325b56647f46475682331752d720faa8bbfb92f601db8eb20214afd",
+    "weapon": "f66d996dd2990483fde1d2ef27636576054405e23124de6bf2bf2af4cdb7e419",
+    "weapon_native": "6d845665c4d7a012e3fcadcd24a6f22c0f2261d3a3a64f2a7aa4a76b2fb25f43",
+    "windup_ticker": "7e63ab809b1b9360727a435dd3fce649bec654fbb362473859edd21cba2cfad5"
+  },
+  "runtime": "stock Prism b12128",
+  "runtime_revision": "d7b28968306207fd176e7ff10796ccb6be607865",
+  "schema": "qwen-it-run-doom.e1m4-discharge-continuation.v1",
+  "scope": "Separate physical role qualifications and exact cross-publication checks. Frame release to indexed publication was not measured.",
+  "whole_frame_stock_verified": false
+}

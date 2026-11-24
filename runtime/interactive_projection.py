@@ -17,7 +17,7 @@ from unittest.mock import patch
 import numpy as np
 
 from runtime.build_forward_turn import digest, require, save_json
-from runtime.build_projection import TOP_BYTES, build_slope, camera_in_domain, slope_abi, slope_inputs
+from runtime.build_projection import TOP_BYTES, build_slope, camera_in_domain, require_slope_domain, slope_abi, slope_inputs
 
 
 MANIFEST = "projection.json"
@@ -329,6 +329,7 @@ def bind(study, manifest, *, bus=None, two_load=None):
     def produce(camera, domain, directory, prefix, points, options, angles, *, prepared=None):
         require(normalize_domains((domain,))[0] in plan["domains"], "Projection camera tile is absent from the export")
         camera_in_domain(camera, domain)
+        require_slope_domain(domain, points)
         require(camera["pitch"] == 0, "Projection requires the zero-pitch viewport")
         prepared = prepared if prepared is not None else prepare(directory, angles)
         if two_load is not None:
@@ -486,6 +487,7 @@ def hold_early(study, output, tile, *, two_load=None):
     with admit.work_domain(domain):
         root, code = admit.compile_program(world, admit.traversal.compile_topology(world, angles))
         points, options = admit.project_options(world, code)
+    require_slope_domain(domain, points)
     program_sha = digest(admit.code_bytes(code))
     expected = admission["static_position_ledger"]["projection"]
     require(root == admission["program"]["root_pc"] and program_sha == tile_spec["program_sha256"]

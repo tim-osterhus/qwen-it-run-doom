@@ -86,6 +86,61 @@ def ordered_events(leaves, walls):
         raise ValueError("A BSP leaf names an invalid fragment cut")
 
 
+def replay_live(dispatch, circuit, scene, code, root, windows, controls, reverse=False, *, sink=None, full=True):
+    """Consume a live side terminal and record each dispatched branch successor."""
+    if any(controls[kind].keys() != {pc for pc, row in enumerate(code) if row[0] == op}
+           for kind, op in (("side", dispatch.bsp.SIDE), ("box", dispatch.bsp.BOX))):
+        raise ValueError("Live BSP controls have different typed PC keys")
+    trace = []
+
+    class Replay:
+        model_facts = circuit.model_facts
+
+        def ffn(self, phase, data, reverse, full):
+            if phase == "fetch":
+                self.pc = dispatch.find_pc(data)
+            if phase == "side":
+                # The legacy dispatcher's conditional jump consumes this bit.
+                data |= {"camera_base_side": controls["side"][self.pc], "camera_equal": 0, "camera_on_byte": 0}
+            following, out = circuit.ffn(phase, data, reverse, full)
+            if phase in ("side", "box_branch"):
+                kind = "side" if phase == "side" else "box"
+                _, flag, record, _, _ = code[self.pc]
+                trace.append((self.pc, kind, record, flag, controls[kind][self.pc],
+                              out.get("taken", 0), dispatch.find_pc(out)))
+            return following, out
+
+    replay = dispatch.replay(Replay(), scene, root, windows, reverse, sink=sink, full=full)
+    return *replay, trace
+
+
+def source_control_trace(scene, opcodes, code, root, unit):
+    """Walk the typed program with direct source side, projection and clipping."""
+    visits, branches = [], []
+    pc = root
+    while pc:
+        visits.append(pc)
+        op, flag, record, fall, jump = code[pc]
+        branch = False
+        if op == opcodes.LEAF:
+            scene.open_leaf(record)
+        elif op == opcodes.WALL:
+            scene.add_seg(record)
+        elif op == opcodes.BOX:
+            offset = 4 + 4 * flag
+            bbox = tuple(word * unit for word in scene.map.nodes[record][offset:offset + 4])
+            branch = scene.visible_box(bbox)
+            top, bottom, left, right = bbox
+            column = 0 if scene.x <= left else 2 if scene.x >= right else 1
+            row = 0 if scene.y >= top else 2 if scene.y <= bottom else 1
+            branches.append((pc, "box", record, flag, column + 4 * row, int(branch), jump if branch else fall))
+        elif op == opcodes.SIDE:
+            branch = int(scene.side(scene.map.nodes[record]))
+            branches.append((pc, "side", record, flag, branch, branch, jump if branch else fall))
+        pc = jump if branch else fall
+    return visits + [0], branches
+
+
 def verify_native(packet, rows, frame):
     """Match native wall emission and clip columns in their captured order."""
     from verify_evidence import one
@@ -164,24 +219,7 @@ def source_reference(frontend, scene, state, dispatch, joined, code, root, packe
     # Evaluate the immutable program against direct WAD projection, geometry and
     # mutable source clipping to check PCs as well as the visible emissions.
     threaded = Reference()
-    visits = []
-    pc = root
-    while pc:
-        visits.append(pc)
-        op, flag, record, fall, jump = code[pc]
-        branch = False
-        if op == dispatch.bsp.LEAF:
-            threaded.open_leaf(record)
-        elif op == dispatch.bsp.WALL:
-            threaded.add_seg(record)
-        elif op == dispatch.bsp.BOX:
-            offset = 4 + 4 * flag
-            bbox = tuple(word * frontend.F for word in threaded.map.nodes[record][offset:offset + 4])
-            branch = threaded.visible_box(bbox)
-        elif op == dispatch.bsp.SIDE:
-            branch = threaded.side(threaded.map.nodes[record])
-        pc = jump if branch else fall
-    visits.append(0)
+    visits, _ = source_control_trace(threaded, dispatch.bsp, code, root, frontend.F)
     if visits != packet["model_visits"] or threaded.history != full.history or threaded.leaves != full.leaves:
         raise ValueError("Stock BSP PCs differ from direct source evaluation of the WAD program")
     return {"ordered_pcs": len(visits), "ordered_leaves": len(full.leaves),
