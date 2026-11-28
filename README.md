@@ -1,23 +1,31 @@
 # qwen-it-run-doom
 
-Can a Bonsai checkpoint execute and render DOOM through stock Prism? This project ports gameplay and rendering operations into Bonsai 2 4B and compares the resulting state and indexed frames against PrBoom+.
+Can a Bonsai checkpoint execute and render DOOM through stock Prism? This project ports gameplay and rendering operations into Bonsai 2 4B and compares the resulting state and 80×50 indexed frames against PrBoom+ using Freedoom assets.
 
 ## Current result
 
-On a GTX 1080, the stock Prism b12128 demo route reached E1M4 frame 1020. That frame took 76.19 seconds and 12,669 positions. The CPU continuation then took a new forward command and a turn, carrying the updated world and RNG between them. It matched PrBoom+ on 329 thinker dispatches per tic, 14 then five RNG draws, and all 4,000 indexed pixels per frame. That continuation used a source-based draw generator and CPU evaluations of the Bonsai circuits.
+On a GTX 1080 with stock Prism b12128, the prepared E1M4 route carried game state through **149 consecutive displays, 1024–1172**. It opened a door, rode a lift, collected supplies, and defeated an imp. Every display matched PrBoom+ on all 4,000 indexed pixels and the write order at each pixel. The highest charge was 5,948 positions. The longest interval from command release to indexed publication was 82.45 seconds. The host computes geometry, generates draw descriptors, and runs some gameplay callbacks from source, including late weapon cooldown. Stock Prism performs indexed sampling. [Hardware receipts](evidence/stock-hardware/e1m4-route-opening.json) · [Route details](docs/e1m4-combat.md)
 
-![CPU qualification frames after moving forward and turning](evidence/forward-turn.png)
+Two shorter live navigation branches start at the same accepted display 1020. **Forward → Turn** and **Backward → Turn** each carry the first move's emitted state into the turn. The stock runs match the compared typed state, thinker and RNG order, and full framebuffer against PrBoom+. [Navigation receipts](evidence/stock-hardware/e1m4-navigation.json) · [Navigation guide](docs/e1m4-navigation.md)
 
-## Run the evidence check
+## Bonsai vision
 
-Python 3.10 or later is sufficient. From a checkout:
+A standalone console used a separate upstream Bonsai 2 4B vision checkpoint to read the latest accepted image and select an admitted command. The GTX 1080 run accepted **Use → Turn right → Forward** at displays 1072–1074. This door sequence offered one command per state. All three successors matched the compared state and all 4,000 pixels. Command release to indexed publication took 24.73–26.87 seconds per turn. The console waited about 86–138 seconds per turn, including vision, worker preparation, and verification.
+
+A separate GTX 1080 experiment offered the vision checkpoint two prepared actions on each turn. Gameplay used stock Prism b12128 with host BSP, wall projection, and draw scheduling. From accepted display 1114, Bonsai selected five Forward moves and 15 Waits across **20 consecutive accepted turns**. A fresh PrBoom+ replay of those commands matched the compared typed state, ordered RNG, all 4,000 pixels per frame, and the sequence of writes at each pixel through display 1134. The peak was 7,137 positions. Turns took about 121–218 seconds from the start of menu preparation to indexed publication, including the vision decision.
+
+These runs cover prepared routes and bounded action menus. Goal-dependent route divergence and autonomous combat are under investigation. The modified gameplay weights and a portable live package are pending.
+
+## Check the original CPU replay
+
+The replay verifier uses Python's standard library. Run it from a checkout.
 
 ```sh
 python verify_evidence.py
 python -m unittest discover -s tests
 ```
 
-The verifier checks the recorded state and canonical draw operands against the pinned native trace, compares per-pixel store sequences, rebuilds both framebuffers, and checks that the turn is distinguishable from the coast and stale-parent controls.
+The verifier checks the original CPU Forward → Turn replay at displays 1021–1022. It checks the recorded state and draw operands against the pinned native trace, compares per-pixel store sequences, rebuilds both framebuffers, and checks the coast and backward-turn controls. The hardware receipts linked above record separate runs. Tests that require local hardware fixtures skip when those fixtures are unavailable.
 
 ## Build the forward-then-turn draw path
 
@@ -27,10 +35,9 @@ The repo contains the CPU circuit builders, a launch-plan preflight, and a journ
 python -B -m runtime.stock_launcher
 ```
 
-See [Stock Prism build and preflight](docs/stock-forward-turn.md) for the CPU reproduction, verified draw stages, and remaining hardware work.
+See [Stock Prism build and preflight](docs/stock-forward-turn.md) for the CPU reproduction and original draw-stage qualification.
 
 - [Method, architecture, and development history](docs/method.md)
-- [Autonomous controller experiment](docs/autoplay.md)
 - [Hugging Face model card and future weights](https://huggingface.co/millrace-ai/qwen-it-run-doom)
 
 This work uses [Bonsai by Prism ML](https://huggingface.co/prism-ml/Ternary-Bonsai-2-4B-gguf), [Prism llama.cpp](https://github.com/PrismML-Eng/llama.cpp), [PrBoom+](https://github.com/coelckers/prboom-plus), and [Freedoom](https://freedoom.github.io/). The compute port builds on [Qwenputer](https://github.com/divagr18/qwenputer) and [QwenPU](https://github.com/divagr18/QwenPU). The evidence uses Freedoom assets. Instructions for obtaining and verifying required artifacts will accompany the runtime package.
