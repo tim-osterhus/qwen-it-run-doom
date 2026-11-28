@@ -1,0 +1,604 @@
+{
+  "schema": "e1m4-packet4-self-play-summary-v1",
+  "scope": "Two vision-selected E1M4 branches on stock Prism b12128, GTX 1080, Freedoom assets. Host BSP, wall projection and draw scheduling. Stock indexed sampling. Each turn offered two prepared choices.",
+  "startup_display": 1114,
+  "head_display": 1160,
+  "fork": {
+    "display": 1140,
+    "choices": {
+      "supplies": "fire",
+      "observe": "wait"
+    },
+    "same_live_parent": true,
+    "shared_prefix_turns": 25,
+    "shared_prefix_displays": [
+      1115,
+      1139
+    ]
+  },
+  "budget": {
+    "positions": 20000,
+    "seconds": 180
+  },
+  "audit_sha256": "6ab74cbc8a31af038bcae22a199d4ffc8017db711b18a28da3ffd867e1bdbc3f",
+  "comparison": {
+    "reference": "Fresh PrBoom+ replay of each sealed command log",
+    "checks": [
+      "typed state",
+      "ordered RNG",
+      "all 4000 indexed pixels",
+      "per-address write history"
+    ],
+    "global_cross_address_store_order": "not claimed"
+  },
+  "branches": [
+    {
+      "id": "supplies",
+      "goal": "Explore the lower corridor. Move on when the path is clear, collect any useful supplies you pass, and engage a threat when you have a clear aim.",
+      "fork_choice": "fire",
+      "fork_command_hex": "00000001",
+      "native_exact_turns": 46,
+      "post_fork_turns": 20,
+      "seal_sha256": "51da05d36b2c5e77ae4efd61b9ddb0269a70d93380ac9467f52f9fc6fe243578",
+      "native_comparison_sha256": "e9c719b5b6df09bf421b063eafa81d79467f117738dead8fe8f377b050c56073",
+      "fresh_native_trace_sha256": "7f28888fd121a187a9cbe1038e4254c9c59a567d0f25752ce2620b9f72f88320",
+      "post_fork": [
+        {
+          "display": 1141,
+          "offered": [
+            "fire",
+            "aim-right"
+          ],
+          "choice": "aim-right",
+          "command_hex": "0000ff00",
+          "positions": 4091,
+          "selected_prep_to_indexed_seconds": 137.2,
+          "observation_to_indexed_seconds": 208.77,
+          "indexed_sha256": "a81c1b0c0ffa8b1260206f51ea508509c5a6f62704f20c421755c3d8a1443af0"
+        },
+        {
+          "display": 1142,
+          "offered": [
+            "fire",
+            "aim-left"
+          ],
+          "choice": "aim-left",
+          "command_hex": "00000100",
+          "positions": 3630,
+          "selected_prep_to_indexed_seconds": 159.59,
+          "observation_to_indexed_seconds": 225.46,
+          "indexed_sha256": "2bc37d091b96ea2a03703a5efc876759d20af6dbedf997e74bb3c4f05920d0b9"
+        },
+        {
+          "display": 1143,
+          "offered": [
+            "fire",
+            "aim-right"
+          ],
+          "choice": "aim-right",
+          "command_hex": "0000ff00",
+          "positions": 5734,
+          "selected_prep_to_indexed_seconds": 153.3,
+          "observation_to_indexed_seconds": 265.11,
+          "indexed_sha256": "038ca12bcafbf8bf4456e1d0d8484edf7b3484a08021062815b8243bca091c2e"
+        },
+        {
+          "display": 1144,
+          "offered": [
+            "fire",
+            "aim-left"
+          ],
+          "choice": "aim-left",
+          "command_hex": "00000100",
+          "positions": 6875,
+          "selected_prep_to_indexed_seconds": 122.53,
+          "observation_to_indexed_seconds": null,
+          "indexed_sha256": "ece11c96347488c69b64908497c0341ce5cca0e38143c88dc38be01d23b9131c"
+        },
+        {
+          "display": 1145,
+          "offered": [
+            "turn-around",
+            "aim-left"
+          ],
+          "choice": "aim-left",
+          "command_hex": "00000100",
+          "positions": 4296,
+          "selected_prep_to_indexed_seconds": 159.36,
+          "observation_to_indexed_seconds": 261.41,
+          "indexed_sha256": "e4e0864b1167b9c2a69ecc297db6b44b2c590ecaddbc5bce1df3d4cbad198fff"
+        },
+        {
+          "display": 1146,
+          "offered": [
+            "turn-around",
+            "aim-right"
+          ],
+          "choice": "aim-right",
+          "command_hex": "0000ff00",
+          "positions": 4307,
+          "selected_prep_to_indexed_seconds": 138.03,
+          "observation_to_indexed_seconds": 318.73,
+          "indexed_sha256": "81e6e7d9377f3ab27f940765f5c4cf9ff0983fae40310d220e2948a3b775d0e5"
+        },
+        {
+          "display": 1147,
+          "offered": [
+            "turn-around",
+            "aim-left"
+          ],
+          "choice": "aim-left",
+          "command_hex": "00000100",
+          "positions": 4707,
+          "selected_prep_to_indexed_seconds": 140.38,
+          "observation_to_indexed_seconds": 275.68,
+          "indexed_sha256": "e691f79277b414448debef475d9c0d25eadfa03fa38b3feea48d88c0e0206dab"
+        },
+        {
+          "display": 1148,
+          "offered": [
+            "turn-around",
+            "aim-right"
+          ],
+          "choice": "aim-right",
+          "command_hex": "0000ff00",
+          "positions": 4459,
+          "selected_prep_to_indexed_seconds": 144.05,
+          "observation_to_indexed_seconds": 305.49,
+          "indexed_sha256": "7eb9747e515a342475f61e3b4b9b39865daa5c7890aaad40435ff6865b1b2f59"
+        },
+        {
+          "display": 1149,
+          "offered": [
+            "turn-around",
+            "aim-left"
+          ],
+          "choice": "aim-left",
+          "command_hex": "00000100",
+          "positions": 4407,
+          "selected_prep_to_indexed_seconds": 125.7,
+          "observation_to_indexed_seconds": 258.3,
+          "indexed_sha256": "b06d6a7cfa6967a31730580af6d2ec4b151a44112c87a0fc144756267ff785e2"
+        },
+        {
+          "display": 1150,
+          "offered": [
+            "turn-around",
+            "aim-right"
+          ],
+          "choice": "aim-right",
+          "command_hex": "0000ff00",
+          "positions": 4547,
+          "selected_prep_to_indexed_seconds": 151.03,
+          "observation_to_indexed_seconds": 317.23,
+          "indexed_sha256": "87f926c3502569306b0ca40f0b94f9595378cfba8af13a6625a0e6f7cd262afd"
+        },
+        {
+          "display": 1151,
+          "offered": [
+            "turn-around",
+            "aim-left"
+          ],
+          "choice": "aim-left",
+          "command_hex": "00000100",
+          "positions": 4642,
+          "selected_prep_to_indexed_seconds": 138.0,
+          "observation_to_indexed_seconds": 270.5,
+          "indexed_sha256": "6fd1e017ff279b27dc4deb5aac9a46e468c3faadc85ce8da0e3c73b6f74eb58e"
+        },
+        {
+          "display": 1152,
+          "offered": [
+            "turn-around",
+            "aim-right"
+          ],
+          "choice": "aim-right",
+          "command_hex": "0000ff00",
+          "positions": 4624,
+          "selected_prep_to_indexed_seconds": 141.34,
+          "observation_to_indexed_seconds": 303.64,
+          "indexed_sha256": "4a84e6729e699f5e83d3c0beb82405031e4cf7db73dfb90f07f2241153966634"
+        },
+        {
+          "display": 1153,
+          "offered": [
+            "wait",
+            "aim-right"
+          ],
+          "choice": "aim-right",
+          "command_hex": "0000ff00",
+          "positions": 4557,
+          "selected_prep_to_indexed_seconds": 136.5,
+          "observation_to_indexed_seconds": 235.18,
+          "indexed_sha256": "ca522e03c1e53a6f210283708c081c8cc296836b3bdcbb55f128739fdc7fc69a"
+        },
+        {
+          "display": 1154,
+          "offered": [
+            "wait",
+            "aim-left"
+          ],
+          "choice": "aim-left",
+          "command_hex": "00000100",
+          "positions": 4293,
+          "selected_prep_to_indexed_seconds": 140.13,
+          "observation_to_indexed_seconds": 215.71,
+          "indexed_sha256": "4ec8056fbc9902271831d5d3f4e4b1a67772649f66e5ad95b33027e3c9aee3d8"
+        },
+        {
+          "display": 1155,
+          "offered": [
+            "wait",
+            "aim-right"
+          ],
+          "choice": "aim-right",
+          "command_hex": "0000ff00",
+          "positions": 4307,
+          "selected_prep_to_indexed_seconds": 105.03,
+          "observation_to_indexed_seconds": 173.61,
+          "indexed_sha256": "7aa7528e56be0ceffd044615a2c358977535b9e3e69698bef7b668c93936d044"
+        },
+        {
+          "display": 1156,
+          "offered": [
+            "wait",
+            "aim-left"
+          ],
+          "choice": "aim-left",
+          "command_hex": "00000100",
+          "positions": 4663,
+          "selected_prep_to_indexed_seconds": 106.99,
+          "observation_to_indexed_seconds": 180.93,
+          "indexed_sha256": "bed12260b17617b7ab71c4fd3d92e1297286acad085f8fa0abf134e3c4c77979"
+        },
+        {
+          "display": 1157,
+          "offered": [
+            "wait",
+            "aim-right"
+          ],
+          "choice": "aim-right",
+          "command_hex": "0000ff00",
+          "positions": 4687,
+          "selected_prep_to_indexed_seconds": 110.95,
+          "observation_to_indexed_seconds": 184.82,
+          "indexed_sha256": "21082a0e9a56372558bfd7c252c1e939e4a48426d8bc2e4e41c334923006d872"
+        },
+        {
+          "display": 1158,
+          "offered": [
+            "wait",
+            "aim-left"
+          ],
+          "choice": "aim-left",
+          "command_hex": "00000100",
+          "positions": 4210,
+          "selected_prep_to_indexed_seconds": 105.01,
+          "observation_to_indexed_seconds": 173.31,
+          "indexed_sha256": "8f9119e0260fea02bc6e4f4e0207250098bad46b9c93a6b4ce18a02f7f5a8796"
+        },
+        {
+          "display": 1159,
+          "offered": [
+            "wait",
+            "aim-right"
+          ],
+          "choice": "aim-right",
+          "command_hex": "0000ff00",
+          "positions": 4556,
+          "selected_prep_to_indexed_seconds": 105.94,
+          "observation_to_indexed_seconds": 177.39,
+          "indexed_sha256": "21082a0e9a56372558bfd7c252c1e939e4a48426d8bc2e4e41c334923006d872"
+        },
+        {
+          "display": 1160,
+          "offered": [
+            "wait",
+            "aim-left"
+          ],
+          "choice": "aim-left",
+          "command_hex": "00000100",
+          "positions": 3398,
+          "selected_prep_to_indexed_seconds": 90.35,
+          "observation_to_indexed_seconds": 160.51,
+          "indexed_sha256": "f1dab0d7add1fc4256f01ac70ab75411c4f45765cd9bf9da5ad47635cc3805b9"
+        }
+      ]
+    },
+    {
+      "id": "observe",
+      "goal": "Use the moving lift to reach the lower area. Take time to observe the opening before stepping off, then explore and respond to threats you actually see.",
+      "fork_choice": "wait",
+      "fork_command_hex": "00000000",
+      "native_exact_turns": 46,
+      "post_fork_turns": 20,
+      "seal_sha256": "c1fac5cb308e34b4a1c765999803dc09a64905dae4affd078931dcc965a2f70e",
+      "native_comparison_sha256": "76e756131c24bc1defd90da50228aae5340eeb23d69601c3d6e651bfc6dca7b8",
+      "fresh_native_trace_sha256": "6e0bd2c870173f0c89ad5116d1125f80ac8ce1644b45ad1053138257ec611e9c",
+      "post_fork": [
+        {
+          "display": 1141,
+          "offered": [
+            "fire",
+            "wait"
+          ],
+          "choice": "wait",
+          "command_hex": "00000000",
+          "positions": 4037,
+          "selected_prep_to_indexed_seconds": 117.58,
+          "observation_to_indexed_seconds": 175.57,
+          "indexed_sha256": "f325f336f23abd757e3a8567bb0e04d917fbef172739997c38fb144907cca0be"
+        },
+        {
+          "display": 1142,
+          "offered": [
+            "fire",
+            "wait"
+          ],
+          "choice": "wait",
+          "command_hex": "00000000",
+          "positions": 3630,
+          "selected_prep_to_indexed_seconds": 120.53,
+          "observation_to_indexed_seconds": 172.78,
+          "indexed_sha256": "2bc37d091b96ea2a03703a5efc876759d20af6dbedf997e74bb3c4f05920d0b9"
+        },
+        {
+          "display": 1143,
+          "offered": [
+            "fire",
+            "wait"
+          ],
+          "choice": "fire",
+          "command_hex": "00000001",
+          "positions": 3739,
+          "selected_prep_to_indexed_seconds": 160.15,
+          "observation_to_indexed_seconds": 181.25,
+          "indexed_sha256": "c7f82f7d7e1f3d8e2d47edabe9fe0416d6d79ee9c6a400462e0ce4c44ecb2ed9"
+        },
+        {
+          "display": 1144,
+          "offered": [
+            "fire",
+            "aim-right"
+          ],
+          "choice": "aim-right",
+          "command_hex": "0000ff00",
+          "positions": 6646,
+          "selected_prep_to_indexed_seconds": 176.32,
+          "observation_to_indexed_seconds": 355.42,
+          "indexed_sha256": "561a3cc21ce9e28eadc7edbec8d01d3334d95f7dec81da09834de1ca0e0e9dbf"
+        },
+        {
+          "display": 1145,
+          "offered": [
+            "turn-right",
+            "turn-left"
+          ],
+          "choice": "turn-right",
+          "command_hex": "0000c000",
+          "positions": 3358,
+          "selected_prep_to_indexed_seconds": 89.8,
+          "observation_to_indexed_seconds": null,
+          "indexed_sha256": "3d7c619aefbf148192c1c97c29b4f6469f761099a9109f40e039dff685ebbf2c"
+        },
+        {
+          "display": 1146,
+          "offered": [
+            "turn-left",
+            "aim-south-offset"
+          ],
+          "choice": "aim-south-offset",
+          "command_hex": "00004100",
+          "positions": 6262,
+          "selected_prep_to_indexed_seconds": 151.21,
+          "observation_to_indexed_seconds": null,
+          "indexed_sha256": "812e2ea14bd4e5335144caa967576738d9503f7b8f6ed9cd9845d68747d81894"
+        },
+        {
+          "display": 1147,
+          "offered": [
+            "turn-around",
+            "aim-left"
+          ],
+          "choice": "aim-left",
+          "command_hex": "00000100",
+          "positions": 4744,
+          "selected_prep_to_indexed_seconds": 122.24,
+          "observation_to_indexed_seconds": 233.1,
+          "indexed_sha256": "1ff8def557494dbda089607245d639f9c178ee33e425daa0bcda19de8a8d2309"
+        },
+        {
+          "display": 1148,
+          "offered": [
+            "turn-around",
+            "aim-right"
+          ],
+          "choice": "aim-right",
+          "command_hex": "0000ff00",
+          "positions": 4388,
+          "selected_prep_to_indexed_seconds": 144.38,
+          "observation_to_indexed_seconds": 307.31,
+          "indexed_sha256": "9ddf1b8323b0edb54afac73ebb571e7ac8ec9e8d4bfdf11cd5efbd0065edd565"
+        },
+        {
+          "display": 1149,
+          "offered": [
+            "turn-around",
+            "aim-left"
+          ],
+          "choice": "aim-left",
+          "command_hex": "00000100",
+          "positions": 4628,
+          "selected_prep_to_indexed_seconds": 141.84,
+          "observation_to_indexed_seconds": 273.16,
+          "indexed_sha256": "841337599ae71769668b98d1f317cf857e876f95053690bf2a06c7f9da22927d"
+        },
+        {
+          "display": 1150,
+          "offered": [
+            "turn-around",
+            "aim-right"
+          ],
+          "choice": "aim-right",
+          "command_hex": "0000ff00",
+          "positions": 4763,
+          "selected_prep_to_indexed_seconds": 150.93,
+          "observation_to_indexed_seconds": 316.98,
+          "indexed_sha256": "3b5cd71c8322c685b206b1b1974cf55f4915526f98997c5e5a0c6e7f7d63e605"
+        },
+        {
+          "display": 1151,
+          "offered": [
+            "turn-around",
+            "aim-left"
+          ],
+          "choice": "aim-left",
+          "command_hex": "00000100",
+          "positions": 4834,
+          "selected_prep_to_indexed_seconds": 168.58,
+          "observation_to_indexed_seconds": 322.38,
+          "indexed_sha256": "8c9be825c1a40694c19672b428c8f0ba77e7435caff28067bd145bb7ffd173db"
+        },
+        {
+          "display": 1152,
+          "offered": [
+            "turn-around",
+            "aim-right"
+          ],
+          "choice": "aim-right",
+          "command_hex": "0000ff00",
+          "positions": 4713,
+          "selected_prep_to_indexed_seconds": 145.27,
+          "observation_to_indexed_seconds": 309.37,
+          "indexed_sha256": "f72ed32810671ad35a04bc726483e2a311d6d589fbf7167d780db24cd5e6536c"
+        },
+        {
+          "display": 1153,
+          "offered": [
+            "turn-around",
+            "aim-left"
+          ],
+          "choice": "aim-left",
+          "command_hex": "00000100",
+          "positions": 4827,
+          "selected_prep_to_indexed_seconds": 137.27,
+          "observation_to_indexed_seconds": 273.32,
+          "indexed_sha256": "5397d2f867cf371a49c7cc5fa96cc8fb56eac779889d0797cc482a10c18064e3"
+        },
+        {
+          "display": 1154,
+          "offered": [
+            "turn-around",
+            "aim-right"
+          ],
+          "choice": "aim-right",
+          "command_hex": "0000ff00",
+          "positions": 4461,
+          "selected_prep_to_indexed_seconds": 138.19,
+          "observation_to_indexed_seconds": 295.23,
+          "indexed_sha256": "9ebbe0cc7b7eb83d0a0bb6acfd19fa247b40f556e31b2da449524ccc6e60da9e"
+        },
+        {
+          "display": 1155,
+          "offered": [
+            "turn-around",
+            "aim-left"
+          ],
+          "choice": "aim-left",
+          "command_hex": "00000100",
+          "positions": 4551,
+          "selected_prep_to_indexed_seconds": 146.4,
+          "observation_to_indexed_seconds": 276.1,
+          "indexed_sha256": "7d185071fd517d6269a8bcce1dcbb82cce320ece4701a27e220a51f620c1a03e"
+        },
+        {
+          "display": 1156,
+          "offered": [
+            "turn-around",
+            "aim-right"
+          ],
+          "choice": "aim-right",
+          "command_hex": "0000ff00",
+          "positions": 4715,
+          "selected_prep_to_indexed_seconds": 132.85,
+          "observation_to_indexed_seconds": 289.27,
+          "indexed_sha256": "714e00cbf130e2fb98739992b0f18d581536a8025c7182165efc2036425ea85a"
+        },
+        {
+          "display": 1157,
+          "offered": [
+            "turn-around",
+            "aim-left"
+          ],
+          "choice": "aim-left",
+          "command_hex": "00000100",
+          "positions": 4781,
+          "selected_prep_to_indexed_seconds": 142.45,
+          "observation_to_indexed_seconds": 272.99,
+          "indexed_sha256": "f493a38c77584fa72a560be45e352d01124b4a9a39fef7829de058eba0c245d0"
+        },
+        {
+          "display": 1158,
+          "offered": [
+            "turn-around",
+            "aim-right"
+          ],
+          "choice": "aim-right",
+          "command_hex": "0000ff00",
+          "positions": 3348,
+          "selected_prep_to_indexed_seconds": 96.79,
+          "observation_to_indexed_seconds": 193.54,
+          "indexed_sha256": "b3493d708e9c1d074d5b0521add50e0c6fba8761cd281bc17c92814a3f726d6d"
+        },
+        {
+          "display": 1159,
+          "offered": [
+            "turn-around",
+            "aim-left"
+          ],
+          "choice": "aim-left",
+          "command_hex": "00000100",
+          "positions": 3507,
+          "selected_prep_to_indexed_seconds": 91.35,
+          "observation_to_indexed_seconds": 213.43,
+          "indexed_sha256": "6c4eb6f975627cf675aedf876db7a672b9777035f582cb3a110ceeb60646fe6c"
+        },
+        {
+          "display": 1160,
+          "offered": [
+            "turn-around",
+            "aim-right"
+          ],
+          "choice": "aim-right",
+          "command_hex": "0000ff00",
+          "positions": 3520,
+          "selected_prep_to_indexed_seconds": 94.26,
+          "observation_to_indexed_seconds": 247.99,
+          "indexed_sha256": "5655df24aeea9c8ee30019350869fbcc033843ad5a43835ebd45b9b9c62dbd91"
+        }
+      ]
+    }
+  ],
+  "head_display_differing_pixels": 2372,
+  "supplies_discharge": {
+    "selected_display": 1140,
+    "display": 1143,
+    "pellet_hits": 7,
+    "target_health_before": 60,
+    "target_health_after": -5
+  },
+  "post_fork_metrics": {
+    "accepted_moves": 40,
+    "peak_positions": 6875,
+    "longest_selected_prep_to_indexed_seconds": 176.32,
+    "continuously_timed_observation_to_indexed": {
+      "samples": 37,
+      "peak_seconds": 355.4
+    }
+  },
+  "open": [
+    "Open-ended entry-to-exit play",
+    "Broader input, camera and weapon coverage",
+    "Full-loop throughput"
+  ]
+}
