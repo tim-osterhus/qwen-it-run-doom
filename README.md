@@ -1,8 +1,18 @@
 # qwen-it-run-doom
 
-Can a Bonsai checkpoint execute and render DOOM through stock Prism? This project ports gameplay and rendering operations into Bonsai 2 4B and compares the resulting state and 80×50 indexed frames against PrBoom+ using Freedoom assets.
+Can a Bonsai checkpoint execute and render parts of DOOM through stock Prism? Modified Bonsai 2 4B workers execute gameplay operations and sample 80×50 indexed frames. A separate upstream vision checkpoint chooses from host-defined controls. The host computes map geometry and projection, schedules draws, runs some gameplay callbacks, and coordinates the workers. PrBoom+ with Freedoom assets provides the comparison.
 
 ## Current result
+
+Two vision-directed routes started at the normal Freedoom E1M4 spawn on a Colab NVIDIA L4 with stock Prism b12128. Route A reached tic **764** after **224 accepted vision choices**. Route B reached tic **479** after **135**, opening and reversing a door and later reaching sectors 18 and 19. Each choice offered 8–11 controls and published one frame, sometimes after holding a command for several tics. Independent PrBoom+ replay matched the compared typed state and ordered RNG on all **1,241 simulated tics** and all 4,000 indexed pixels and per-address write sequences on each of the **359 publications** after spawn. Both routes ended before intermission. Full entry-to-exit free play remains unverified. [Colab results](docs/e1m4-colab.md)
+
+## Weights and opening replay
+
+The Hugging Face release contains the startup ticker, opening turn ticker, indexed sampler, and their shared language GGUF. The Linux fixture runs the normal spawn and a separate vision-selected turn from the saved spawn frame using pinned packets and stock Prism b12128. The historical L4 run offered Turn Left and Turn Right, chose **Turn Right**, and matched the PrBoom+ successor. [Replay instructions](https://huggingface.co/millrace-ai/qwen-it-run-doom/blob/main/repro/README.md) · [Fixture and dependency manifest](https://huggingface.co/millrace-ai/qwen-it-run-doom/blob/main/repro/manifest.json)
+
+The release also includes 17 additional ticker and helper primaries from the accepted Colab routes. The runnable fixture covers the opening; reproducing the extended campaign requires its host tooling and command tapes. [Route-worker inventory](https://huggingface.co/millrace-ai/qwen-it-run-doom/blob/main/repro/route-workers.json)
+
+## Earlier GTX 1080 results
 
 On a GTX 1080 with stock Prism b12128, the prepared E1M4 route carried game state through **149 consecutive displays, 1024–1172**. It opened a door, rode a lift, collected supplies, and defeated an imp. Every display matched PrBoom+ on all 4,000 indexed pixels and the write order at each pixel. The highest charge was 5,948 positions. The longest interval from command release to indexed publication was 82.45 seconds. The host computes geometry, generates draw descriptors, and runs some gameplay callbacks from source, including late weapon cooldown. Stock Prism performs indexed sampling. [Hardware receipts](evidence/stock-hardware/e1m4-route-opening.json) · [Route details](docs/e1m4-combat.md)
 
@@ -20,7 +30,7 @@ A fresh PrBoom+ replay of each sealed command log matched all 46 turns of both b
 
 Across the 40 accepted post-fork moves, the highest stock frame charge was 6,875 positions. The longest interval from selected-move preparation to indexed publication was 176.32 seconds. The 37 post-fork turns with continuous timing records took up to 355.4 seconds from observation through menu preparation and the vision decision to indexed publication. [Packet 4 summary](evidence/stock-hardware/e1m4-packet4-self-play.json)
 
-These runs cover prepared routes and bounded action menus. Open-ended entry-to-exit play, broader input, camera, and weapon coverage, and full-loop throughput remain open. A portable gameplay release needs the split GGUFs or their exporters, the shared language shard, the host runner, and a compatible starting snapshot. The release package is pending.
+The tested controls and weapon states cover part of the game. Broader input, camera, and weapon coverage and full-loop throughput remain open.
 
 ## Check the original CPU replay
 
@@ -44,6 +54,8 @@ python -B -m runtime.stock_launcher
 See [Stock Prism build and preflight](docs/stock-forward-turn.md) for the CPU reproduction and original draw-stage qualification.
 
 - [Method, architecture, and development history](docs/method.md)
-- [Hugging Face model card and future weights](https://huggingface.co/millrace-ai/qwen-it-run-doom)
+- [Hugging Face model card and weights](https://huggingface.co/millrace-ai/qwen-it-run-doom)
 
-This work uses [Bonsai by Prism ML](https://huggingface.co/prism-ml/Ternary-Bonsai-2-4B-gguf), [Prism llama.cpp](https://github.com/PrismML-Eng/llama.cpp), [PrBoom+](https://github.com/coelckers/prboom-plus), and [Freedoom](https://freedoom.github.io/). The compute port builds on [Qwenputer](https://github.com/divagr18/qwenputer) and [QwenPU](https://github.com/divagr18/QwenPU). The evidence uses Freedoom assets. Instructions for obtaining and verifying required artifacts will accompany the runtime package.
+This work uses [Bonsai by Prism ML](https://huggingface.co/prism-ml/Ternary-Bonsai-2-4B-gguf), [Prism llama.cpp](https://github.com/PrismML-Eng/llama.cpp), [PrBoom+](https://github.com/coelckers/prboom-plus), and [Freedoom](https://freedoom.github.io/). The compute port builds on [Qwenputer](https://github.com/divagr18/qwenputer) and [QwenPU](https://github.com/divagr18/QwenPU). The evidence uses Freedoom assets.
+
+The project's original source has no separate license grant. The notices list the terms for the third-party components. [Third-party notices](THIRD_PARTY_NOTICES.md)

@@ -1,0 +1,114 @@
+{
+  "scope": "Summary of sealed normal-spawn E1M4 route audits and bounded policy comparisons",
+  "runtime": "Prism b12128",
+  "hardware": "Colab NVIDIA L4",
+  "reference": "PrBoom+ with Freedoom assets",
+  "spawn_tic": 1,
+  "spawn_indexed_sha256": "8e397d8f45cdcb7b9ac404d7b5eeea0dca7b0f577faf7b092746b26cb7b8a776",
+  "spawn_audit_sha256": "475c5c389baff880065139e194e91bfec7ac959a517e0e466696302abfbae5d5",
+  "opening_choice_on_l4": {
+    "tic": 2,
+    "offered": ["turn_left", "turn_right"],
+    "selected": "turn_right",
+    "charged_positions": 1291,
+    "native_thinkers_exact": 334,
+    "native_pixels_exact": 4000,
+    "native_writes_exact": 4053,
+    "audit_sha256": "dc5c59bd3ae295e784f8c7a97ea052a8fb0aa5bbfe59b9e14092ada31ede379e"
+  },
+  "indexed_pixels_per_publication": 4000,
+  "checks": {
+    "each_accepted_tic": ["compared typed world state", "ordered thinker dispatch", "ordered RNG"],
+    "each_publication": ["indexed pixels", "ordered writes at each pixel address"]
+  },
+  "publication_limits": {
+    "positions": 20000,
+    "seconds": 180,
+    "timing_boundary": "Accepted action only, from before the chooser call through host acceptance including every tic in a hold"
+  },
+  "route_totals_after_spawn": {
+    "simulated_tics": 1241,
+    "published_frames": 359
+  },
+  "production_menu": {
+    "always_offered": ["wait", "forward", "backward", "strafe_left", "strafe_right", "turn_left", "turn_right", "use"],
+    "sometimes_offered": ["turn_left_small", "turn_right_small", "fire"],
+    "min_offers": 8,
+    "max_offers": 11
+  },
+  "routes": {
+    "A": {
+      "last_tic": 764,
+      "simulated_tics_after_spawn": 763,
+      "published_frames_after_spawn": 224,
+      "accepted_vision_choices": 224,
+      "greedy_choices": 16,
+      "seeded_choices": 208,
+      "tics_repeating_a_held_command": 539,
+      "choices_offering_fire": 204,
+      "fire_chosen": 0,
+      "max_positions": 3994,
+      "max_seconds_through_acceptance": 129.28823860001285,
+      "seconds_through_acceptance_sum": 14741.67209500025,
+      "reached_intermission": false,
+      "commands_sha256": "c25c0233160f65313d67e2db5c094f08597530de36becbbe40967c9b70c158e1",
+      "audit_sha256": "5cd811879dbe02c8b1027127db851be366e927d51ec9c8aea7623d65d205c2d1",
+      "last_indexed_sha256": "c5a9a0b1ca9a95b0d2046c74e06d40d7584e93d51a936be6bfc52fea3b0a6ab0"
+    },
+    "B": {
+      "last_tic": 479,
+      "simulated_tics_after_spawn": 478,
+      "published_frames_after_spawn": 135,
+      "accepted_vision_choices": 135,
+      "greedy_choices": 0,
+      "seeded_choices": 135,
+      "tics_repeating_a_held_command": 343,
+      "choices_offering_fire": 118,
+      "fire_chosen": 0,
+      "attack_helper_invocations": 6,
+      "max_positions": 6360,
+      "max_seconds_through_acceptance": 171.11438400001498,
+      "seconds_through_acceptance_sum": 10066.937640700344,
+      "reached_intermission": false,
+      "commands_sha256": "ec8821c15d33333d69be05e4215dca467bb1f0ab974f26799114e3cdef97615b",
+      "audit_sha256": "c268e34c567bbf2088824325a413fb4cc9ea06fc49e7b1b1515bd3805548dac8",
+      "last_indexed_sha256": "ed3f72e9203ef60c2c9a52a6b3eb6e54d91e390b09e61cd59d57111cb64f1291",
+      "opened_door_at_tic": 251,
+      "reversed_door_at_tic": 254,
+      "reversal_audit_sha256": "63268b2f7a6c571d52706ef2b60a07b45aee912629b07811c2077098de2dada2",
+      "later_new_sectors": [18, 19]
+    }
+  },
+  "isolated_diagnostics": {
+    "prepared_exit_room": {
+      "hardware": "NVIDIA L4",
+      "fixture_display": 3,
+      "charged_positions": 983,
+      "simulation_render_seconds": 8.75908997099998,
+      "native_pixels_exact": 4000,
+      "native_writes_exact": 4506,
+      "audit_sha256": "08b25404337cd74b99216be0e68b6ed9eade51225669ff1c5073d031c9dec55c",
+      "acceptance_receipt_sha256": "dbfbea724ec2fdd5db13efedfa8a330b6bff420fd544826b69d7230f3fc27c09"
+    },
+    "a764_fire": {
+      "hardware": "CPU",
+      "first_tic": 765,
+      "shotgun_discharge_tic": 768,
+      "audit_sha256": "50c9bddd470acd668c63924122f0d89f4737922e160919d512913af18e87acd7"
+    }
+  },
+  "policy_comparison": {
+    "anchor_route": "A",
+    "anchor_tic": 716,
+    "simulated_tics_per_case": 24,
+    "seed": 931,
+    "continued_policy": "action-only baseline",
+    "guide_comparison_sha256": "2137a89e032f200f755846ae1af498a43f3434fb1ee1fe816735bf918bf7a62f",
+    "landmark_comparison_sha256": "eb72015eaac902bbbbdc7043ce5d6a038c74e5c1c494bd41ea21ab0a164a54d5",
+    "cases": {
+      "baseline": {"decisions": 11, "new_cells": 0, "new_sectors": [], "net_displacement_map_units": 0.0258636474609375},
+      "guide": {"decisions": 9, "new_cells": 0, "new_sectors": [], "net_displacement_map_units": 0.0258636474609375},
+      "landmark": {"decisions": 24, "new_cells": 0, "new_sectors": [], "net_displacement_map_units": 0}
+    }
+  }
+}
