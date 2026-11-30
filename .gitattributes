@@ -5,3 +5,4 @@
 evidence/*.json -text
 evidence/**/*.json -text
 runtime/anchor/*.json -text
+console/recordings/*.json -text

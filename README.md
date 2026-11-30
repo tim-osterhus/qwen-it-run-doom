@@ -12,6 +12,10 @@ The Hugging Face release contains the startup ticker, opening turn ticker, index
 
 The release also includes 17 additional ticker and helper primaries from the accepted Colab routes. The runnable fixture covers the opening; reproducing the extended campaign requires its host tooling and command tapes. [Route-worker inventory](https://huggingface.co/millrace-ai/qwen-it-run-doom/blob/main/repro/route-workers.json)
 
+## Run or watch in the standalone console
+
+From a checkout with Python 3.10 or later, run `python -m console` and open `http://127.0.0.1:8000/`. **Autoplay** steps through the bundled Forward → Turn demo. **Replay** can play or scrub through all 359 audited post-spawn publications from the two Bonsai-directed Colab routes. Both work offline with no GPU or Odysseus installation. With Linux, an NVIDIA L4, and the prepared Hugging Face opening fixture, the same console can run one fresh Bonsai vision choice in stock Prism. [Console instructions](docs/console.md)
+
 ## Earlier GTX 1080 results
 
 On a GTX 1080 with stock Prism b12128, the prepared E1M4 route carried game state through **149 consecutive displays, 1024–1172**. It opened a door, rode a lift, collected supplies, and defeated an imp. Every display matched PrBoom+ on all 4,000 indexed pixels and the write order at each pixel. The highest charge was 5,948 positions. The longest interval from command release to indexed publication was 82.45 seconds. The host computes geometry, generates draw descriptors, and runs some gameplay callbacks from source, including late weapon cooldown. Stock Prism performs indexed sampling. [Hardware receipts](evidence/stock-hardware/e1m4-route-opening.json) · [Route details](docs/e1m4-combat.md)

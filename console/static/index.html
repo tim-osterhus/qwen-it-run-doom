@@ -1,0 +1,133 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="color-scheme" content="dark">
+  <meta name="theme-color" content="#151513">
+  <title>DOOM Control Console</title>
+  <link rel="icon" href="data:,">
+  <link rel="stylesheet" href="/styles.css">
+  <script src="/app.js" defer></script>
+</head>
+<body>
+  <div class="shell">
+    <header class="masthead">
+      <div class="brand"><span class="brand-mark" aria-hidden="true">◈</span> QWEN-IT-RUN-DOOM</div>
+      <div class="source"><span class="source-dot" aria-hidden="true"></span> <span id="source-badge">Recorded demo</span></div>
+    </header>
+
+    <main>
+      <div class="intro">
+        <h1>DOOM <span>control console</span></h1>
+        <p id="intro-detail">Drive a recorded gameplay sequence one tic at a time, run automatic turns, or review accepted frames.</p>
+      </div>
+
+      <div class="console-grid">
+        <section class="panel viewport" aria-labelledby="viewport-title">
+          <div class="panel-bar">
+            <h2 id="viewport-title">Game viewport</h2>
+            <span class="code muted">80 × 50 indexed</span>
+          </div>
+          <div class="screen">
+            <canvas id="frame-canvas" width="80" height="50" role="img" aria-label="Recorded DOOM framebuffer">Recorded DOOM framebuffer.</canvas>
+            <div id="frame-placeholder" class="frame-placeholder">Loading recorded frame…</div>
+          </div>
+          <dl class="telemetry">
+            <div><dt>Viewed tic</dt><dd id="frame-tic">—</dd></div>
+            <div><dt>Accepted head</dt><dd id="head-tic">—</dd></div>
+            <div class="state-field"><dt>Viewed state ID</dt><dd id="state-id">—</dd></div>
+          </dl>
+        </section>
+
+        <aside class="sidebar" aria-label="Session controls and verification">
+          <section class="panel controls" aria-labelledby="controls-title">
+            <div class="panel-bar">
+              <h2 id="controls-title">Session controls</h2>
+              <button id="reset" class="text-button" type="button" disabled>Restart</button>
+            </div>
+            <div class="panel-body">
+              <div id="mode-buttons" class="mode-buttons" role="group" aria-label="Control mode">
+                <button type="button" data-mode="manual" aria-pressed="true">Manual</button>
+                <button type="button" data-mode="scripted" aria-pressed="false">Autoplay</button>
+                <button type="button" data-mode="replay" aria-pressed="false">Replay</button>
+              </div>
+
+              <div id="manual-controls" class="mode-content">
+                <h3>Admitted actions</h3>
+                <p class="muted">Choose a move for the current accepted state.</p>
+                <div id="action-buttons" class="action-buttons"></div>
+                <p id="manual-empty" class="muted">Waiting for the session.</p>
+              </div>
+
+              <div id="scripted-controls" class="mode-content" hidden>
+                <h3>Automatic turns</h3>
+                <p id="policy-description" class="muted">The policy chooses one admitted action per turn.</p>
+                <div class="button-row">
+                  <button id="script-step" type="button" disabled>Step</button>
+                  <button id="script-run" type="button" disabled>Run</button>
+                  <button id="script-pause" type="button" disabled>Pause</button>
+                </div>
+              </div>
+
+              <div id="replay-controls" class="mode-content" hidden>
+                <h3 id="replay-title">Replay recording</h3>
+                <p id="replay-description" class="muted">Browse the recorded sequence independently of the session.</p>
+                <label for="replay-route" class="range-label">Recording</label>
+                <select id="replay-route">
+                  <option value="">Two-turn demo</option>
+                  <option value="route-a">Colab L4 Route A</option>
+                  <option value="route-b">Colab L4 Route B</option>
+                </select>
+                <label for="replay-position" class="range-label"><span>Position</span><output id="replay-count" for="replay-position">—</output></label>
+                <input id="replay-position" type="range" min="0" max="0" value="0" disabled>
+                <div class="button-row">
+                  <button id="replay-back" type="button" disabled>Previous</button>
+                  <button id="replay-next" type="button" disabled>Next</button>
+                  <button id="replay-play" type="button" disabled>Play</button>
+                  <button id="replay-recording" type="button" hidden>Full recording</button>
+                </div>
+              </div>
+            </div>
+          </section>
+
+          <section class="panel decision" aria-labelledby="decision-title">
+            <div class="panel-bar"><h2 id="decision-title">Last decision</h2></div>
+            <div class="panel-body">
+              <p id="decision-action" class="decision-action">Waiting for the session</p>
+              <p id="decision-detail" class="muted"></p>
+            </div>
+          </section>
+
+          <section class="panel verification" aria-labelledby="verification-title">
+            <div class="panel-bar"><h2 id="verification-title">Frame verification</h2></div>
+            <div class="panel-body">
+              <p id="verification-label" class="verification-label">Waiting for the session</p>
+              <p id="verification-detail" class="muted"></p>
+              <dl id="verification-fields" class="verification-fields"></dl>
+            </div>
+          </section>
+
+          <div id="activity" class="activity" role="status" aria-live="polite" aria-atomic="true" tabindex="-1">Connecting to the recorded session…</div>
+          <button id="refresh-session" type="button" hidden>Refresh session</button>
+          <div id="error-box" class="error-box" hidden>
+            <p id="error-message" role="alert"></p>
+            <button id="retry" type="button">Retry</button>
+          </div>
+        </aside>
+
+        <section class="panel history" aria-labelledby="history-title">
+          <div class="panel-bar">
+            <h2 id="history-title">Accepted history</h2>
+            <span id="history-count" class="code muted">0 frames</span>
+          </div>
+          <p id="history-empty" class="empty-history muted">Accepted frames will appear here.</p>
+          <ol id="history-list" aria-label="Accepted frames"></ol>
+        </section>
+      </div>
+    </main>
+
+    <footer><span>QWEN-IT-RUN-DOOM</span><span id="source-detail">Recorded gameplay evidence</span></footer>
+  </div>
+</body>
+</html>
