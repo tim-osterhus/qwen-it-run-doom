@@ -1,10 +1,10 @@
 # qwen-it-run-doom
 
-Bonsai played DOOM while parts of the game ran inside the weights of separate Bonsai models.
+Bonsai played DOOM while parts of the game ran inside Bonsai model weights
 
 Bonsai chose 359 moves across two runs. Every resulting frame matched an independent DOOM engine replay pixel for pixel. Both runs ended partway through the level. [Watch the recorded runs](#run-or-watch-in-the-standalone-console)
 
-Modified Bonsai 2 4B workers execute gameplay operations and sample 80×50 indexed frames. A separate Bonsai vision model looks at the latest game frame and chooses from the controls the host offers. The host computes map geometry and projection, schedules draws, runs some gameplay callbacks, and coordinates the workers. PrBoom+ with Freedoom assets provides the comparison.
+An unmodified Bonsai vision checkpoint looks at the latest game frame and picks a move from the controls the CPU runner offers. Separate modified Bonsai 2 4B checkpoints execute selected gameplay routines and sample pixels for the 80×50 frames through stock Prism. The CPU runner handles map geometry, projection, draw scheduling, and some gameplay logic. The runner also predicts each step, checks the results returned by the modified checkpoints against that prediction, and uses their outputs to assemble the next game state. PrBoom+ with Freedoom assets provides the independent replay.
 
 ## Current result
 
