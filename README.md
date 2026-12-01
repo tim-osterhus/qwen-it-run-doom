@@ -1,6 +1,10 @@
 # qwen-it-run-doom
 
-Can a Bonsai checkpoint execute and render parts of DOOM through stock Prism? Modified Bonsai 2 4B workers execute gameplay operations and sample 80×50 indexed frames. A separate upstream vision checkpoint chooses from host-defined controls. The host computes map geometry and projection, schedules draws, runs some gameplay callbacks, and coordinates the workers. PrBoom+ with Freedoom assets provides the comparison.
+I got Bonsai AI to play DOOM by looking at the screen. Separate Bonsai models ran parts of the game and drew the pixels using circuits built into their model files.
+
+Bonsai chose 359 moves across two runs. Every resulting frame matched an independent DOOM engine replay pixel for pixel. Both runs ended partway through the level. [Watch the recorded runs](#run-or-watch-in-the-standalone-console)
+
+Modified Bonsai 2 4B workers execute gameplay operations and sample 80×50 indexed frames. A separate upstream vision checkpoint chooses from host-defined controls. The host computes map geometry and projection, schedules draws, runs some gameplay callbacks, and coordinates the workers. PrBoom+ with Freedoom assets provides the comparison.
 
 ## Current result
 
