@@ -1,10 +1,10 @@
 # qwen-it-run-doom
 
-I got Bonsai AI to play DOOM by looking at the screen. Separate Bonsai models ran parts of the game and drew the pixels using circuits built into their model files.
+Bonsai played DOOM while parts of the game ran inside the weights of separate Bonsai models.
 
 Bonsai chose 359 moves across two runs. Every resulting frame matched an independent DOOM engine replay pixel for pixel. Both runs ended partway through the level. [Watch the recorded runs](#run-or-watch-in-the-standalone-console)
 
-Modified Bonsai 2 4B workers execute gameplay operations and sample 80×50 indexed frames. A separate upstream vision checkpoint chooses from host-defined controls. The host computes map geometry and projection, schedules draws, runs some gameplay callbacks, and coordinates the workers. PrBoom+ with Freedoom assets provides the comparison.
+Modified Bonsai 2 4B workers execute gameplay operations and sample 80×50 indexed frames. A separate Bonsai vision model looks at the latest game frame and chooses from the controls the host offers. The host computes map geometry and projection, schedules draws, runs some gameplay callbacks, and coordinates the workers. PrBoom+ with Freedoom assets provides the comparison.
 
 ## Current result
 
